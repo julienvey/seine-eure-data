@@ -5,6 +5,8 @@ import { carreaux, communes, data, path, project, centroid, W, H, SEQ, classesPa
 const cls0 = classesParRang(carreaux.cells.map(c => c.v[0]));
 const grosses = communes.filter(c => c.population > 4000);
 const valeurs = carreaux.cells.map(c => c.v);
+const noms = communes.map(c => c.nom);
+const DEF_PAUVRES = "Ménages dont le niveau de vie est sous le seuil de pauvreté : 60 % du niveau de vie médian en France, soit environ 1 160 € par mois pour une personne seule en 2021 (un peu plus de 2 400 € pour un couple avec deux jeunes enfants). Le niveau de vie, c'est le revenu disponible du ménage, après impôts et prestations, divisé par le nombre d'unités de consommation.";
 ---
 <div class="cc" data-w={W} data-h={H}>
   <div class="seg" role="group" aria-label="Indicateur du carroyage">
@@ -12,7 +14,7 @@ const valeurs = carreaux.cells.map(c => c.v);
     <button type="button" data-m="2" aria-pressed="false">Niveau de vie</button>
     <button type="button" data-m="3" aria-pressed="false">Moins de 18 ans</button>
     <button type="button" data-m="4" aria-pressed="false">65 ans et plus</button>
-    <button type="button" data-m="5" aria-pressed="false">Ménages pauvres</button>
+    <button type="button" data-m="5" aria-pressed="false" class="def" aria-describedby="def-pauvres">Ménages pauvres<span class="bul" role="tooltip" id="def-pauvres">{DEF_PAUVRES}</span></button>
   </div>
   <div class="box">
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de l'agglomération découpée en carreaux de 200 mètres">
@@ -36,7 +38,9 @@ const valeurs = carreaux.cells.map(c => c.v);
     <Source ids={['carreaux', 'geo']} droite />
   </div>
   <p class="sm mut">Chaque carré fait 200 m de côté. Les carreaux pâles contiennent moins de 11 ménages : leurs valeurs sont estimées par l'INSEE pour protéger la vie privée. {fmt(carreaux.habitants)} habitants dans {fmt(carreaux.cells.length)} carreaux (millésime {carreaux.millesime}, population des ménages fiscaux).</p>
+  <p class="sm mut def-txt" hidden>{DEF_PAUVRES}</p>
   <script type="application/json" class="cc-data" set:html={JSON.stringify(valeurs)}></script>
+  <script type="application/json" class="cc-noms" set:html={JSON.stringify(noms)}></script>
 </div>
 <style>
 .box{position:relative;background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
@@ -49,6 +53,10 @@ path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scali
 .limites path{fill:none;stroke:var(--ink);stroke-opacity:.35;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
 text{font:700 calc(20px / var(--z, 1)) Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:calc(5px / var(--z, 1));pointer-events:none}
 .seg{margin-bottom:10px}
+.seg .def{position:relative}
+.seg .def::after{content:'?';display:inline-grid;place-items:center;width:17px;height:17px;margin-left:6px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;font-weight:700;opacity:.7;vertical-align:1px}
+.bul{position:absolute;z-index:20;top:calc(100% + 8px);right:0;width:min(300px,80vw);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:400;line-height:1.4;text-align:start;box-shadow:0 8px 24px rgba(0,0,0,.18);display:none;pointer-events:none}
+.seg .def:hover .bul,.seg .def:focus-visible .bul{display:block}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
 .leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
@@ -68,6 +76,8 @@ const DEF = {
 for (const root of document.querySelectorAll('.cc')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
   const V = JSON.parse(root.querySelector('.cc-data').textContent);
+  const NOMS = JSON.parse(root.querySelector('.cc-noms').textContent);
+  const defTxt = root.querySelector('.def-txt');
   const cases = [...svg.querySelectorAll('.cases path')];
   zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   let m = 0;
@@ -88,6 +98,7 @@ for (const root of document.querySelectorAll('.cc')) {
     const s = t => Object.assign(document.createElement('span'), { textContent: t });
     leg.append(s(DEF[k].f(Math.min(...vals))), document.createElement('i'), s(DEF[k].f(Math.max(...vals))), s('· couleurs par rang'));
     root.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === k)));
+    defTxt.hidden = k !== 5;
   };
   root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => peindre(+b.dataset.m)));
   peindre(0);
@@ -97,6 +108,7 @@ for (const root of document.querySelectorAll('.cc')) {
     const v = V[+p.dataset.i], box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: v[0] != null ? nf(v[0]) + ' habitants' : 'Carreau de 200 m' }));
     const l = [];
+    if (v[7] >= 0 && v[7] != null) l.push(NOMS[v[7]]);
     if (v[1] != null) l.push(nf(v[1]) + ' ménages');
     if (v[2] != null) l.push('niveau de vie ' + nf(v[2]) + ' €/an');
     if (v[3] != null) l.push(v[3].toLocaleString('fr-FR') + ' % de moins de 18 ans');

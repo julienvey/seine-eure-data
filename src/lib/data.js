@@ -217,12 +217,19 @@ export const immo = {
 
 // ---------- Carreaux de 200 m (INSEE, Filosofi) ----------
 export const carreaux = (() => {
+  // Commune de chaque carreau : celle qui contient son centre (à défaut, l'un de ses coins).
+  const dedans = (x, y, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) o = !o; } return o; };
+  const bbs = communes.map(c => { const P = c.geo.flatMap(p => p[0]); return [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))]; });
+  const situer = (lon, lat) => communes.findIndex((c, i) => lon >= bbs[i][0] && lon <= bbs[i][2] && lat >= bbs[i][1] && lat <= bbs[i][3] && c.geo.some(p => dedans(lon, lat, p[0])));
   const cells = (car.cells || []).map(([x, y, ind, men, snv, pauv, jeunes, seniors, imp]) => {
-    const coins = [[x, y], [x + 200, y], [x + 200, y + 200], [x, y + 200]].map(([a, b]) => project(...laeaInverse(a, b)));
+    const geo = [[x, y], [x + 200, y], [x + 200, y + 200], [x, y + 200]].map(([a, b]) => laeaInverse(a, b));
+    const coins = geo.map(g => project(...g));
+    let ci = situer(...laeaInverse(x + 100, y + 100));
+    for (let k = 0; ci < 0 && k < 4; k++) ci = situer(...geo[k]);
     const pc = (a, b) => (a != null && b > 0 ? +((a / b) * 100).toFixed(1) : null);
     return {
       d: 'M' + coins.map(c => c.join(',')).join('L') + 'Z',
-      v: [ind != null ? Math.round(ind) : null, men != null ? Math.round(men) : null, snv != null && ind > 0 ? Math.round(snv / ind) : null, pc(jeunes, ind), pc(seniors, ind), pc(pauv, men), imp],
+      v: [ind != null ? Math.round(ind) : null, men != null ? Math.round(men) : null, snv != null && ind > 0 ? Math.round(snv / ind) : null, pc(jeunes, ind), pc(seniors, ind), pc(pauv, men), imp, ci],
     };
   });
   const habitants = cells.reduce((s, c) => s + (c.v[0] || 0), 0);
