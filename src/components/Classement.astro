@@ -1,6 +1,7 @@
 ---
 import { communes, metrics, href } from '../lib/data.js';
-const keys = Object.keys(metrics);
+const { only = null } = Astro.props;
+const keys = (only || Object.keys(metrics)).filter(k => metrics[k]);
 const lists = keys.map(k => {
   const m = metrics[k];
   const l = communes.filter(c => m.get(c) != null).sort((a, b) => m.get(b) - m.get(a));

@@ -31,8 +31,13 @@ export const metrics = {
   surf: { label: 'Surface', get: c => c.km2, show: v => dec(v) + ' km²' },
 };
 if (Object.keys(raw.dvf || {}).length) {
-  metrics.prix = { label: 'Prix maison au m²', get: c => raw.dvf[c.code]?.med_prix_m2_maison ?? null, show: v => (v == null ? 'pas assez de ventes' : euro(v) + '/m²') };
+  const prix = k => c => raw.dvf[c.code]?.[k] ?? null;
+  metrics.prix = { label: 'Prix des maisons', get: prix('med_prix_m2_maison'), show: v => (v == null ? 'pas assez de ventes' : euro(v) + '/m²') };
+  metrics.prixApt = { label: 'Prix des appartements', get: prix('med_prix_m2_appartement'), show: v => (v == null ? 'pas assez de ventes' : euro(v) + '/m²') };
+  metrics.ventes = { label: 'Nombre de ventes', get: prix('nb_ventes_apt_maison'), show: v => (v == null ? 'pas de données' : fmt(v) + ' ventes') };
 }
+export const METRIQUES_POP = ['pop', 'dens', 'evo', 'surf'];
+export const METRIQUES_IMMO = ['prix', 'prixApt', 'ventes'].filter(k => metrics[k]);
 
 // Couleurs : rampe séquentielle bleue, divergente rouge / gris / bleu.
 export const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
@@ -192,3 +197,14 @@ export const desservies = dessertes.filter(d => d.arrets.length);
 export const sansBus = dessertes.filter(d => !d.arrets.length).map(d => d.c);
 export const departs = reseau.arrets.reduce((s, a) => s + a.passages, 0);
 export const desserteDe = code => dessertes.find(d => d.c.code === code);
+
+// ---------- Immobilier : repères de l'agglo ----------
+const med = v => { const a = v.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+export const immo = {
+  prixMaison: med(communes.map(c => raw.dvf?.[c.code]?.med_prix_m2_maison)),
+  prixApt: med(communes.map(c => raw.dvf?.[c.code]?.med_prix_m2_appartement)),
+  ventes: communes.reduce((s, c) => s + (raw.dvf?.[c.code]?.nb_ventes_apt_maison || 0), 0),
+  ventesMaison: communes.reduce((s, c) => s + (raw.dvf?.[c.code]?.nb_ventes_maison || 0), 0),
+  ventesApt: communes.reduce((s, c) => s + (raw.dvf?.[c.code]?.nb_ventes_appartement || 0), 0),
+  communes: communes.filter(c => raw.dvf?.[c.code]?.med_prix_m2_maison).length,
+};

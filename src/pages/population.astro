@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import Carte from '../components/Carte.astro';
+import Classement from '../components/Classement.astro';
+import Cent from '../components/Cent.astro';
+import Essaim from '../components/Essaim.astro';
+import Source from '../components/Source.astro';
+import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP } from '../lib/data.js';
+const deux = cent.grands.slice(0, 2);
+const ev = [...communes].sort((a, b) => b.evo - a.evo);
+const gagne = ev[0], perd = ev.at(-1);
+const evo = (total / total0 - 1) * 100;
+const up = communes.filter(c => c.evo > 0).length;
+const kpis = [
+  [fmt(total), `habitants en ${A1}`, 'hl'],
+  [pct(evo), `depuis ${A0}`],
+  [fmt(total / km2), 'hab. par km²'],
+  [`${up} sur ${communes.length}`, 'communes en hausse'],
+];
+---
+<Base title="Population · Seine-Eure en données" description="Population des 60 communes de l'Agglomération Seine-Eure : carte, évolution, densité, classement.">
+  <div class="w intro">
+    <div>
+      <p class="sm mut" style="margin:0 0 6px">Thème</p>
+      <h1>{fmt(total)} habitants, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
+      <p class="mut">Où vit-on dans l'agglo, et où la population progresse-t-elle ? Populations de référence INSEE (population municipale), {A0} à {A1}.<Source ids={['pop', 'geo']} /></p>
+    </div>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+  <div class="w grande" id="carte"><Carte only={METRIQUES_POP} calques={false} /></div>
+
+  <section><div class="w">
+    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
+    <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
+    <Cent />
+  </div></section>
+  <section><div class="w">
+    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
+    <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
+    <Essaim />
+  </div></section>
+  <section><div class="w">
+    <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo']} /></h2>
+    <Classement only={METRIQUES_POP} />
+  </div></section>
+</Base>
+<style>
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
+.intro .kpis{margin:0}
+@media(max-width:1100px){.intro{grid-template-columns:minmax(0,1fr)}}
+.grande{padding-bottom:44px}
+</style>

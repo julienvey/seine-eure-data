@@ -1,15 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import Carte from '../components/Carte.astro';
-import Classement from '../components/Classement.astro';
-import Cent from '../components/Cent.astro';
-import Essaim from '../components/Essaim.astro';
-import Maisons from '../components/Maisons.astro';
 import Source from '../components/Source.astro';
-import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, maisons, BUDGET } from '../lib/data.js';
-const deux = cent.grands.slice(0, 2);
-const ev = [...communes].sort((a, b) => b.evo - a.evo);
-const gagne = ev[0], perd = ev.at(-1);
+import { communes, total, total0, km2, byPop, fmt, dec, pct, euro, A0, A1, data, immo, aBus, reseau, desservies, href } from '../lib/data.js';
 const evo = (total / total0 - 1) * 100;
 const up = communes.filter(c => c.evo > 0).length;
 const kpis = [
@@ -20,43 +13,49 @@ const kpis = [
   [fmt(byPop[0].population), `à ${byPop[0].nom}, 1re commune`],
   [`${up} sur ${communes.length}`, `communes en hausse depuis ${A0}`],
 ];
+const themes = [
+  { u: '/population/', t: 'Population', n: fmt(total) + ' hab.', d: `${pct(evo)} depuis ${A0}, ${up} communes en hausse. Carte, densité, 100 habitants en personnages, évolution commune par commune.` },
+  { u: '/immobilier/', t: 'Immobilier', n: immo.communes ? euro(immo.prixMaison) + '/m²' : 'Prix', d: immo.communes ? `Prix médian d'une maison dans la commune médiane. Cartes des prix, maisons dessinées à l'échelle, classement.` : "Prix au m² des maisons et des appartements." },
+  { u: '/transports/', t: 'Transports', n: aBus ? `${reseau.lignes.length} lignes de bus` : 'Mobilité', d: aBus ? `${reseau.arrets.length} arrêts dans ${desservies.length} communes, plus les stationnements vélo, aires de covoiturage et pôles d'échange.` : "Stationnements vélo, aires de covoiturage, pôles d'échange." },
+  { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
+];
 ---
 <Base title="Seine-Eure en données">
   <div class="w intro">
     <div>
       <h1>{fmt(total)} habitants dans {communes.length} communes, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
-      <p class="mut">L'Agglomération Seine-Eure vue à travers les données publiques, de Louviers à Gaillon et de Pont-de-l'Arche à Val-de-Reuil. Cliquez sur une commune pour ouvrir sa fiche.</p>
+      <p class="mut">L'Agglomération Seine-Eure vue à travers les données publiques, de Louviers à Gaillon et de Pont-de-l'Arche à Val-de-Reuil. Choisissez un thème dans le menu, ou cliquez sur une commune de la carte pour ouvrir sa fiche.</p>
     </div>
     <div>
       <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
       <p class="sm mut">Populations de référence INSEE (population municipale), {A0} à {A1}. Données mises à jour le {data.meta.genere}.<Source ids={['pop', 'geo']} /></p>
     </div>
   </div>
-  <div class="w grande" id="carte"><Carte /></div>
+  <div class="w grande" id="carte"><Carte only={['pop', 'dens', 'evo', 'prix']} calques={false} /></div>
+
   <section><div class="w">
-    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
-    <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
-    <Cent />
-  </div></section>
-  <section><div class="w">
-    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
-    <p class="mut">Depuis {A0}, {communes.filter(c => c.evo > 0).length} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
-    <Essaim />
-  </div></section>
-  {maisons.length > 0 && (
-  <section><div class="w">
-    <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}<Source ids={['dvf']} /></h2>
-    <Maisons />
-  </div></section>
-  )}
-  <section><div class="w">
-    <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo', 'dvf']} /></h2>
-    <Classement />
+    <h2>Explorer par thème</h2>
+    <div class="cartes">{themes.map(t => (
+      <a class="th" href={href(t.u)}>
+        <span class="n">{t.n}</span>
+        <b>{t.t}</b>
+        <span class="d">{t.d}</span>
+        <span class="go">Ouvrir →</span>
+      </a>
+    ))}</div>
   </div></section>
 </Base>
 <style>
 .intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
 .intro .kpis{margin-top:0}
-@media(max-width:900px){.intro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1100px){.intro{grid-template-columns:minmax(0,1fr)}}
 .grande{padding-bottom:44px}
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+.th{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;background:var(--bg);transition:border-color .15s,transform .15s}
+.th:hover{border-color:var(--blue);transform:translateY(-2px)}
+.th .n{font-size:28px;font-weight:800;line-height:1.1}
+.th b{font-size:18px}
+.th .d{font-size:14px;color:var(--mut);flex:1}
+.th .go{font-weight:700;font-size:14px;color:var(--blue)}
+@media(prefers-reduced-motion:reduce){.th{transition:none}.th:hover{transform:none}}
 </style>
