@@ -130,11 +130,20 @@ async function points(def, communes) {
   const lon = find(/^(x|lon|lng|longitude|xlong)$/i) || find(/lon|lng/i);
   const nom = find(/^nom/i) || find(/nom|name|libell/i);
   const cap = find(/places|nbre_pl|capacit/i);
-  if (!lat || !lon) throw new Error('pas de coordonnées dans ' + cols.join(', '));
+  // Certains schémas regroupent les coordonnées dans une seule colonne, ex. coordonneesxy = "[1.16, 49.21]".
+  const xy = !(lat && lon) && (find(/coordonneesxy|geo_point|coordonn/i));
+  if (!(lat && lon) && !xy) throw new Error('pas de coordonnées dans ' + cols.join(', '));
+  const coords = r => {
+    if (!xy) return [+String(r[lon]).replace(',', '.'), +String(r[lat]).replace(',', '.')];
+    const n = (String(r[xy]).match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+    if (n.length < 2) return [NaN, NaN];
+    // En France métropolitaine, la latitude est entre 41 et 52 et la longitude entre -5 et 10.
+    return n[0] > 40 && n[1] < 11 ? [n[1], n[0]] : [n[0], n[1]];
+  };
   const inside = (x, y, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
   const items = [];
   for (const r of rows) {
-    const x = +String(r[lon]).replace(',', '.'), y = +String(r[lat]).replace(',', '.');
+    const [x, y] = coords(r);
     if (!isFinite(x) || !isFinite(y) || !x || !y) continue;
     const c = communes.find(c => c.geo.some(p => inside(x, y, p[0])));
     items.push({ x: +x.toFixed(5), y: +y.toFixed(5), nom: nom ? r[nom] : '', places: cap ? +r[cap] || null : null, commune: c?.code || null });
