@@ -1,0 +1,47 @@
+---
+// Petite icône « i » entourée : au survol, au focus ou au toucher, une infobulle indique la source des données.
+import { SOURCES, data } from '../lib/data.js';
+const { ids = [], droite = false } = Astro.props;
+const list = ids.map(id => SOURCES[id]).filter(Boolean);
+const uid = 'src-' + Math.random().toString(36).slice(2, 8);
+---
+<span class:list={['info', { droite }]}>
+  <button type="button" class="i" aria-label="Source des données" aria-describedby={uid} aria-expanded="false">i</button>
+  <span class="bulle" role="tooltip" id={uid}>
+    {list.map(s => (
+      <span class="s">
+        <b>{s.titre}</b>
+        <span>{s.producteur}. {s.detail}</span>
+        <a href={s.url} target="_blank" rel="noopener">Voir la source</a>
+      </span>
+    ))}
+    <span class="maj">Données mises à jour le {data.meta.genere}.</span>
+  </span>
+</span>
+<style>
+.info{position:relative;display:inline-flex;vertical-align:middle;margin-left:8px;font-size:14px;font-weight:400;letter-spacing:0;line-height:1.4}
+.i{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);background:var(--bg);color:var(--mut);font:italic 700 14px Georgia,serif;cursor:pointer;padding:0;display:grid;place-items:center;position:relative}
+.i::after{content:'';position:absolute;inset:-9px}
+.i:hover,.info.open .i{border-color:var(--blue);color:var(--blue)}
+.bulle{position:absolute;z-index:20;top:calc(100% + 8px);left:-12px;width:min(320px,80vw);background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;display:none;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:start}
+.bulle::before{content:'';position:absolute;top:-8px;left:0;right:0;height:8px}
+.info:hover .bulle,.info:focus-within .bulle,.info.open .bulle{display:flex}
+.s{display:flex;flex-direction:column;gap:2px}
+.s a{color:inherit;font-weight:700}
+.maj{opacity:.75;font-size:13px}
+.droite .bulle{left:auto;right:-12px}
+@media(max-width:600px){.bulle{left:auto;right:-12px}}
+</style>
+<script>
+for (const el of document.querySelectorAll('.info')) {
+  const b = el.querySelector('.i');
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !el.classList.contains('open');
+    document.querySelectorAll('.info.open').forEach(x => { x.classList.remove('open'); x.querySelector('.i').setAttribute('aria-expanded', 'false'); });
+    el.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+  });
+}
+document.addEventListener('click', e => { if (!e.target.closest('.info')) document.querySelectorAll('.info.open').forEach(x => x.classList.remove('open')); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.info.open').forEach(x => x.classList.remove('open')); });
+</script>

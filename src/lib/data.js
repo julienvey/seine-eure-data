@@ -159,3 +159,11 @@ export const maisons = communes
   .filter(o => o.prix && o.ventes >= 10)
   .map(o => ({ ...o, m2: BUDGET / o.prix }))
   .sort((a, b) => b.m2 - a.m2);
+
+// Sources affichées dans les infobulles « i » à côté des graphiques.
+export const SOURCES = {
+  pop: { titre: 'Populations de référence', producteur: 'INSEE', detail: `Population municipale ${A0} à ${A1}, via le paquet @etalab/decoupage-administratif.`, url: 'https://www.insee.fr/fr/statistiques/8680726' },
+  geo: { titre: 'Contours et surfaces des communes', producteur: 'API Géo (IGN, INSEE)', detail: 'Découpage administratif en vigueur, surfaces en hectares.', url: 'https://geo.api.gouv.fr/decoupage-administratif' },
+  dvf: { titre: 'Statistiques DVF', producteur: 'DGFiP, publié par data.gouv.fr', detail: 'Prix médian au m² et nombre de ventes de maisons et d’appartements sur les derniers semestres disponibles.', url: 'https://www.data.gouv.fr/datasets/statistiques-dvf' },
+  points: { titre: 'Données mobilité de l’agglo', producteur: 'Agglo Seine-Eure, via Atoumod', detail: 'Aires de covoiturage, stationnements et consignes vélo, pôles d’échange.', url: 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo' },
+};

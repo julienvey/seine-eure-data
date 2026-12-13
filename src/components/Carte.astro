@@ -2,6 +2,7 @@
 // Carte SVG des communes, générée au moment de la construction (aucune bibliothèque).
 // mode "agglo" : toutes les communes colorées, cliquables, indicateur au choix.
 // mode "commune" : la commune `focus` mise en avant.
+import Source from './Source.astro';
 import { communes, data, metrics, colorFor, path, project, centroid, W, H, href, fmt, pct, bulles } from '../lib/data.js';
 const { mode = 'agglo', focus = null } = Astro.props;
 const keys = Object.keys(metrics);
@@ -62,7 +63,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
     </svg>
     <div class="tip" aria-hidden="true"></div>
   </div>
-  {mode === 'agglo' && <p class="legend sm mut"></p>}
+  {mode === 'agglo' && <div class="leg-row"><p class="legend sm mut"></p><Source ids={['geo', 'pop', 'dvf', 'points']} droite /></div>}
   {mode === 'agglo' && layers.length > 0 && (
     <fieldset class="layers"><legend class="sm mut">Afficher sur la carte</legend>
       {layers.map(([id, l]) => <label><input type="checkbox" value={id} /> <i style={`background:${LC[id] || '#101418'}`}></i>{l.label} ({l.items.length})</label>)}
@@ -94,6 +95,7 @@ text.bt.n{font-weight:600}
 text.lab{transition:opacity .4s}
 text{font:700 22px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;pointer-events:none}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:240px;z-index:3}
+.leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
 .legend :global(i){display:inline-block;height:10px;width:160px;border-radius:5px}
 .layers{border:0;padding:0;margin:10px 4px 0;display:flex;flex-wrap:wrap;gap:4px 16px}

@@ -5,6 +5,7 @@ import Classement from '../components/Classement.astro';
 import Cent from '../components/Cent.astro';
 import Essaim from '../components/Essaim.astro';
 import Maisons from '../components/Maisons.astro';
+import Source from '../components/Source.astro';
 import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, maisons, BUDGET } from '../lib/data.js';
 const deux = cent.grands.slice(0, 2);
 const ev = [...communes].sort((a, b) => b.evo - a.evo);
@@ -26,28 +27,28 @@ const kpis = [
       <h1>{fmt(total)} habitants dans {communes.length} communes, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
       <p class="mut">L'Agglomération Seine-Eure vue à travers les données publiques, de Louviers à Gaillon et de Pont-de-l'Arche à Val-de-Reuil. Cliquez sur une commune pour ouvrir sa fiche.</p>
       <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
-      <p class="sm mut">Populations de référence INSEE (population municipale), {A0} à {A1}. Données mises à jour le {data.meta.genere}.</p>
+      <p class="sm mut">Populations de référence INSEE (population municipale), {A0} à {A1}. Données mises à jour le {data.meta.genere}.<Source ids={['pop', 'geo']} /></p>
     </div>
     <Carte />
   </div>
   <section><div class="w">
-    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}</h2>
+    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
     <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
     <Cent />
   </div></section>
   <section><div class="w">
-    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})</h2>
+    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
     <p class="mut">Depuis {A0}, {communes.filter(c => c.evo > 0).length} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
     <Essaim />
   </div></section>
   {maisons.length > 0 && (
   <section><div class="w">
-    <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}</h2>
+    <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}<Source ids={['dvf']} /></h2>
     <Maisons />
   </div></section>
   )}
   <section><div class="w">
-    <h2>Classement des {communes.length} communes</h2>
+    <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo', 'dvf']} /></h2>
     <Classement />
   </div></section>
 </Base>

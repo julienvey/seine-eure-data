@@ -1,10 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Source from '../../components/Source.astro';
 import { communes, fmt, pct, href, A0, A1 } from '../../lib/data.js';
 ---
 <Base title="Les communes · Seine-Eure en données">
   <section style="border:0"><div class="w">
-    <h1>Les {communes.length} communes de l'agglo</h1>
+    <h1>Les {communes.length} communes de l'agglo<Source ids={['pop', 'geo']} /></h1>
     <p class="mut">Population {A1}, évolution depuis {A0} et densité. Cliquez sur une commune pour voir sa fiche.</p>
     <input type="search" id="q" placeholder="Chercher une commune" aria-label="Chercher une commune" style="margin:10px 0 16px">
     <div class="scroll"><table>

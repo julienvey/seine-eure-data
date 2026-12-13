@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Carte from '../../components/Carte.astro';
 import Essaim from '../../components/Essaim.astro';
 import Maisons from '../../components/Maisons.astro';
+import Source from '../../components/Source.astro';
 import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -36,9 +37,9 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     <div>
       <p class="sm"><a href={href('/communes/')}>Toutes les communes</a></p>
       <h1>{c.nom}</h1>
-      <p class="mut">Code INSEE {c.code} · code{c.cp.length > 1 ? 's' : ''} postal{c.cp.length > 1 ? 'aux' : ''} {c.cp.join(', ')}</p>
+      <p class="mut">Code INSEE {c.code} · code{c.cp.length > 1 ? 's' : ''} postal{c.cp.length > 1 ? 'aux' : ''} {c.cp.join(', ')}<Source ids={['pop', 'geo']} /></p>
       <div class="kpis">{stats.map(([a, b], j) => <div class={j === 0 ? 'hl' : ''}><strong>{a}</strong><span>{b}</span></div>)}</div>
-      <h3>Population municipale, {A0} à {A1}</h3>
+      <h3>Population municipale, {A0} à {A1}<Source ids={['pop']} /></h3>
       <p class="mut sm">{d >= 0 ? '+' : ''}{fmt(d)} habitants. Barres tronquées pour lire l'écart : l'axe ne part pas de zéro.</p>
       <div class="bars">{annees.map(a => (
         <div class="row"><span>{a}</span><span class="t"><b style={`width:${(8 + (92 * (c.pop[a] - lo)) / (mx - lo || 1)).toFixed(1)}%`}></b></span><span class="v">{fmt(c.pop[a])}</span></div>
@@ -48,21 +49,21 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
   </div>
 
   <section><div class="w">
-    <h2>{c.nom} parmi les {communes.length} communes</h2>
+    <h2>{c.nom} parmi les {communes.length} communes<Source ids={['pop']} /></h2>
     <p class="mut">Évolution de la population depuis {A0}. {c.nom} est la bulle entourée.</p>
     <Essaim focus={c.code} />
   </div></section>
 
   {maisons.some(m => m.c.code === c.code) && (
     <section><div class="w">
-      <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons.find(m => m.c.code === c.code).m2)} m² à {c.nom}</h2>
+      <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons.find(m => m.c.code === c.code).m2)} m² à {c.nom}<Source ids={['dvf']} /></h2>
       <Maisons focus={c.code} />
     </div></section>
   )}
 
   {dvf && (
     <section><div class="w">
-      <h2>Immobilier</h2>
+      <h2>Immobilier<Source ids={['dvf']} /></h2>
       <p class="mut">Prix médian au m² et nombre de ventes, d'après les Statistiques DVF de data.gouv.fr ({data.meta.sources?.dvf}).</p>
       <div class="kpis">
         <div><strong>{euro(dvf.med_prix_m2_maison)}</strong><span>par m², maisons ({fmt(dvf.nb_ventes_maison || 0)} ventes)</span></div>
@@ -73,7 +74,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
 
   {pts.length > 0 && (
     <section><div class="w">
-      <h2>Mobilité</h2>
+      <h2>Mobilité<Source ids={['points']} /></h2>
       <div class="kpis">{pts.map(l => <div><strong>{l.items.length}</strong><span>{l.label.toLowerCase()}</span></div>)}</div>
       <ul class="sm">{pts.flatMap(l => l.items.filter(p => p.nom).map(p => <li>{l.label} : {p.nom}{p.places ? ` (${p.places} places)` : ''}</li>))}</ul>
     </div></section>
