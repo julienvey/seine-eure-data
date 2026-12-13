@@ -11,7 +11,7 @@ const labels = communes.filter(c => c.population > 4000 || c.code === focus);
 const layers = Object.entries(data.points || {}).filter(([, l]) => l.items?.length);
 const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem: '#101418' };
 ---
-<div class="carte" data-mode={mode}>
+<div class="carte" data-mode={mode} data-w={W} data-h={H} data-legends={JSON.stringify(Object.fromEntries(keys.map(k => { const m = metrics[k]; const v = communes.map(m.get).filter(x => x != null); return [k, m.diverging ? null : [m.show(Math.min(...v)), m.show(Math.max(...v))]]; })))}>
   {mode === 'agglo' && (
     <div class="vue seg" role="group" aria-label="Vue">
       <button type="button" data-vue="carte" aria-pressed="true">Carte</button>
@@ -61,6 +61,14 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
         </g>
       )}
     </svg>
+    {mode === 'agglo' && (
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+    )}
+    {mode === 'agglo' && <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>}
     <div class="tip" aria-hidden="true"></div>
   </div>
   {mode === 'agglo' && <div class="leg-row"><p class="legend sm mut"></p><Source ids={['geo', 'pop', 'dvf', 'points']} droite /></div>}
@@ -75,13 +83,16 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
 .carte .seg{margin-bottom:10px}
 .vue button{font-weight:700}
 .box{position:relative;background:var(--soft);border-radius:14px;padding:8px}
-svg{width:100%;height:auto;display:block}
-path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8}
-path.c{stroke:var(--bg);stroke-width:1.2;cursor:pointer}
-a:hover path.c,a:focus path.c{stroke:var(--ink);stroke-width:2.5}
-path.f{stroke:var(--ink);stroke-width:3}
+.carte[data-mode=agglo] .box{height:clamp(440px,76vh,800px)}
+.carte[data-mode=agglo] svg{width:100%;height:100%}
+@media(max-width:700px){.carte[data-mode=agglo] .box{height:auto}.carte[data-mode=agglo] svg{height:auto}}
+svg{width:100%;height:auto;display:block;cursor:grab}
+path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+path.c{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+a:hover path.c,a:focus path.c{stroke:var(--ink);stroke-width:2.5px}
+path.f{stroke:var(--ink);stroke-width:3px}
 g.pts[hidden]{display:none}
-g.pts circle{stroke:var(--bg);stroke-width:2}
+g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;r:calc(9px / sqrt(var(--z, 1)))}
 path{transition:opacity .6s}
 .bulles circle{stroke:var(--bg);stroke-width:2;cursor:pointer}
 .bulles a:hover circle{stroke:var(--ink);stroke-width:3}
@@ -90,10 +101,11 @@ path{transition:opacity .6s}
 .is-bulles path{opacity:.06;pointer-events:none}
 .is-bulles .lab,.is-bulles g.pts{opacity:0}
 .bulles{pointer-events:none}.is-bulles .bulles{pointer-events:auto}
-text.bt{font-weight:800;fill:#fff;stroke:rgba(16,20,24,.45);stroke-width:3px}
+text.bt{font-weight:800;fill:#fff;stroke:rgba(16,20,24,.45);stroke-width:3px;paint-order:stroke}
 text.bt.n{font-weight:600}
 text.lab{transition:opacity .4s}
-text{font:700 22px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;pointer-events:none}
+text.lab{font:700 calc(22px / var(--z, 1)) Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:calc(5px / var(--z, 1));pointer-events:none}
+text{font-family:Manrope,sans-serif;pointer-events:none}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:240px;z-index:3}
 .leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
@@ -105,9 +117,12 @@ text{font:700 22px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:
 .layers i{width:12px;height:12px;border-radius:50%;display:inline-block}
 </style>
 
-<script define:vars={{ legends: Object.fromEntries(keys.map(k => { const m = metrics[k]; const v = communes.map(m.get).filter(x => x != null); return [k, m.diverging ? null : [m.show(Math.min(...v)), m.show(Math.max(...v))]]; })) }}>
+<script>
+import { zoomable } from '../lib/zoom.js';
 for (const root of document.querySelectorAll('.carte')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
+  const legends = JSON.parse(root.dataset.legends);
+  if (root.dataset.mode === 'agglo') zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   const SEQ = 'linear-gradient(90deg,#cce3fd,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e)';
   const DIV = 'linear-gradient(90deg,#a8301f,#d1513b,#e88a76,#f6c3b7,#e2e2e2,#b6d5f8,#6aabf1,#257de0,#0f4a96)';
   const setLegend = k => {

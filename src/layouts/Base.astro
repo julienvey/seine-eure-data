@@ -74,6 +74,14 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
 .tag.ok{background:light-dark(#d9f2de,#16361e);color:light-dark(#145a22,#8fe0a0)}
 .tag.todo{background:light-dark(#fff1c2,#3a3112);color:light-dark(#6b5200,#ffd84a)}
+.zoom{position:absolute;top:14px;right:14px;z-index:4;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 22px/1 Manrope,sans-serif;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.zoom button:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+.zoom button:disabled{opacity:.4;cursor:default}
+.zoom button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.box.glisse,.box.glisse *{cursor:grabbing!important}
+.zoom-hint{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--mut);pointer-events:none}
+@media(hover:none){.zoom-hint{display:none}}
 footer{background:var(--ink);color:var(--bg);padding:32px 0;font-size:14px;margin-top:20px}
 footer a{color:inherit}
 @media(max-width:600px){table{font-size:13px}.row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}}

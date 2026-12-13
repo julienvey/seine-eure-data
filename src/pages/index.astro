@@ -22,15 +22,17 @@ const kpis = [
 ];
 ---
 <Base title="Seine-Eure en données">
-  <div class="w hero" id="carte">
+  <div class="w intro">
     <div>
       <h1>{fmt(total)} habitants dans {communes.length} communes, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
       <p class="mut">L'Agglomération Seine-Eure vue à travers les données publiques, de Louviers à Gaillon et de Pont-de-l'Arche à Val-de-Reuil. Cliquez sur une commune pour ouvrir sa fiche.</p>
+    </div>
+    <div>
       <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
       <p class="sm mut">Populations de référence INSEE (population municipale), {A0} à {A1}. Données mises à jour le {data.meta.genere}.<Source ids={['pop', 'geo']} /></p>
     </div>
-    <Carte />
   </div>
+  <div class="w grande" id="carte"><Carte /></div>
   <section><div class="w">
     <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
     <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
@@ -53,6 +55,8 @@ const kpis = [
   </div></section>
 </Base>
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 40px;align-items:start}
-@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
+.intro .kpis{margin-top:0}
+@media(max-width:900px){.intro{grid-template-columns:minmax(0,1fr)}}
+.grande{padding-bottom:44px}
 </style>

@@ -15,17 +15,17 @@ const kpis = [
 ];
 ---
 <Base title="Transports · Seine-Eure en données" description="Lignes de bus, arrêts, stationnements vélo, aires de covoiturage et pôles d'échange de l'Agglomération Seine-Eure.">
-  <div class="w hero">
+  <div class="w intro">
     <div>
       <h1>{aBus ? `${reseau.lignes.length} lignes de bus desservent ${desservies.length} communes sur ${communes.length}` : 'Les transports de l\'agglo'}</h1>
       <p class="mut">{aBus
         ? `Réseau SEMO, jour de semaine type. ${sansBus.length} communes n'ont aucun arrêt du réseau, elles apparaissent hachurées sur la carte. Cliquez sur une ligne pour la mettre en avant.`
         : "Aires de covoiturage, stationnements et consignes à vélo, pôles d'échange. Les lignes de bus s'afficheront ici après la prochaine mise à jour des données, qui a lieu chaque lundi."}<Source ids={['gtfs', 'points']} /></p>
-      <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
       {aBus && <p class="sm mut">Horaires théoriques du réseau SEMO, valables du {reseau.validite?.debut?.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')} au {reseau.validite?.fin?.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')}. Départs comptés pour le {new Date(reseau.jourRef).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
     </div>
-    <CarteTransports />
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
   </div>
+  <div class="w grande"><CarteTransports /></div>
 
   {aBus && (
     <section><div class="w">
@@ -51,8 +51,10 @@ const kpis = [
   )}
 </Base>
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 40px;align-items:start}
-@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
+.intro .kpis{margin:0}
+@media(max-width:900px){.intro{grid-template-columns:minmax(0,1fr)}}
+.grande{padding-bottom:44px}
 .liste{display:grid;gap:2px;column-gap:28px}
 @media(min-width:900px){.liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .row .v{white-space:nowrap}
