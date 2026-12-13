@@ -4,8 +4,9 @@ import Carte from '../components/Carte.astro';
 import Classement from '../components/Classement.astro';
 import Cent from '../components/Cent.astro';
 import Essaim from '../components/Essaim.astro';
+import CarteCarreaux from '../components/CarteCarreaux.astro';
 import Source from '../components/Source.astro';
-import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP } from '../lib/data.js';
+import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux } from '../lib/data.js';
 const deux = cent.grands.slice(0, 2);
 const ev = [...communes].sort((a, b) => b.evo - a.evo);
 const gagne = ev[0], perd = ev.at(-1);
@@ -28,6 +29,14 @@ const kpis = [
     <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
   </div>
   <div class="w grande" id="carte"><Carte only={METRIQUES_POP} calques={false} /></div>
+
+  {carreaux.ok && (
+    <section id="carreaux"><div class="w">
+      <h2>Plus fin que la commune : la population au carreau de 200 m<Source ids={['carreaux']} /></h2>
+      <p class="mut">Où habite-t-on vraiment ? Chaque carré de 200 m sur 200 m montre le nombre d'habitants, mais aussi le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p>
+      <CarteCarreaux />
+    </div></section>
+  )}
 
   <section><div class="w">
     <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>

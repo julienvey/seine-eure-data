@@ -1,5 +1,7 @@
 import raw from '../data/territoire.json';
 import bus from '../data/transports.json';
+import car from '../data/carreaux.json';
+import { laeaInverse } from './laea.js';
 
 export const data = raw;
 export const annees = raw.annees;
@@ -172,6 +174,7 @@ export const SOURCES = {
   geo: { titre: 'Contours et surfaces des communes', producteur: 'API Géo (IGN, INSEE)', detail: 'Découpage administratif en vigueur, surfaces en hectares.', url: 'https://geo.api.gouv.fr/decoupage-administratif' },
   dvf: { titre: 'Statistiques DVF', producteur: 'DGFiP, publié par data.gouv.fr', detail: 'Prix médian au m² et nombre de ventes de maisons et d’appartements sur les derniers semestres disponibles.', url: 'https://www.data.gouv.fr/datasets/statistiques-dvf' },
   gtfs: { titre: 'Réseau de bus SEMO (GTFS)', producteur: 'Agglo Seine-Eure, via Atoumod, sur transport.data.gouv.fr', detail: 'Lignes, tracés, arrêts et horaires théoriques. Les départs sont comptés pour un mardi type.', url: 'https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo' },
+  carreaux: { titre: 'Données carroyées Filosofi (carreaux de 200 m)', producteur: 'INSEE', detail: 'Individus et ménages des ménages fiscaux, millésime 2021 : nombre d\u2019habitants, niveau de vie, âges, pauvreté. Les carreaux de moins de 11 ménages sont estimés. Ce n\u2019est pas la population légale : les chiffres diffèrent un peu de ceux des communes.', url: 'https://www.insee.fr/fr/statistiques/8735162' },
   points: { titre: 'Données mobilité de l’agglo', producteur: 'Agglo Seine-Eure, via Atoumod', detail: 'Aires de covoiturage, stationnements et consignes vélo, pôles d’échange.', url: 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo' },
 };
 
@@ -208,3 +211,27 @@ export const immo = {
   ventesApt: communes.reduce((s, c) => s + (raw.dvf?.[c.code]?.nb_ventes_appartement || 0), 0),
   communes: communes.filter(c => raw.dvf?.[c.code]?.med_prix_m2_maison).length,
 };
+
+
+// ---------- Carreaux de 200 m (INSEE, Filosofi) ----------
+export const carreaux = (() => {
+  const cells = (car.cells || []).map(([x, y, ind, men, snv, pauv, jeunes, seniors, imp]) => {
+    const coins = [[x, y], [x + 200, y], [x + 200, y + 200], [x, y + 200]].map(([a, b]) => project(...laeaInverse(a, b)));
+    const pc = (a, b) => (a != null && b > 0 ? +((a / b) * 100).toFixed(1) : null);
+    return {
+      d: 'M' + coins.map(c => c.join(',')).join('L') + 'Z',
+      v: [ind != null ? Math.round(ind) : null, men != null ? Math.round(men) : null, snv != null && ind > 0 ? Math.round(snv / ind) : null, pc(jeunes, ind), pc(seniors, ind), pc(pauv, men), imp],
+    };
+  });
+  const habitants = cells.reduce((s, c) => s + (c.v[0] || 0), 0);
+  return { cells, habitants, millesime: car.millesime, maj: car.maj, ok: cells.length > 100 };
+})();
+// Classe de 0 à 6 selon le rang (comme les cartes des communes) ; -1 si la valeur manque.
+export function classesParRang(valeurs) {
+  const tri = valeurs.filter(v => v != null).sort((a, b) => a - b), n = tri.length;
+  return valeurs.map(v => {
+    if (v == null) return -1;
+    let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (tri[m] < v) lo = m + 1; else hi = m; }
+    return Math.min(6, Math.floor((lo / Math.max(1, n - 1)) * 7));
+  });
+}
