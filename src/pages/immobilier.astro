@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import Carte from '../components/Carte.astro';
+import Classement from '../components/Classement.astro';
+import Maisons from '../components/Maisons.astro';
+import Source from '../components/Source.astro';
+import { communes, data, immo, maisons, BUDGET, fmt, euro, METRIQUES_IMMO } from '../lib/data.js';
+const ok = immo.communes > 0;
+const moins = maisons[0], plus = maisons.at(-1);
+const kpis = ok ? [
+  [euro(immo.prixMaison), 'le m² d\'une maison, commune médiane', 'hl'],
+  [euro(immo.prixApt), 'le m² d\'un appartement, commune médiane'],
+  [fmt(immo.ventes), 'ventes recensées'],
+  [`${immo.communes} sur ${communes.length}`, 'communes avec des ventes'],
+] : [];
+---
+<Base title="Immobilier · Seine-Eure en données" description="Prix au m² des maisons et des appartements dans les communes de l'Agglomération Seine-Eure, d'après les ventes enregistrées (DVF).">
+  <div class="w intro">
+    <div>
+      <p class="sm mut" style="margin:0 0 6px">Thème</p>
+      <h1>{ok ? `Maisons : ${euro(immo.prixMaison)} le m² dans la commune médiane` : "L'immobilier dans l'agglo"}</h1>
+      <p class="mut">{ok
+        ? `Prix médian au m² des ventes enregistrées (Demandes de valeurs foncières), de ${euro(moins.prix)} à ${moins.c.nom} à ${euro(plus.prix)} à ${plus.c.nom} pour les communes qui ont au moins 10 ventes de maisons.`
+        : "Les prix de l'immobilier s'afficheront ici après la prochaine mise à jour des données."}<Source ids={['dvf']} /></p>
+    </div>
+    {ok && <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>}
+  </div>
+  {ok && (
+    <>
+      <div class="w grande" id="carte"><Carte only={METRIQUES_IMMO} calques={false} /></div>
+      <section><div class="w">
+        <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}<Source ids={['dvf']} /></h2>
+        <Maisons />
+      </div></section>
+      <section><div class="w">
+        <h2>Classement des communes<Source ids={['dvf']} /></h2>
+        <p class="mut">Les communes sans assez de ventes n'apparaissent pas dans le classement.</p>
+        <Classement only={METRIQUES_IMMO} />
+      </div></section>
+    </>
+  )}
+</Base>
+<style>
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
+.intro .kpis{margin:0}
+@media(max-width:1100px){.intro{grid-template-columns:minmax(0,1fr)}}
+.grande{padding-bottom:44px}
+</style>

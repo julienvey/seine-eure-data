@@ -17,9 +17,7 @@ const bb = (() => {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return { x: Math.min(Math.max(cx - w / 2, -0.08 * W), 1.08 * W - w), y: Math.min(Math.max(cy - h / 2, -0.08 * H), 1.08 * H - h), w, h };
 })();
-const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length }))
-  // Vitesse identique pour toutes les lignes ; le nombre de bus animés suit la fréquence (1 pour 10 courses par jour de semaine)
-  .map(l => ({ ...l, dur: Math.max(24, l.len / 14), nbBus: Math.max(1, Math.round((l.courses || 0) / 10)) }));
+const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length, nbus: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }));
 ---
 <div class="ct" data-w={W} data-h={H} data-init={JSON.stringify(bb)}>
   {aBus && (
@@ -45,15 +43,6 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
           {l.d.map(d => <path d={d} class="hit" data-nom={`Ligne ${l.court}`} data-info={`${l.nom || l.vers.join(' · ')} · ${l.courses} courses un jour de semaine`} />)}
         </g>
       ))}
-      {lignes.filter(l => l.d[0] && l.len > 40).map(l => (
-        <g class="bus" data-l={l.id} aria-hidden="true">
-          {Array.from({ length: l.nbBus }, (_, k) => (
-            <circle style={`--c:${l.couleur}`}>
-              <animateMotion dur={`${l.dur.toFixed(1)}s`} begin={`-${((k * l.dur) / l.nbBus).toFixed(1)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
-            </circle>
-          ))}
-        </g>
-      ))}
       {reseau.arrets.map(a => { const [x, y] = project(a.x, a.y); return (
         <circle class="arret" cx={x} cy={y} style={`--r:${(3 + 5 * Math.sqrt(a.passages / maxP)).toFixed(1)}px`} data-lignes={a.lignes.join(' ')} data-nom={a.nom} data-info={`${fmt(a.passages)} départs un jour de semaine`} />
       ); })}
@@ -77,7 +66,7 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
     </fieldset>
     <Source ids={['gtfs', 'geo', 'points']} droite />
   </div>
-  {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. Les petits ronds blancs sont des bus fictifs qui font la navette sur chaque ligne : un rond pour 10 courses par jour de semaine, donc plus une ligne est fréquente, plus elle est animée. La taille des arrêts suit le nombre de départs.</p>}
+  {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. La taille des arrêts suit leur nombre de départs.</p>}
   {aBus && lignes.map(l => (
     <div class="detail" data-l={l.id} hidden style={`--c:${l.couleur};--t:${l.texte}`}>
       <p><span class="badge">{l.court}</span> <b>{l.nom || l.vers.join(' · ')}</b></p>

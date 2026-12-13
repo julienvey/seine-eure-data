@@ -1,0 +1,61 @@
+---
+// Carte par quartiers IRIS (découpage INSEE des communes de plus de ~2 000 habitants).
+import Source from './Source.astro';
+import { quartiers, communes, data, path, W, H, SEQ, classesParRang, fmt } from '../lib/data.js';
+const cls = classesParRang(quartiers.liste.map(i => i.pop || null));
+const infos = quartiers.liste.map(i => [i.nom, i.commune, i.pop]);
+---
+<div class="ci" data-w={W} data-h={H}>
+  <div class="box">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de l'agglomération découpée en quartiers IRIS">
+      {data.voisins.map(g => <path class="n" d={path(g)} />)}
+      <g class="zones">
+        {quartiers.liste.map((q, i) => <path d={q.d} data-i={i} fill={cls[i] >= 0 ? SEQ[cls[i]] : '#d5d8dc'} />)}
+      </g>
+      <g class="limites">{communes.map(c => <path d={path(c.geo)} />)}</g>
+    </svg>
+    <div class="zoom" role="group" aria-label="Zoom de la carte">
+      <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+      <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+      <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+    </div>
+    <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+    <div class="tip" aria-hidden="true"></div>
+  </div>
+  <div class="leg-row">
+    <p class="legend sm mut"><span>moins d'habitants</span><i></i><span>plus d'habitants · couleurs par rang</span></p>
+    <Source ids={['iris', 'geo']} droite />
+  </div>
+  <p class="sm mut">Un IRIS regroupe environ 2 000 habitants. Les communes plus petites ne sont pas découpées : elles forment un seul IRIS. {fmt(quartiers.liste.length)} zones, {fmt(quartiers.habitants)} habitants (recensement {quartiers.millesime}).</p>
+  <script type="application/json" class="ci-data" set:html={JSON.stringify(infos)}></script>
+</div>
+<style>
+.box{position:relative;background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
+svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.box{height:auto}svg{height:auto}}
+path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.zones path{stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.zones path:hover{stroke:var(--ink);stroke-width:2px}
+.limites path{fill:none;stroke:var(--ink);stroke-opacity:.45;stroke-width:1.2px;vector-effect:non-scaling-stroke;pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
+.leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
+.legend :global(i){display:inline-block;height:10px;width:160px;border-radius:5px;background:linear-gradient(90deg,#cce3fd,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e)}
+</style>
+<script>
+import { zoomable } from '../lib/zoom.js';
+for (const root of document.querySelectorAll('.ci')) {
+  const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
+  const V = JSON.parse(root.querySelector('.ci-data').textContent);
+  zoomable(root, svg, +root.dataset.w, +root.dataset.h);
+  svg.addEventListener('mousemove', e => {
+    const p = e.target.closest('.zones path');
+    if (!p) { tip.style.opacity = 0; return; }
+    const [nom, com, pop] = V[+p.dataset.i], box = tip.parentNode.getBoundingClientRect();
+    tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: Math.round(pop).toLocaleString('fr-FR') + ' habitants' }), document.createElement('br'), com + (nom && nom !== com ? ' · ' + nom : ''));
+    let x = e.clientX - box.left + 14; if (x + 260 > box.width) x -= 280;
+    tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('mouseleave', () => (tip.style.opacity = 0));
+}
+</script>

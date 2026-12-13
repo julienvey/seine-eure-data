@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import Carte from '../components/Carte.astro';
+import Classement from '../components/Classement.astro';
+import Cent from '../components/Cent.astro';
+import Essaim from '../components/Essaim.astro';
+import CarteCarreaux from '../components/CarteCarreaux.astro';
+import CarteIris from '../components/CarteIris.astro';
+import Source from '../components/Source.astro';
+import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux, quartiers } from '../lib/data.js';
+const deux = cent.grands.slice(0, 2);
+const ev = [...communes].sort((a, b) => b.evo - a.evo);
+const gagne = ev[0], perd = ev.at(-1);
+const evo = (total / total0 - 1) * 100;
+const up = communes.filter(c => c.evo > 0).length;
+const kpis = [
+  [fmt(total), `habitants en ${A1}`, 'hl'],
+  [pct(evo), `depuis ${A0}`],
+  [fmt(total / km2), 'hab. par km²'],
+  [`${up} sur ${communes.length}`, 'communes en hausse'],
+];
+---
+<Base title="Population · Seine-Eure en données" description="Population des 60 communes de l'Agglomération Seine-Eure : carte, évolution, densité, classement.">
+  <div class="w intro">
+    <div>
+      <p class="sm mut" style="margin:0 0 6px">Thème</p>
+      <h1>{fmt(total)} habitants, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
+      <p class="mut">Où vit-on dans l'agglo, et où la population progresse-t-elle ? Populations de référence INSEE (population municipale), {A0} à {A1}.<Source ids={['pop', 'geo']} /></p>
+    </div>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+  <div class="w grande" id="carte">
+    <div class="decoup">
+      <nav class="choix" role="radiogroup" aria-label="Découpage géographique">
+        <p class="sm mut">Découpage</p>
+        <button type="button" role="radio" aria-checked="true" data-vue="communes"><strong>Communes</strong><span>60 communes, évolution 2020-2023</span></button>
+        {quartiers.ok && <button type="button" role="radio" aria-checked="false" data-vue="iris"><strong>Quartiers (IRIS)</strong><span>{fmt(quartiers.liste.length)} zones INSEE d'environ 2 000 habitants</span></button>}
+        {carreaux.ok && <button type="button" role="radio" aria-checked="false" data-vue="carreaux"><strong>Carreaux de 200 m</strong><span>{fmt(carreaux.cells.length)} carrés : habitants, revenus, âges</span></button>}
+      </nav>
+      <div class="vues">
+        <div data-pane="communes"><Carte only={METRIQUES_POP} calques={false} /></div>
+        {quartiers.ok && <div data-pane="iris" hidden><p class="mut" style="margin-top:0">Les grandes communes sont découpées en quartiers par l'INSEE (IRIS). Survolez une zone pour voir sa population.</p><CarteIris /></div>}
+        {carreaux.ok && <div data-pane="carreaux" hidden><p class="mut" style="margin-top:0">Chaque carré de 200 m sur 200 m montre les habitants, le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p><CarteCarreaux /></div>}
+      </div>
+    </div>
+  </div>
+  <script>
+    const btns = document.querySelectorAll('.choix [data-vue]');
+    btns.forEach(b => b.addEventListener('click', () => {
+      btns.forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      document.querySelectorAll('.vues [data-pane]').forEach(p => p.toggleAttribute('hidden', p.dataset.pane !== b.dataset.vue));
+      window.dispatchEvent(new Event('resize'));
+    }));
+  </script>
+
+  <section><div class="w">
+    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
+    <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
+    <Cent />
+  </div></section>
+  <section><div class="w">
+    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
+    <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
+    <Essaim />
+  </div></section>
+  <section><div class="w">
+    <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo']} /></h2>
+    <Classement only={METRIQUES_POP} />
+  </div></section>
+</Base>
+<style>
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 20px;align-items:end}
+.intro .kpis{margin:0}
+@media(max-width:1100px){.intro{grid-template-columns:minmax(0,1fr)}}
+.grande{padding-bottom:44px}
+.decoup{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:start}
+.choix{display:flex;flex-direction:column;gap:8px;position:sticky;top:16px}
+.choix p{margin:0}
+.choix button{text-align:left;border:1px solid #d9dde3;background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font:inherit}
+.choix button span{font-size:12px;color:#667}
+.choix button[aria-checked=true]{background:#10131a;border-color:#10131a;color:#fff}
+.choix button[aria-checked=true] span{color:#cfd4dc}
+.vues [hidden]{display:none}
+@media(max-width:900px){.decoup{grid-template-columns:minmax(0,1fr)}.choix{flex-direction:row;flex-wrap:wrap;position:static}}
+</style>

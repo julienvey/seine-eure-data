@@ -4,11 +4,12 @@
 // mode "commune" : la commune `focus` mise en avant.
 import Source from './Source.astro';
 import { communes, data, metrics, colorFor, path, project, centroid, W, H, href, fmt, pct, bulles } from '../lib/data.js';
-const { mode = 'agglo', focus = null } = Astro.props;
-const keys = Object.keys(metrics);
+const { mode = 'agglo', focus = null, only = null, calques = true } = Astro.props;
+const keys = (only || Object.keys(metrics)).filter(k => metrics[k]);
+const info = c => `${fmt(c.population)} hab. · ${pct(c.evo)} · ${fmt(c.dens)} hab./km²` + (data.dvf?.[c.code]?.med_prix_m2_maison ? ` · maisons ${fmt(data.dvf[c.code].med_prix_m2_maison)} €/m²` : '');
 const colors = Object.fromEntries(keys.map(k => [k, colorFor(k)]));
 const labels = communes.filter(c => c.population > 4000 || c.code === focus);
-const layers = Object.entries(data.points || {}).filter(([, l]) => l.items?.length);
+const layers = calques ? Object.entries(data.points || {}).filter(([, l]) => l.items?.length) : [];
 const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem: '#101418' };
 ---
 <div class="carte" data-mode={mode} data-w={W} data-h={H} data-legends={JSON.stringify(Object.fromEntries(keys.map(k => { const m = metrics[k]; const v = communes.map(m.get).filter(x => x != null); return [k, m.diverging ? null : [m.show(Math.min(...v)), m.show(Math.max(...v))]]; })))}>
@@ -32,7 +33,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
         return (
           <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}>
             <path class:list={['c', { f: c.code === focus }]} d={path(c.geo)} fill={fill} {...attrs}
-              data-nom={c.nom} data-info={`${fmt(c.population)} hab. · ${pct(c.evo)} · ${fmt(c.dens)} hab./km²`} />
+              data-nom={c.nom} data-info={info(c)} />
           </a>
         );
       })}
@@ -51,7 +52,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
             return (
               <a href={href(`/communes/${c.code}/`)} tabindex="-1">
                 <g class="b" style={`--x0:${b.x0}px;--y0:${b.y0}px;--x:${b.x}px;--y:${b.y}px;transition-delay:${(i * 12) % 500}ms`}>
-                  <circle r={b.r} fill={colors[keys[0]](c)} {...attrs} data-nom={c.nom} data-info={`${fmt(c.population)} hab. · ${pct(c.evo)} · ${fmt(c.dens)} hab./km²`} />
+                  <circle r={b.r} fill={colors[keys[0]](c)} {...attrs} data-nom={c.nom} data-info={info(c)} />
                   {fs >= 11 && <text class="bt" y={b.r >= 50 ? -4 : fs * 0.35} text-anchor="middle" style={`font-size:${fs.toFixed(1)}px`}>{c.nom}</text>}
                   {fs >= 11 && b.r >= 50 && <text class="bt n" y={fs + 2} text-anchor="middle" style={`font-size:${Math.min(22, b.r / 4)}px`}>{fmt(c.population)}</text>}
                 </g>
@@ -71,7 +72,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
     {mode === 'agglo' && <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>}
     <div class="tip" aria-hidden="true"></div>
   </div>
-  {mode === 'agglo' && <div class="leg-row"><p class="legend sm mut"></p><Source ids={['geo', 'pop', 'dvf', 'points']} droite /></div>}
+  {mode === 'agglo' && <div class="leg-row"><p class="legend sm mut"></p><Source ids={calques ? ['geo', 'pop', 'dvf', 'points'] : ['geo', 'pop', 'dvf']} droite /></div>}
   {mode === 'agglo' && layers.length > 0 && (
     <fieldset class="layers"><legend class="sm mut">Afficher sur la carte</legend>
       {layers.map(([id, l]) => <label><input type="checkbox" value={id} /> <i style={`background:${LC[id] || '#101418'}`}></i>{l.label} ({l.items.length})</label>)}
