@@ -402,6 +402,13 @@ async function carreaux(communes) {
   const iCom = idx('lcog_geo');
   if (iId < 0 || iCom < 0 || idx('ind') < 0) throw new Error('colonnes inattendues : ' + cols.join(', '));
   const col = n => idx(n);
+  // Découpe une ligne en respectant les guillemets (lcog_geo peut contenir plusieurs communes séparées par une virgule).
+  const decouper = (l, sp) => {
+    if (!l.includes('"')) return l.split(sp);
+    const out = []; let c = '', q = false;
+    for (const ch of l) { if (ch === '"') q = !q; else if (ch === sp && !q) { out.push(c); c = ''; } else c += ch; }
+    out.push(c); return out;
+  };
   const jeunes = ['ind_0_3', 'ind_4_5', 'ind_6_10', 'ind_11_17'].map(col), seniors = ['ind_65_79', 'ind_80p'].map(col);
   const iInd = col('ind'), iMen = col('men'), iSnv = col('ind_snv'), iPauv = col('men_pauv'), iImp = col('i_est_200');
   log('Carreaux : colonnes', cols.join(' '));
@@ -414,7 +421,7 @@ async function carreaux(communes) {
     e = fin(pos);
     if (e <= pos) continue;
     lues++;
-    const p = dec.decode(buf.subarray(pos, e)).replace(/\r$/, '').split(sep);
+    const p = decouper(dec.decode(buf.subarray(pos, e)).replace(/\r$/, ''), sep);
     const brut = String(p[iCom] || '').replace(/[^0-9AB]+/g, ' ').trim();
     const liste = brut.includes(' ') ? brut.split(' ') : (brut.match(/.{5}/g) || []);
     if (!liste.some(c => codes.has(c))) continue;
@@ -425,6 +432,9 @@ async function carreaux(communes) {
   }
   log(`Carreaux : ${lues} lignes lues, ${cells.length} carreaux dans l'agglo`);
   if (cells.length < 100) throw new Error('trop peu de carreaux retenus');
+  const hab = cells.reduce((t, c) => t + (c[2] || 0), 0);
+  log(`Carreaux : ${Math.round(hab)} habitants au total, plus gros carreau ${Math.max(...cells.map(c => c[2] || 0))}`);
+  if (hab < 70000 || hab > 140000 || Math.max(...cells.map(c => c[2] || 0)) > 3000) throw new Error('totaux incohérents : colonnes mal lues ?');
   return { millesime: 2021, maj: new Date().toISOString().slice(0, 10), url: CARREAUX_URL, champs: ['x', 'y', 'ind', 'men', 'snv', 'pauv', 'jeunes', 'seniors', 'imp'], cells };
 }
 
