@@ -38,7 +38,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
       })}
       {layers.map(([id, l]) => (
         <g class="pts" data-layer={id} fill={LC[id] || '#101418'} hidden>
-          {l.items.map(p => { const [x, y] = project(p.x, p.y); return <circle cx={x} cy={y} r="7"><title>{l.label}{p.nom ? ' : ' + p.nom : ''}</title></circle>; })}
+          {l.items.map(p => { const [x, y] = project(p.x, p.y); return <circle cx={x} cy={y} r="9"><title>{l.label}{p.nom ? ' : ' + p.nom : ''}</title></circle>; })}
         </g>
       ))}
       {labels.map(c => { const [x, y] = project(...centroid(c)); return <text class="lab" x={x} y={y} text-anchor="middle">{c.nom}</text>; })}
@@ -127,9 +127,11 @@ for (const root of document.querySelectorAll('.carte')) {
     root.querySelectorAll('.vue button').forEach(x => x.setAttribute('aria-pressed', x === b));
     root.classList.toggle('is-bulles', b.dataset.vue === 'bulles');
   }));
-  root.querySelectorAll('.layers input').forEach(i => i.addEventListener('change', () => {
-    svg.querySelector(`g[data-layer="${i.value}"]`).hidden = !i.checked;
-  }));
+  root.querySelectorAll('.layers input').forEach(i => {
+    const sync = () => svg.querySelector(`g[data-layer="${i.value}"]`).toggleAttribute('hidden', !i.checked);
+    i.addEventListener('change', sync);
+    sync(); // le navigateur peut restaurer des cases cochées après un rechargement
+  });
   setLegend(Object.keys(legends)[0]);
   svg.addEventListener('mousemove', e => {
     const p = e.target.closest('path.c, .bulles circle');

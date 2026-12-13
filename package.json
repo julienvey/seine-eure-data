@@ -9,7 +9,10 @@
     "data": "node scripts/fetch-data.mjs"
   },
   "dependencies": {
-    "astro": "7.5.1"
+    "astro": "7.5.1",
+    "fflate": "^0.8.4"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }
