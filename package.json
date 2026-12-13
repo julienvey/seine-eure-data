@@ -1,0 +1,15 @@
+{
+  "name": "seine-eure-data",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "data": "node scripts/fetch-data.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.1"
+  },
+  "engines": { "node": ">=22" }
+}

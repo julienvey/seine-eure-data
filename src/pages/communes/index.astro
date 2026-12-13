@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import { communes, fmt, pct, href, A0, A1 } from '../../lib/data.js';
+---
+<Base title="Les communes · Seine-Eure en données">
+  <section style="border:0"><div class="w">
+    <h1>Les {communes.length} communes de l'agglo</h1>
+    <p class="mut">Population {A1}, évolution depuis {A0} et densité. Cliquez sur une commune pour voir sa fiche.</p>
+    <input type="search" id="q" placeholder="Chercher une commune" aria-label="Chercher une commune" style="margin:10px 0 16px">
+    <div class="scroll"><table>
+      <thead><tr><th>Commune</th><th class="n">Habitants</th><th class="n">Évolution</th><th class="n">Hab./km²</th><th>Code postal</th></tr></thead>
+      <tbody>{communes.map(c => (
+        <tr data-nom={c.nom.toLowerCase()}><td><a href={href(`/communes/${c.code}/`)}>{c.nom}</a></td><td class="n">{fmt(c.population)}</td><td class="n">{pct(c.evo)}</td><td class="n">{fmt(c.dens)}</td><td>{c.cp.join(', ')}</td></tr>
+      ))}</tbody>
+    </table></div>
+  </div></section>
+</Base>
+<script>
+const q = document.getElementById('q');
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase();
+  document.querySelectorAll('tbody tr').forEach(r => (r.hidden = !!s && !r.dataset.nom.includes(s)));
+});
+</script>

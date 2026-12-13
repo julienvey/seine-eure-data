@@ -1,0 +1,86 @@
+import raw from '../data/territoire.json';
+
+export const data = raw;
+export const annees = raw.annees;
+export const A0 = annees[0];
+export const A1 = annees[annees.length - 1];
+
+export const communes = raw.communes
+  .map(c => {
+    const pop = c.pop[A1];
+    return { ...c, population: pop, km2: c.ha / 100, dens: pop / (c.ha / 100), evo: (pop / c.pop[A0] - 1) * 100 };
+  })
+  .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+
+export const total = communes.reduce((s, c) => s + c.population, 0);
+export const total0 = communes.reduce((s, c) => s + c.pop[A0], 0);
+export const km2 = communes.reduce((s, c) => s + c.km2, 0);
+export const byPop = [...communes].sort((a, b) => b.population - a.population);
+
+export const fmt = n => Math.round(n).toLocaleString('fr-FR');
+export const dec = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d });
+export const pct = n => (n > 0 ? '+' : '') + n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+export const euro = n => (n == null ? '–' : fmt(n) + ' €');
+
+// Indicateurs de la carte et du classement
+export const metrics = {
+  pop: { label: 'Population', get: c => c.population, show: v => fmt(v) + ' hab.' },
+  dens: { label: 'Densité', get: c => c.dens, show: v => fmt(v) + ' hab./km²' },
+  evo: { label: `Évolution ${A0}-${A1}`, get: c => c.evo, show: pct, diverging: true },
+  surf: { label: 'Surface', get: c => c.km2, show: v => dec(v) + ' km²' },
+};
+if (Object.keys(raw.dvf || {}).length) {
+  metrics.prix = { label: 'Prix maison au m²', get: c => raw.dvf[c.code]?.med_prix_m2_maison ?? null, show: v => (v == null ? 'pas assez de ventes' : euro(v) + '/m²') };
+}
+
+// Couleurs : rampe séquentielle bleue, divergente rouge / gris / bleu.
+export const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+export const NEG = ['#a8301f', '#d1513b', '#e88a76', '#f6c3b7'];
+export const POS = ['#b6d5f8', '#6aabf1', '#257de0', '#0f4a96'];
+export const MID = '#e2e2e2';
+export const NONE = '#d5d8dc';
+
+export function colorFor(key) {
+  const m = metrics[key];
+  const vals = communes.map(m.get).filter(v => v != null).sort((a, b) => a - b);
+  return c => {
+    const v = m.get(c);
+    if (v == null) return NONE;
+    if (m.diverging) {
+      if (Math.abs(v) < 0.5) return MID;
+      const t = [1.5, 3, 6];
+      const i = t.findIndex(s => Math.abs(v) < s);
+      return v < 0 ? NEG[3 - (i < 0 ? 3 : i)] : POS[i < 0 ? 3 : i];
+    }
+    const r = vals.indexOf(v) / (vals.length - 1);
+    return SEQ[Math.min(6, Math.floor(r * 7))];
+  };
+}
+
+// Projection équirectangulaire ajustée à l'agglo, en unités SVG.
+const lat0 = (49.22 * Math.PI) / 180, k = Math.cos(lat0);
+let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+for (const c of communes) for (const p of c.geo) for (const [x, y] of p[0]) {
+  x0 = Math.min(x0, x * k); x1 = Math.max(x1, x * k); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+}
+const pad = 0.012;
+export const W = 1000;
+const sc = W / (x1 - x0 + 2 * pad);
+export const H = Math.round((y1 - y0 + 2 * pad) * sc);
+export const project = (x, y) => [+((x * k - x0 + pad) * sc).toFixed(1), +((y1 + pad - y) * sc).toFixed(1)];
+export const path = g => g.map(p => p.map(r => 'M' + r.map(([x, y]) => project(x, y).join(',')).join('L') + 'Z').join('')).join('');
+
+export function centroid(c) {
+  let best = null, A = 0;
+  for (const p of c.geo) {
+    const r = p[0]; let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < r.length - 1; i++) {
+      const [xa, ya] = r[i], [xb, yb] = r[i + 1], f = xa * yb - xb * ya;
+      a += f; cx += (xa + xb) * f; cy += (ya + yb) * f;
+    }
+    if (Math.abs(a) > A) { A = Math.abs(a); best = [cx / (3 * a), cy / (3 * a)]; }
+  }
+  return best;
+}
+
+export const href = p => import.meta.env.BASE_URL.replace(/\/$/, '') + '/' + p.replace(/^\//, '');

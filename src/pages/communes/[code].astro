@@ -1,0 +1,81 @@
+---
+import Base from '../../layouts/Base.astro';
+import Carte from '../../components/Carte.astro';
+import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return communes.map(c => ({ params: { code: c.code }, props: { c } }));
+}
+const { c } = Astro.props;
+const rank = byPop.indexOf(c) + 1;
+const pops = annees.map(a => c.pop[a]);
+const mx = Math.max(...pops), mn = Math.min(...pops), lo = Math.max(0, mn - (mx - mn) * 1.5 - mx * 0.01);
+const d = c.pop[A1] - c.pop[A0];
+const dvf = data.dvf?.[c.code];
+const pts = Object.entries(data.points || {}).map(([id, l]) => ({ id, label: l.label, items: (l.items || []).filter(p => p.commune === c.code) })).filter(l => l.items.length);
+const stats = [
+  [fmt(c.population), `habitants (${A1})`],
+  [pct(c.evo), `depuis ${A0}`],
+  [fmt(c.dens), 'hab. par km²'],
+  [dec(c.km2) + ' km²', 'surface'],
+  [rank + (rank === 1 ? 're' : 'e'), 'commune par population'],
+  [dec((c.population / total) * 100) + ' %', "de la population de l'agglo"],
+];
+const links = [
+  ['Dossier complet INSEE', `https://www.insee.fr/fr/statistiques/2011101?geo=COM-${c.code}`],
+  ['Ventes immobilières (DVF)', 'https://explore.data.gouv.fr/fr/immobilier'],
+  ['Risques (Géorisques)', 'https://www.georisques.gouv.fr'],
+  ['Jeux de données sur data.gouv.fr', `https://www.data.gouv.fr/datasets/?q=${encodeURIComponent(c.nom)}`],
+];
+const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
+---
+<Base title={`${c.nom} · Seine-Eure en données`} description={`${c.nom} en données ouvertes : ${fmt(c.population)} habitants, évolution, densité, immobilier.`}>
+  <div class="w top">
+    <div>
+      <p class="sm"><a href={href('/communes/')}>Toutes les communes</a></p>
+      <h1>{c.nom}</h1>
+      <p class="mut">Code INSEE {c.code} · code{c.cp.length > 1 ? 's' : ''} postal{c.cp.length > 1 ? 'aux' : ''} {c.cp.join(', ')}</p>
+      <div class="kpis">{stats.map(([a, b], j) => <div class={j === 0 ? 'hl' : ''}><strong>{a}</strong><span>{b}</span></div>)}</div>
+      <h3>Population municipale, {A0} à {A1}</h3>
+      <p class="mut sm">{d >= 0 ? '+' : ''}{fmt(d)} habitants. Barres tronquées pour lire l'écart : l'axe ne part pas de zéro.</p>
+      <div class="bars">{annees.map(a => (
+        <div class="row"><span>{a}</span><span class="t"><b style={`width:${(8 + (92 * (c.pop[a] - lo)) / (mx - lo || 1)).toFixed(1)}%`}></b></span><span class="v">{fmt(c.pop[a])}</span></div>
+      ))}</div>
+    </div>
+    <Carte mode="commune" focus={c.code} />
+  </div>
+
+  {dvf && (
+    <section><div class="w">
+      <h2>Immobilier</h2>
+      <p class="mut">Prix médian au m² et nombre de ventes, d'après les Statistiques DVF de data.gouv.fr ({data.meta.sources?.dvf}).</p>
+      <div class="kpis">
+        <div><strong>{euro(dvf.med_prix_m2_maison)}</strong><span>par m², maisons ({fmt(dvf.nb_ventes_maison || 0)} ventes)</span></div>
+        <div><strong>{euro(dvf.med_prix_m2_appartement)}</strong><span>par m², appartements ({fmt(dvf.nb_ventes_appartement || 0)} ventes)</span></div>
+      </div>
+    </div></section>
+  )}
+
+  {pts.length > 0 && (
+    <section><div class="w">
+      <h2>Mobilité</h2>
+      <div class="kpis">{pts.map(l => <div><strong>{l.items.length}</strong><span>{l.label.toLowerCase()}</span></div>)}</div>
+      <ul class="sm">{pts.flatMap(l => l.items.filter(p => p.nom).map(p => <li>{l.label} : {p.nom}{p.places ? ` (${p.places} places)` : ''}</li>))}</ul>
+    </div></section>
+  )}
+
+  <section><div class="w">
+    <h2>Aller plus loin</h2>
+    <div class="links">{links.map(([t, u]) => <a href={u} target="_blank" rel="noopener">{t}</a>)}</div>
+    <p class="sm" style="margin-top:24px">
+      {prev && <a href={href(`/communes/${prev.code}/`)}>← {prev.nom}</a>}
+      {prev && next && ' · '}
+      {next && <a href={href(`/communes/${next.code}/`)}>{next.nom} →</a>}
+    </p>
+  </div></section>
+</Base>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;padding:28px 20px 40px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:8px;margin-top:10px}
+</style>

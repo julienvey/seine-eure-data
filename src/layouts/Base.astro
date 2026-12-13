@@ -1,0 +1,80 @@
+---
+import { href, data } from '../lib/data.js';
+const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité." } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <link rel="icon" href={href('favicon.svg')} type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav><div class="w">
+    <a class="brand" href={href('/')}>Seine-Eure en données</a>
+    <a href={href('/#carte')}>Carte</a>
+    <a href={href('/communes/')}>Communes</a>
+    <a href={href('/sources/')}>Sources</a>
+  </div></nav>
+  <main><slot /></main>
+  <footer><div class="w">
+    <p><b>Seine-Eure en données</b> rassemble des données publiques sur l'Agglomération Seine-Eure. Site indépendant, non officiel.</p>
+    <p>Données sous Licence Ouverte 2.0 sauf mention contraire. Dernière mise à jour des données : {data.meta.genere}. <a href={href('/sources/')}>Voir les sources</a>.</p>
+  </div></footer>
+</body>
+</html>
+<style is:global>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6570,#9aa5b0);--line:light-dark(#e3e7eb,#262d35);--soft:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--blue:light-dark(#1b64be,#519ced);--red:light-dark(#c0392b,#f07a68);--nb:light-dark(#eef0f2,#1c2229)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+a{color:var(--blue)}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .w{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 0}
+nav a:hover{color:var(--blue)}
+nav .brand{font-weight:800;font-size:18px;margin-right:auto}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.06;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.mut{color:var(--mut)}.sm{font-size:14px}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin:20px 0;background:var(--line);border:1px solid var(--line)}
+.kpis div{background:var(--bg);padding:14px 16px}
+.kpis strong{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.kpis span{font-size:14px;color:var(--mut)}
+.kpis .hl{background:var(--y);color:#101418}.kpis .hl span{color:#3d3a2a}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px;color:var(--ink);text-decoration:none;padding:3px 4px;border-radius:6px}
+a.row:hover{background:var(--soft)}
+.row .t{height:18px;background:var(--soft);border-radius:4px;position:relative}
+.row .t b{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:0 4px 4px 0}
+.row .t b.neg{background:var(--red)}
+.row .v{text-align:end;font-variant-numeric:tabular-nums}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.links a{border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-decoration:none;font-weight:600;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.links a:hover{border-color:var(--blue)}
+input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:min(100%,320px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:light-dark(#d9f2de,#16361e);color:light-dark(#145a22,#8fe0a0)}
+.tag.todo{background:light-dark(#fff1c2,#3a3112);color:light-dark(#6b5200,#ffd84a)}
+footer{background:var(--ink);color:var(--bg);padding:32px 0;font-size:14px;margin-top:20px}
+footer a{color:inherit}
+@media(max-width:600px){table{font-size:13px}.row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>

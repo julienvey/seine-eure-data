@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import Carte from '../components/Carte.astro';
+import Classement from '../components/Classement.astro';
+import { communes, total, total0, km2, byPop, fmt, dec, A0, A1, data } from '../lib/data.js';
+const evo = (total / total0 - 1) * 100;
+const up = communes.filter(c => c.evo > 0).length;
+const kpis = [
+  [fmt(total), `habitants en ${A1}`, 'hl'],
+  [String(communes.length), 'communes'],
+  [fmt(km2) + ' km²', 'de territoire'],
+  [fmt(total / km2), 'hab. par km²'],
+  [fmt(byPop[0].population), `à ${byPop[0].nom}, 1re commune`],
+  [`${up} sur ${communes.length}`, `communes en hausse depuis ${A0}`],
+];
+---
+<Base title="Seine-Eure en données">
+  <div class="w hero" id="carte">
+    <div>
+      <h1>{fmt(total)} habitants dans {communes.length} communes, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
+      <p class="mut">L'Agglomération Seine-Eure vue à travers les données publiques, de Louviers à Gaillon et de Pont-de-l'Arche à Val-de-Reuil. Cliquez sur une commune pour ouvrir sa fiche.</p>
+      <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+      <p class="sm mut">Populations de référence INSEE (population municipale), {A0} à {A1}. Données mises à jour le {data.meta.genere}.</p>
+    </div>
+    <Carte />
+  </div>
+  <section><div class="w">
+    <h2>Classement des {communes.length} communes</h2>
+    <Classement />
+  </div></section>
+</Base>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 40px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>

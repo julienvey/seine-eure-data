@@ -1,0 +1,101 @@
+---
+// Carte SVG des communes, générée au moment de la construction (aucune bibliothèque).
+// mode "agglo" : toutes les communes colorées, cliquables, indicateur au choix.
+// mode "commune" : la commune `focus` mise en avant.
+import { communes, data, metrics, colorFor, path, project, centroid, W, H, href, fmt, pct } from '../lib/data.js';
+const { mode = 'agglo', focus = null } = Astro.props;
+const keys = Object.keys(metrics);
+const colors = Object.fromEntries(keys.map(k => [k, colorFor(k)]));
+const labels = communes.filter(c => c.population > 4000 || c.code === focus);
+const layers = Object.entries(data.points || {}).filter(([, l]) => l.items?.length);
+const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem: '#101418' };
+---
+<div class="carte" data-mode={mode}>
+  {mode === 'agglo' && (
+    <div class="seg" role="group" aria-label="Indicateur de la carte">
+      {keys.map((k, i) => <button type="button" data-m={k} aria-pressed={i === 0 ? 'true' : 'false'}>{metrics[k].label}</button>)}
+    </div>
+  )}
+  <div class="box">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des communes de l'Agglomération Seine-Eure">
+      {data.voisins.map(g => <path class="n" d={path(g)} />)}
+      {communes.map(c => {
+        const fill = mode === 'agglo' ? colors[keys[0]](c) : c.code === focus ? 'var(--blue)' : 'var(--line)';
+        const attrs = Object.fromEntries(keys.map(k => ['data-' + k, colors[k](c)]));
+        return (
+          <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}>
+            <path class:list={['c', { f: c.code === focus }]} d={path(c.geo)} fill={fill} {...attrs}
+              data-nom={c.nom} data-info={`${fmt(c.population)} hab. · ${pct(c.evo)} · ${fmt(c.dens)} hab./km²`} />
+          </a>
+        );
+      })}
+      {layers.map(([id, l]) => (
+        <g class="pts" data-layer={id} fill={LC[id] || '#101418'} hidden>
+          {l.items.map(p => { const [x, y] = project(p.x, p.y); return <circle cx={x} cy={y} r="7"><title>{l.label}{p.nom ? ' : ' + p.nom : ''}</title></circle>; })}
+        </g>
+      ))}
+      {labels.map(c => { const [x, y] = project(...centroid(c)); return <text x={x} y={y} text-anchor="middle">{c.nom}</text>; })}
+    </svg>
+    <div class="tip" aria-hidden="true"></div>
+  </div>
+  {mode === 'agglo' && <p class="legend sm mut"></p>}
+  {mode === 'agglo' && layers.length > 0 && (
+    <fieldset class="layers"><legend class="sm mut">Afficher sur la carte</legend>
+      {layers.map(([id, l]) => <label><input type="checkbox" value={id} /> <i style={`background:${LC[id] || '#101418'}`}></i>{l.label} ({l.items.length})</label>)}
+    </fieldset>
+  )}
+</div>
+
+<style>
+.carte .seg{margin-bottom:10px}
+.box{position:relative;background:var(--soft);border-radius:14px;padding:8px}
+svg{width:100%;height:auto;display:block}
+path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8}
+path.c{stroke:var(--bg);stroke-width:1.2;cursor:pointer}
+a:hover path.c,a:focus path.c{stroke:var(--ink);stroke-width:2.5}
+path.f{stroke:var(--ink);stroke-width:3}
+circle{stroke:var(--bg);stroke-width:2}
+text{font:700 22px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:240px;z-index:3}
+.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
+.legend :global(i){display:inline-block;height:10px;width:160px;border-radius:5px}
+.layers{border:0;padding:0;margin:10px 4px 0;display:flex;flex-wrap:wrap;gap:4px 16px}
+.layers legend{padding:0;margin-bottom:4px}
+.layers label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:15px;cursor:pointer}
+.layers input{width:20px;height:20px}
+.layers i{width:12px;height:12px;border-radius:50%;display:inline-block}
+</style>
+
+<script define:vars={{ legends: Object.fromEntries(keys.map(k => { const m = metrics[k]; const v = communes.map(m.get).filter(x => x != null); return [k, m.diverging ? null : [m.show(Math.min(...v)), m.show(Math.max(...v))]]; })) }}>
+for (const root of document.querySelectorAll('.carte')) {
+  const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
+  const SEQ = 'linear-gradient(90deg,#cce3fd,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e)';
+  const DIV = 'linear-gradient(90deg,#a8301f,#d1513b,#e88a76,#f6c3b7,#e2e2e2,#b6d5f8,#6aabf1,#257de0,#0f4a96)';
+  const setLegend = k => {
+    if (!leg) return;
+    const l = legends[k];
+    leg.replaceChildren();
+    const s = t => { const e = document.createElement('span'); e.textContent = t; return e; };
+    const bar = document.createElement('i'); bar.style.background = l ? SEQ : DIV;
+    leg.append(s(l ? l[0] : 'Baisse'), bar, s(l ? l[1] : 'Hausse'), s(l ? '· couleurs par rang' : '· gris : stable (±0,5 %)'));
+  };
+  root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    svg.querySelectorAll('path.c').forEach(p => p.setAttribute('fill', p.dataset[b.dataset.m]));
+    setLegend(b.dataset.m);
+  }));
+  root.querySelectorAll('.layers input').forEach(i => i.addEventListener('change', () => {
+    svg.querySelector(`g[data-layer="${i.value}"]`).hidden = !i.checked;
+  }));
+  setLegend(Object.keys(legends)[0]);
+  svg.addEventListener('mousemove', e => {
+    const p = e.target.closest('path.c');
+    if (!p) { tip.style.opacity = 0; return; }
+    const box = tip.parentNode.getBoundingClientRect();
+    tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: p.dataset.nom }), document.createElement('br'), p.dataset.info);
+    let x = e.clientX - box.left + 14; if (x + 240 > box.width) x -= 260;
+    tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('mouseleave', () => (tip.style.opacity = 0));
+}
+</script>

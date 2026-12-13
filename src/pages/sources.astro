@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+import { data } from '../lib/data.js';
+const has = k => Object.keys(data[k] || {}).length > 0;
+const pt = id => (data.points?.[id]?.items?.length ? 'ok' : 'todo');
+const SRC = [
+  ['Découpage et contours des communes', 'API Géo (IGN, INSEE)', 'Carte, surfaces, codes postaux', 'ok', 'https://geo.api.gouv.fr/decoupage-administratif'],
+  ['Populations de référence', 'INSEE', 'Population par commune et son évolution', 'ok', 'https://www.insee.fr/fr/statistiques/8680726'],
+  ['Statistiques DVF (ventes immobilières)', 'DGFiP, data.gouv.fr', 'Prix médian au m², nombre de ventes', has('dvf') ? 'ok' : 'todo', 'https://www.data.gouv.fr/datasets/statistiques-dvf'],
+  ['Aires de covoiturage', 'Agglo Seine-Eure, via Atoumod', 'Carte des aires et nombre de places', pt('covoiturage'), 'https://www.data.gouv.fr/datasets/lieux-de-covoiturage-seine-eure-agglo'],
+  ['Stationnements cyclables', 'Agglo Seine-Eure, via Atoumod', 'Arceaux vélo par commune', pt('velo'), 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo'],
+  ['Consignes à vélo', 'Agglo Seine-Eure, via Atoumod', 'Consignes sécurisées', pt('consignes'), 'https://www.data.gouv.fr/datasets/consignes-a-velo-seine-eure-agglo'],
+  ["Pôles d'échange multimodaux", 'Agglo Seine-Eure, via Atoumod', 'Gares et pôles bus', pt('pem'), 'https://www.data.gouv.fr/datasets/poles-dechange-multimodaux-seine-eure-agglo'],
+  ['Réseau de bus SEMO (GTFS et temps réel)', 'Agglo Seine-Eure, via Atoumod', 'Lignes, arrêts, fréquences', 'todo', 'https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo'],
+  ["Dossier complet et bases de l'INSEE", 'INSEE', 'Âges, ménages, logement, emploi, revenus, équipements', 'todo', 'https://www.insee.fr/fr/statistiques/2011101?geo=EPCI-200089456'],
+  ['Entreprises (SIRENE)', 'INSEE', 'Établissements actifs, créations, secteurs', 'todo', 'https://annuaire-entreprises.data.gouv.fr'],
+  ['Risques naturels et technologiques', 'Géorisques', "Zones inondables de la Seine et de l'Eure, sites industriels", 'todo', 'https://www.georisques.gouv.fr'],
+  ['Finances des collectivités', 'OFGL', "Budgets, dette, investissement des communes et de l'agglo", 'todo', 'https://data.ofgl.fr'],
+  ['Écoles et établissements', 'Éducation nationale', 'Écoles, collèges, lycées, effectifs', 'todo', 'https://data.education.gouv.fr'],
+  ["Composition de l'intercommunalité", "BANATIC, ministère de l'Intérieur", 'Compétences, siège, historique', 'todo', 'https://www.banatic.interieur.gouv.fr/intercommunalite/200089456-ca-seine-eure'],
+];
+---
+<Base title="Sources · Seine-Eure en données">
+  <section style="border:0"><div class="w">
+    <h1>Les sources de données</h1>
+    <p class="mut">Tout ce qui existe en open data pour l'agglo et ses communes. Les données marquées « Intégré » sont téléchargées automatiquement chaque semaine ; les autres sont les prochaines à brancher.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Source</th><th>Producteur</th><th>Ce qu'on en tire</th><th>Statut</th></tr></thead>
+      <tbody>{SRC.map(([a, b, c, s, u]) => <tr><td><a href={u} target="_blank" rel="noopener">{a}</a></td><td>{b}</td><td>{c}</td><td><span class={`tag ${s}`}>{s === 'ok' ? 'Intégré' : 'À brancher'}</span></td></tr>)}</tbody>
+    </table></div>
+    <p class="sm mut" style="margin-top:16px">Dernière mise à jour : {data.meta.genere}.</p>
+  </div></section>
+</Base>

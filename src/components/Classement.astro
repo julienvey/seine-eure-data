@@ -1,0 +1,47 @@
+---
+import { communes, metrics, href } from '../lib/data.js';
+const keys = Object.keys(metrics);
+const lists = keys.map(k => {
+  const m = metrics[k];
+  const l = communes.filter(c => m.get(c) != null).sort((a, b) => m.get(b) - m.get(a));
+  const mx = Math.max(...l.map(c => Math.abs(m.get(c))));
+  return { k, m, l, mx };
+});
+---
+<div class="classement">
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Indicateur du classement">
+      {keys.map((k, i) => <button type="button" data-m={k} aria-pressed={i === 0 ? 'true' : 'false'}>{metrics[k].label}</button>)}
+    </div>
+    <input type="search" placeholder="Chercher une commune" aria-label="Chercher une commune">
+  </div>
+  {lists.map(({ k, m, l, mx }, i) => (
+    <div class="list" data-m={k} hidden={i !== 0}>
+      {l.map(c => { const v = m.get(c); return (
+        <a class="row" href={href(`/communes/${c.code}/`)} data-nom={c.nom.toLowerCase()}>
+          <span>{c.nom}</span>
+          <span class="t"><b class:list={{ neg: v < 0 }} style={`width:${Math.max(1, (Math.abs(v) / mx) * 100).toFixed(1)}%`}></b></span>
+          <span class="v">{m.show(v)}</span>
+        </a>); })}
+    </div>
+  ))}
+</div>
+<style>
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.list{display:grid;gap:2px;column-gap:28px}
+.list[hidden]{display:none}
+@media(min-width:900px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script>
+for (const root of document.querySelectorAll('.classement')) {
+  const q = root.querySelector('input');
+  root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    root.querySelectorAll('.list').forEach(l => (l.hidden = l.dataset.m !== b.dataset.m));
+  }));
+  q.addEventListener('input', () => {
+    const s = q.value.trim().toLowerCase();
+    root.querySelectorAll('.row').forEach(r => (r.hidden = !!s && !r.dataset.nom.includes(s)));
+  });
+}
+</script>

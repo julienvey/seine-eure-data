@@ -1,0 +1,47 @@
+# Seine-Eure en données
+
+Un site statique qui rassemble les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : carte, fiche par commune, classement, immobilier, mobilité.
+
+Le site est construit avec [Astro](https://astro.build) et publié sur GitHub Pages.
+
+## Comment ça marche
+
+1. `scripts/fetch-data.mjs` télécharge les données (API Géo, INSEE, data.gouv.fr) et écrit `src/data/territoire.json`.
+2. Astro génère une page HTML par commune à partir de ce fichier, plus l'accueil, la liste des communes et les sources.
+3. GitHub Actions (`.github/workflows/deploy.yml`) fait les deux à chaque modification et chaque lundi matin, puis publie le site.
+
+Si une source ne répond pas, le script garde la version précédente de ces données : le site reste toujours constructible.
+
+## Travailler en local
+
+Il faut Node.js 22 ou plus récent.
+
+```sh
+npm install
+npm run data   # actualise les données (facultatif)
+npm run dev    # ouvre le site sur http://localhost:4321
+```
+
+## Organisation
+
+| Fichier | Rôle |
+|---|---|
+| `scripts/fetch-data.mjs` | Récupération des données |
+| `src/data/territoire.json` | Données utilisées par le site |
+| `src/lib/data.js` | Calculs (densité, évolution), couleurs et projection de la carte |
+| `src/components/Carte.astro` | Carte SVG des communes |
+| `src/components/Classement.astro` | Classement en barres |
+| `src/pages/` | Les pages du site |
+
+## Ajouter une source
+
+- **Une année de population** : ajouter la version du paquet `@etalab/decoupage-administratif` qui la contient dans `POP_VERSIONS`.
+- **Un jeu de points de data.gouv.fr** (CSV avec latitude et longitude) : ajouter une ligne dans `POINTS`. Il apparaît sur la carte et dans les fiches communes.
+
+## Première mise en ligne
+
+Dans les réglages du dépôt sur GitHub, ouvrir **Settings > Pages** et choisir **GitHub Actions** comme source. Le site sera ensuite servi à l'adresse `https://<compte>.github.io/<dépôt>/`.
+
+## Licence
+
+Code sous licence MIT. Données sous Licence Ouverte 2.0 sauf mention contraire (voir la page Sources du site).
