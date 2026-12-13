@@ -45,9 +45,9 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
       ))}
       {lignes.filter(l => l.d[0] && l.len > 40).map(l => (
         <g class="bus" data-l={l.id} aria-hidden="true">
-          {[0, 1].map(k => (
+          {Array.from({ length: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }, (_, k, tous) => (
             <circle style={`--c:${l.couleur}`}>
-              <animateMotion dur={`${Math.max(24, l.len / 14).toFixed(0)}s`} begin={`-${(k * Math.max(24, l.len / 14) / 2).toFixed(0)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
+              <animateMotion dur={`${Math.max(24, l.len / 14).toFixed(0)}s`} begin={`-${(k * Math.max(24, l.len / 14) / tous.length).toFixed(1)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
             </circle>
           ))}
         </g>
@@ -75,7 +75,7 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
     </fieldset>
     <Source ids={['gtfs', 'geo', 'points']} droite />
   </div>
-  {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. Les petits ronds blancs sont des bus fictifs qui font la navette sur chaque ligne ; la taille des arrêts suit le nombre de départs.</p>}
+  {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. Les petits ronds blancs sont des bus fictifs qui font la navette : plus une ligne a de courses, plus elle en compte (1 pour 20 courses par jour, 6 au maximum). La taille des arrêts suit leur nombre de départs.</p>}
   {aBus && lignes.map(l => (
     <div class="detail" data-l={l.id} hidden style={`--c:${l.couleur};--t:${l.texte}`}>
       <p><span class="badge">{l.court}</span> <b>{l.nom || l.vers.join(' · ')}</b></p>
