@@ -1,0 +1,42 @@
+---
+// Essaim : une bulle par commune, placée selon l'évolution de sa population, taille selon le nombre d'habitants.
+import { essaim, colorFor, href, fmt, pct, A0, A1, byPop } from '../lib/data.js';
+const { focus = null } = Astro.props;
+const color = colorFor('evo');
+const { SW, SH, items, ticks, zero, axisY } = essaim;
+const sorted = [...items].sort((a, b) => a.c.evo - b.c.evo);
+const named = new Set([...byPop.slice(0, 3).map(c => c.code), sorted[0].c.code, sorted.at(-1).c.code, focus].filter(Boolean));
+---
+<figure class="essaim" data-focus={focus || undefined}>
+  <div class="sens sm"><span>← perd des habitants</span><span>gagne des habitants →</span></div>
+  <svg viewBox={`0 0 ${SW} ${SH}`} role="img" aria-label={`Évolution de la population des communes entre ${A0} et ${A1}`}>
+    <rect x={zero} y="0" width={SW - zero} height={axisY} class="zone" />
+    <line x1={zero} x2={zero} y1="0" y2={axisY} class="zero" />
+    {ticks.map(t => <text x={t.x} y={SH - 6} text-anchor="middle" class="tick">{(t.t > 0 ? '+' : '') + t.t} %</text>)}
+    {items.map(p => (
+      <a href={href(`/communes/${p.c.code}/`)}>
+        <circle cx={p.cx.toFixed(1)} cy={p.cy.toFixed(1)} r={p.r.toFixed(1)} fill={color(p.c)} class:list={{ f: p.c.code === focus, dim: focus && p.c.code !== focus }}>
+          <title>{p.c.nom} : {pct(p.c.evo)} ({fmt(p.c.pop[A0])} → {fmt(p.c.population)} hab.)</title>
+        </circle>
+      </a>
+    ))}
+    {items.filter(p => named.has(p.c.code)).map(p => (
+      <text x={p.cx} y={p.cy - p.r - 6} text-anchor="middle" class:list={['lab', { f: p.c.code === focus }]}>{p.c.nom} {pct(p.c.evo)}</text>
+    ))}
+  </svg>
+  <figcaption class="sm mut">Chaque bulle est une commune, sa taille suit le nombre d'habitants. Évolution de la population municipale de {A0} à {A1}, INSEE.</figcaption>
+</figure>
+<style>
+.essaim{margin:0}
+.sens{display:flex;justify-content:space-between;color:var(--mut);font-weight:600;margin-bottom:4px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.zone{fill:var(--soft)}
+.zero{stroke:var(--mut);stroke-dasharray:4 4}
+.tick{font:500 15px Manrope,sans-serif;fill:var(--mut)}
+circle{stroke:var(--bg);stroke-width:1.5;cursor:pointer;transition:opacity .2s}
+a:hover circle{stroke:var(--ink);stroke-width:2.5}
+circle.dim{opacity:.35}
+circle.f{stroke:var(--ink);stroke-width:4}
+.lab{font:700 15px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.lab.f{font-size:19px;font-weight:800}
+</style>

@@ -1,7 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Carte from '../../components/Carte.astro';
-import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href } from '../../lib/data.js';
+import Essaim from '../../components/Essaim.astro';
+import Maisons from '../../components/Maisons.astro';
+import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return communes.map(c => ({ params: { code: c.code }, props: { c } }));
@@ -44,6 +46,19 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     </div>
     <Carte mode="commune" focus={c.code} />
   </div>
+
+  <section><div class="w">
+    <h2>{c.nom} parmi les {communes.length} communes</h2>
+    <p class="mut">Évolution de la population depuis {A0}. {c.nom} est la bulle entourée.</p>
+    <Essaim focus={c.code} />
+  </div></section>
+
+  {maisons.some(m => m.c.code === c.code) && (
+    <section><div class="w">
+      <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons.find(m => m.c.code === c.code).m2)} m² à {c.nom}</h2>
+      <Maisons focus={c.code} />
+    </div></section>
+  )}
 
   {dvf && (
     <section><div class="w">

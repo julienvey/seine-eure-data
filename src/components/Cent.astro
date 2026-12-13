@@ -1,0 +1,43 @@
+---
+// « Si l'agglo comptait 100 habitants » : un personnage = 1 % de la population.
+import { cent, fmt, href } from '../lib/data.js';
+const rows = [
+  ...cent.grands.map(o => ({ nom: o.c.nom, n: o.n, pop: o.c.population, url: href(`/communes/${o.c.code}/`) })),
+  { nom: `Les ${cent.autres.nb} autres communes`, n: cent.autres.n, pop: cent.autres.pop, autre: true },
+];
+let k = 0;
+---
+<div class="cent">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="perso" viewBox="0 0 20 40"><circle cx="10" cy="6" r="5.5"/><path d="M3 14.5C3 12.6 4.6 11 6.5 11h7c1.9 0 3.5 1.6 3.5 3.5V26h-3v13h-8V26H3z"/></symbol>
+  </svg>
+  {rows.map(r => (
+    <div class:list={['ligne', { autre: r.autre }]}>
+      <div class="nom">{r.url ? <a href={r.url}>{r.nom}</a> : r.nom}<span>{fmt(r.pop)} hab.</span></div>
+      <div class="gens" role="img" aria-label={`${r.n} sur 100`}>
+        {Array.from({ length: r.n }, () => <svg class="p" style={`--i:${k++}`}><use href="#perso" /></svg>)}
+        <b>{r.n}</b>
+      </div>
+    </div>
+  ))}
+</div>
+<style>
+.cent{display:grid;gap:6px}
+.ligne{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.nom{font-weight:700;line-height:1.25}.nom a{color:var(--ink);text-decoration:none}.nom a:hover{color:var(--blue)}
+.nom span{display:block;font-weight:500;font-size:13px;color:var(--mut)}
+.gens{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px}
+.p{width:14px;height:28px;fill:var(--blue);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;transition-delay:calc(var(--i)*14ms)}
+.autre .p{fill:var(--mut)}
+.gens b{margin-left:8px;font-size:20px;font-weight:800}
+.cent.vu .p{opacity:1;transform:none}
+@media(max-width:600px){.ligne{grid-template-columns:minmax(0,1fr)}.p{width:11px;height:22px}}
+@media(prefers-reduced-motion:reduce){.p{opacity:1;transform:none}}
+</style>
+<script>
+const el = document.querySelector('.cent');
+if (el) {
+  if (!('IntersectionObserver' in window)) el.classList.add('vu');
+  else { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el.classList.add('vu'); io.disconnect(); } }, { threshold: 0.2 }); io.observe(el); }
+}
+</script>

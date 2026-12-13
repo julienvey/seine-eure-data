@@ -2,7 +2,7 @@
 // Carte SVG des communes, générée au moment de la construction (aucune bibliothèque).
 // mode "agglo" : toutes les communes colorées, cliquables, indicateur au choix.
 // mode "commune" : la commune `focus` mise en avant.
-import { communes, data, metrics, colorFor, path, project, centroid, W, H, href, fmt, pct } from '../lib/data.js';
+import { communes, data, metrics, colorFor, path, project, centroid, W, H, href, fmt, pct, bulles } from '../lib/data.js';
 const { mode = 'agglo', focus = null } = Astro.props;
 const keys = Object.keys(metrics);
 const colors = Object.fromEntries(keys.map(k => [k, colorFor(k)]));
@@ -12,7 +12,13 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
 ---
 <div class="carte" data-mode={mode}>
   {mode === 'agglo' && (
-    <div class="seg" role="group" aria-label="Indicateur de la carte">
+    <div class="vue seg" role="group" aria-label="Vue">
+      <button type="button" data-vue="carte" aria-pressed="true">Carte</button>
+      <button type="button" data-vue="bulles" aria-pressed="false">Bulles de population</button>
+    </div>
+  )}
+  {mode === 'agglo' && (
+    <div class="seg ind" role="group" aria-label="Couleur selon">
       {keys.map((k, i) => <button type="button" data-m={k} aria-pressed={i === 0 ? 'true' : 'false'}>{metrics[k].label}</button>)}
     </div>
   )}
@@ -34,7 +40,25 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
           {l.items.map(p => { const [x, y] = project(p.x, p.y); return <circle cx={x} cy={y} r="7"><title>{l.label}{p.nom ? ' : ' + p.nom : ''}</title></circle>; })}
         </g>
       ))}
-      {labels.map(c => { const [x, y] = project(...centroid(c)); return <text x={x} y={y} text-anchor="middle">{c.nom}</text>; })}
+      {labels.map(c => { const [x, y] = project(...centroid(c)); return <text class="lab" x={x} y={y} text-anchor="middle">{c.nom}</text>; })}
+      {mode === 'agglo' && (
+        <g class="bulles" aria-hidden="true">
+          {bulles.map((b, i) => {
+            const c = communes.find(x => x.code === b.code);
+            const attrs = Object.fromEntries(keys.map(k => ['data-' + k, colors[k](c)]));
+            const fs = Math.min(26, (1.8 * b.r) / (c.nom.length * 0.56));
+            return (
+              <a href={href(`/communes/${c.code}/`)} tabindex="-1">
+                <g class="b" style={`--x0:${b.x0}px;--y0:${b.y0}px;--x:${b.x}px;--y:${b.y}px;transition-delay:${(i * 12) % 500}ms`}>
+                  <circle r={b.r} fill={colors[keys[0]](c)} {...attrs} data-nom={c.nom} data-info={`${fmt(c.population)} hab. · ${pct(c.evo)} · ${fmt(c.dens)} hab./km²`} />
+                  {fs >= 11 && <text class="bt" y={b.r >= 50 ? -4 : fs * 0.35} text-anchor="middle" style={`font-size:${fs.toFixed(1)}px`}>{c.nom}</text>}
+                  {fs >= 11 && b.r >= 50 && <text class="bt n" y={fs + 2} text-anchor="middle" style={`font-size:${Math.min(22, b.r / 4)}px`}>{fmt(c.population)}</text>}
+                </g>
+              </a>
+            );
+          })}
+        </g>
+      )}
     </svg>
     <div class="tip" aria-hidden="true"></div>
   </div>
@@ -48,13 +72,26 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
 
 <style>
 .carte .seg{margin-bottom:10px}
+.vue button{font-weight:700}
 .box{position:relative;background:var(--soft);border-radius:14px;padding:8px}
 svg{width:100%;height:auto;display:block}
 path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8}
 path.c{stroke:var(--bg);stroke-width:1.2;cursor:pointer}
 a:hover path.c,a:focus path.c{stroke:var(--ink);stroke-width:2.5}
 path.f{stroke:var(--ink);stroke-width:3}
-circle{stroke:var(--bg);stroke-width:2}
+g.pts[hidden]{display:none}
+g.pts circle{stroke:var(--bg);stroke-width:2}
+path{transition:opacity .6s}
+.bulles circle{stroke:var(--bg);stroke-width:2;cursor:pointer}
+.bulles a:hover circle{stroke:var(--ink);stroke-width:3}
+.b{transform:translate(var(--x0),var(--y0)) scale(0);transition:transform .9s cubic-bezier(.6,0,.2,1)}
+.is-bulles .b{transform:translate(var(--x),var(--y)) scale(1)}
+.is-bulles path{opacity:.06;pointer-events:none}
+.is-bulles .lab,.is-bulles g.pts{opacity:0}
+.bulles{pointer-events:none}.is-bulles .bulles{pointer-events:auto}
+text.bt{font-weight:800;fill:#fff;stroke:rgba(16,20,24,.45);stroke-width:3px}
+text.bt.n{font-weight:600}
+text.lab{transition:opacity .4s}
 text{font:700 22px Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;pointer-events:none}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:240px;z-index:3}
 .legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
@@ -79,17 +116,21 @@ for (const root of document.querySelectorAll('.carte')) {
     const bar = document.createElement('i'); bar.style.background = l ? SEQ : DIV;
     leg.append(s(l ? l[0] : 'Baisse'), bar, s(l ? l[1] : 'Hausse'), s(l ? '· couleurs par rang' : '· gris : stable (±0,5 %)'));
   };
-  root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
-    root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    svg.querySelectorAll('path.c').forEach(p => p.setAttribute('fill', p.dataset[b.dataset.m]));
+  root.querySelectorAll('.ind button').forEach(b => b.addEventListener('click', () => {
+    root.querySelectorAll('.ind button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    svg.querySelectorAll('path.c, .bulles circle').forEach(p => p.setAttribute('fill', p.dataset[b.dataset.m]));
     setLegend(b.dataset.m);
+  }));
+  root.querySelectorAll('.vue button').forEach(b => b.addEventListener('click', () => {
+    root.querySelectorAll('.vue button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    root.classList.toggle('is-bulles', b.dataset.vue === 'bulles');
   }));
   root.querySelectorAll('.layers input').forEach(i => i.addEventListener('change', () => {
     svg.querySelector(`g[data-layer="${i.value}"]`).hidden = !i.checked;
   }));
   setLegend(Object.keys(legends)[0]);
   svg.addEventListener('mousemove', e => {
-    const p = e.target.closest('path.c');
+    const p = e.target.closest('path.c, .bulles circle');
     if (!p) { tip.style.opacity = 0; return; }
     const box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: p.dataset.nom }), document.createElement('br'), p.dataset.info);

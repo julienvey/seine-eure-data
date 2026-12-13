@@ -1,0 +1,59 @@
+---
+// « Ce que 200 000 € achètent » : une maison dessinée à l'échelle de la surface achetable.
+import { maisons, BUDGET, fmt, href } from '../lib/data.js';
+const { focus = null } = Astro.props;
+const max = Math.max(...maisons.map(m => m.m2));
+const list = focus ? maisons.filter(m => m.c.code === focus) : maisons;
+const mediane = (() => { const v = maisons.map(m => m.m2).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; })();
+const ref = focus ? [{ nom: 'Commune médiane de l\'agglo', m2: mediane, ref: true }] : [];
+const conv = m => ({ nom: m.c.nom, m2: m.m2, prix: m.prix, ventes: m.ventes, url: href(`/communes/${m.c.code}/`) });
+const items = [...list.map(conv), ...ref];
+const N = 5;
+const groupes = focus || items.length <= 2 * N + 2
+  ? [{ titre: null, items }]
+  : [{ titre: 'Les plus spacieuses', items: items.slice(0, N) }, { titre: 'Les plus serrées', items: items.slice(-N) }];
+const reste = focus || items.length <= 2 * N + 2 ? [] : items.slice(N, -N);
+const side = m2 => (Math.sqrt(m2 / max) * 120).toFixed(1);
+---
+{groupes.map(g => (<>
+{g.titre && <h3 class="gt">{g.titre}</h3>}
+<div class="maisons">
+  {g.items.map(m => (
+    <a class:list={['m', { ref: m.ref }]} href={m.url}>
+      <svg viewBox="0 0 130 175" aria-hidden="true">
+        <g transform={`translate(${(130 - +side(m.m2)) / 2} ${175 - +side(m.m2)})`}>
+          <polygon points={`-6,0 ${side(m.m2) / 2},${-side(m.m2) * 0.42} ${+side(m.m2) + 6},0`} class="toit" />
+          <rect width={side(m.m2)} height={side(m.m2)} class="mur" />
+          <rect x={side(m.m2) * 0.4} y={side(m.m2) * 0.62} width={side(m.m2) * 0.2} height={side(m.m2) * 0.38} class="porte" />
+        </g>
+      </svg>
+      <strong>{fmt(m.m2)} m²</strong>
+      <span class="n">{m.nom}</span>
+      {m.prix && <span class="sm mut">{fmt(m.prix)} €/m² · {fmt(m.ventes)} ventes</span>}
+    </a>
+  ))}
+</div>
+</>))}
+{reste.length > 0 && (
+  <details><summary>Voir les {reste.length} autres communes</summary>
+    <div class="liste">{reste.map(m => <a href={m.url}><span>{m.nom}</span><b>{fmt(m.m2)} m²</b></a>)}</div>
+  </details>
+)}
+<p class="sm mut">Surface de maison qu'on peut acheter avec {fmt(BUDGET)} €, au prix médian au m² des maisons vendues (Statistiques DVF, data.gouv.fr). Communes avec au moins 10 ventes de maisons. Les maisons sont dessinées à l'échelle : la surface du mur est proportionnelle aux m².</p>
+<style>
+.gt{margin-top:18px}
+.maisons{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px 12px;margin:16px 0}
+.m{display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:var(--ink);padding:8px 4px;border-radius:10px;line-height:1.25}
+a.m[href]:hover{background:var(--soft)}
+.m svg{width:100%;max-width:130px;height:auto;overflow:visible}
+.toit{fill:var(--y)}
+.mur{fill:var(--blue)}
+.porte{fill:var(--bg)}
+.ref .mur{fill:var(--mut)}.ref .toit{fill:var(--line)}
+.m strong{font-size:20px;font-weight:800;margin-top:6px}
+.n{font-weight:600;font-size:14px}
+details{margin:8px 0 14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 24px;font-size:14px}
+.liste a{display:flex;justify-content:space-between;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:1px solid var(--line)}
+.liste a:hover{color:var(--blue)}
+</style>

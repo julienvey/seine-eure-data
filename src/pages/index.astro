@@ -2,7 +2,13 @@
 import Base from '../layouts/Base.astro';
 import Carte from '../components/Carte.astro';
 import Classement from '../components/Classement.astro';
-import { communes, total, total0, km2, byPop, fmt, dec, A0, A1, data } from '../lib/data.js';
+import Cent from '../components/Cent.astro';
+import Essaim from '../components/Essaim.astro';
+import Maisons from '../components/Maisons.astro';
+import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, maisons, BUDGET } from '../lib/data.js';
+const deux = cent.grands.slice(0, 2);
+const ev = [...communes].sort((a, b) => b.evo - a.evo);
+const gagne = ev[0], perd = ev.at(-1);
 const evo = (total / total0 - 1) * 100;
 const up = communes.filter(c => c.evo > 0).length;
 const kpis = [
@@ -24,6 +30,22 @@ const kpis = [
     </div>
     <Carte />
   </div>
+  <section><div class="w">
+    <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}</h2>
+    <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
+    <Cent />
+  </div></section>
+  <section><div class="w">
+    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})</h2>
+    <p class="mut">Depuis {A0}, {communes.filter(c => c.evo > 0).length} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
+    <Essaim />
+  </div></section>
+  {maisons.length > 0 && (
+  <section><div class="w">
+    <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}</h2>
+    <Maisons />
+  </div></section>
+  )}
   <section><div class="w">
     <h2>Classement des {communes.length} communes</h2>
     <Classement />

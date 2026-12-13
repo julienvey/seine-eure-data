@@ -84,3 +84,78 @@ export function centroid(c) {
 }
 
 export const href = p => import.meta.env.BASE_URL.replace(/\/$/, '') + '/' + p.replace(/^\//, '');
+
+// ---------- Mises en forme calculées au moment de la construction ----------
+
+// Cartogramme de Dorling : un cercle par commune, aire proportionnelle à la population,
+// placé près de son centre géographique sans chevauchement.
+export const bulles = (() => {
+  const maxPop = Math.max(...communes.map(c => c.population));
+  const rMax = 95;
+  const nodes = communes.map(c => {
+    const [x, y] = project(...centroid(c));
+    return { c, x0: x, y0: y, x, y, r: Math.max(7, rMax * Math.sqrt(c.population / maxPop)) };
+  });
+  for (let it = 0; it < 400; it++) {
+    const a = 1 - it / 400;
+    for (const n of nodes) { n.x += (n.x0 - n.x) * 0.02 * a; n.y += (n.y0 - n.y) * 0.02 * a; }
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const p = nodes[i], q = nodes[j];
+      let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 0.01;
+      const min = p.r + q.r + 3;
+      if (d < min) {
+        const m = (min - d) / d / 2, wp = q.r / (p.r + q.r), wq = p.r / (p.r + q.r);
+        p.x -= dx * m * wp * 2; p.y -= dy * m * wp * 2; q.x += dx * m * wq * 2; q.y += dy * m * wq * 2;
+      }
+    }
+    for (const n of nodes) { n.x = Math.min(W - n.r, Math.max(n.r, n.x)); n.y = Math.min(H - n.r, Math.max(n.r, n.y)); }
+  }
+  return nodes.map(n => ({ code: n.c.code, x: +n.x.toFixed(1), y: +n.y.toFixed(1), x0: n.x0, y0: n.y0, r: +n.r.toFixed(1) }));
+})();
+
+// « Si l'agglo comptait 100 habitants » : répartition au plus fort reste.
+export const cent = (() => {
+  const q = byPop.map(c => ({ c, v: (c.population / total) * 100 }));
+  q.forEach(o => (o.n = Math.floor(o.v)));
+  let reste = 100 - q.reduce((s, o) => s + o.n, 0);
+  [...q].sort((a, b) => (b.v - b.n) - (a.v - a.n)).slice(0, reste).forEach(o => o.n++);
+  const grands = q.filter(o => o.n >= 3);
+  const autres = q.filter(o => o.n < 3);
+  return { grands, autres: { n: autres.reduce((s, o) => s + o.n, 0), nb: autres.length, pop: autres.reduce((s, o) => s + o.c.population, 0) } };
+})();
+
+// Essaim : chaque commune placée selon son évolution, taille selon sa population.
+export const essaim = (() => {
+  const SW = 1000, pad = 40;
+  const vals = communes.map(c => c.evo);
+  const lo = Math.floor(Math.min(...vals)), hi = Math.ceil(Math.max(...vals));
+  const ext = Math.max(Math.abs(lo), Math.abs(hi));
+  const x = v => pad + ((v + ext) / (2 * ext)) * (SW - 2 * pad);
+  const maxPop = Math.max(...communes.map(c => c.population));
+  const placed = [];
+  for (const c of byPop) {
+    const r = Math.max(5, 42 * Math.sqrt(c.population / maxPop));
+    const cx = x(c.evo);
+    let best = null;
+    for (let k = 0; k < 400 && best == null; k++) {
+      const off = Math.ceil(k / 2) * 2 * (k % 2 ? 1 : -1);
+      if (placed.every(p => Math.hypot(p.cx - cx, p.cy - off) >= p.r + r + 1.5)) best = off;
+    }
+    placed.push({ c, cx, cy: best ?? 0, r });
+  }
+  const top = Math.min(...placed.map(p => p.cy - p.r)), bot = Math.max(...placed.map(p => p.cy + p.r));
+  const SH = Math.ceil(bot - top) + 60;
+  placed.forEach(p => (p.cy = p.cy - top + 20));
+  const ticks = [];
+  const step = ext > 12 ? 5 : ext > 6 ? 2 : 1;
+  for (let t = -Math.floor(ext / step) * step; t <= ext; t += step) ticks.push({ t, x: x(t) });
+  return { SW, SH, items: placed, ticks, zero: x(0), axisY: SH - 26 };
+})();
+
+// Immobilier : surface de maison achetable pour un budget donné.
+export const BUDGET = 200000;
+export const maisons = communes
+  .map(c => ({ c, prix: raw.dvf?.[c.code]?.med_prix_m2_maison, ventes: raw.dvf?.[c.code]?.nb_ventes_maison || 0 }))
+  .filter(o => o.prix && o.ventes >= 10)
+  .map(o => ({ ...o, m2: BUDGET / o.prix }))
+  .sort((a, b) => b.m2 - a.m2);
