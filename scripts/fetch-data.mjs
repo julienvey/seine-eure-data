@@ -8,6 +8,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 const EPCI = '200089456';
 const OUT = new URL('../src/data/territoire.json', import.meta.url);
 const OUT_BUS = new URL('../src/data/transports.json', import.meta.url);
+const OUT_IRIS = new URL('../src/data/iris.json', import.meta.url);
 const OUT_CAR = new URL('../src/data/carreaux.json', import.meta.url);
 
 // Données carroyées de l'INSEE (Filosofi 2021, carreaux de 200 m). Fichier lourd (87 Mo) : téléchargé une seule
@@ -327,6 +328,53 @@ async function gtfs(communes) {
 
 // ---------- Carreaux de 200 m (INSEE, Filosofi) ----------
 
+// Quartiers IRIS : contours (Opendatasoft, dérivés de l'IGN) + population INSEE (recensement, base infracommunale).
+const IRIS_POP_URL = 'https://www.insee.fr/fr/statistiques/fichier/8268806/base-ic-evol-struct-pop-2021_csv.zip';
+const IRIS_CONTOURS = [
+  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/georef-france-iris-millesime/exports/geojson?refine=dep_code%3A%2227%22&limit=-1',
+  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/georef-france-iris-millesime/exports/geojson?where=dep_code%3D%2227%22&limit=-1',
+  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/georef-france-iris/exports/geojson?refine=dep_code%3A%2227%22&limit=-1',
+];
+const pick = (o, noms) => { for (const k of Object.keys(o)) if (noms.includes(k.toLowerCase())) return o[k]; };
+const un = v => (Array.isArray(v) ? v[0] : v);
+
+async function iris(communes) {
+  const codes = new Set(communes.map(c => c.code));
+  let fc = null;
+  for (const u of IRIS_CONTOURS) {
+    try { fc = await get(u); if (fc.features?.length) break; log('Quartiers IRIS : contours vides', u); } catch (e) { warn('Quartiers IRIS : contours', e.message); }
+  }
+  if (!fc?.features?.length) throw new Error('aucun contour IRIS');
+  log('Quartiers IRIS : propriétés', Object.keys(fc.features[0].properties).join(' '));
+  const parAnnee = {};
+  for (const f of fc.features) { const y = String(un(pick(f.properties, ['year', 'millesime'])) ?? ''); parAnnee[y] = (parAnnee[y] || 0) + 1; }
+  log('Quartiers IRIS : millésimes', JSON.stringify(parAnnee));
+  const annees = Object.keys(parAnnee).sort();
+  const choisie = annees.at(-1);
+  const liste = fc.features.filter(f => String(un(pick(f.properties, ['year', 'millesime'])) ?? '') === choisie).map(f => ({
+    code: String(un(pick(f.properties, ['iris_code', 'code_iris', 'iris']))),
+    nom: un(pick(f.properties, ['iris_name', 'nom_iris', 'nom_iris_'])) || '',
+    com: String(un(pick(f.properties, ['com_code', 'insee_com', 'depcom', 'com']))),
+    geo: f.geometry ? round(polys(f.geometry)) : null,
+  })).filter(i => codes.has(i.com) && i.geo);
+  log(`Quartiers IRIS : ${liste.length} IRIS dans l'agglo (millésime ${choisie})`);
+
+  const rep = await fetch(IRIS_POP_URL, { headers: { 'user-agent': 'seine-eure-data (site open data)' } });
+  if (!rep.ok) throw new Error(`${rep.status} ${IRIS_POP_URL}`);
+  const zip = new Uint8Array(await rep.arrayBuffer());
+  const f = unzipSync(zip, { filter: x => /\.csv$/i.test(x.name) && !/meta/i.test(x.name) });
+  const nom = Object.keys(f)[0];
+  const lignes = parseCSV(strFromU8(f[nom]));
+  const colPop = Object.keys(lignes[0]).find(k => /^P\d\d_POP$/.test(k));
+  log(`Quartiers IRIS : population ${nom}, colonne ${colPop}`);
+  const pop = Object.fromEntries(lignes.map(l => [l.IRIS, +l[colPop]]));
+  for (const i of liste) i.pop = Math.round(pop[i.code] ?? 0);
+  const avec = liste.filter(i => i.pop > 0).length;
+  log(`Quartiers IRIS : ${avec} avec population`);
+  if (avec < 10) throw new Error('population IRIS introuvable');
+  return { millesime: 2021, contours: choisie, maj: new Date().toISOString().slice(0, 10), iris: liste };
+}
+
 async function carreaux(communes) {
   log('Carreaux : téléchargement', CARREAUX_URL);
   const rep = await fetch(CARREAUX_URL, { headers: { 'user-agent': 'seine-eure-data (site open data)' } });
@@ -412,6 +460,12 @@ try {
     await writeFile(OUT_CAR, JSON.stringify(await carreaux(data.communes)));
   } else log(`Carreaux : ${existant.cells.length} carreaux déjà présents (REFRESH_CARREAUX=1 pour actualiser)`);
 } catch (e) { warn('Carreaux : on garde la version précédente.', e.message); }
+
+try {
+  const existant = JSON.parse(await readFile(OUT_IRIS, 'utf8').catch(() => '{}'));
+  if (process.env.REFRESH_IRIS || !existant.iris?.length) await writeFile(OUT_IRIS, JSON.stringify(await iris(data.communes)));
+  else log(`Quartiers IRIS : ${existant.iris.length} déjà présents`);
+} catch (e) { warn('Quartiers IRIS : on garde la version précédente.', e.message); }
 
 await writeFile(OUT, JSON.stringify(data));
 log('écrit', OUT.pathname);

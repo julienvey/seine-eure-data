@@ -5,8 +5,9 @@ import Classement from '../components/Classement.astro';
 import Cent from '../components/Cent.astro';
 import Essaim from '../components/Essaim.astro';
 import CarteCarreaux from '../components/CarteCarreaux.astro';
+import CarteIris from '../components/CarteIris.astro';
 import Source from '../components/Source.astro';
-import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux } from '../lib/data.js';
+import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux, quartiers } from '../lib/data.js';
 const deux = cent.grands.slice(0, 2);
 const ev = [...communes].sort((a, b) => b.evo - a.evo);
 const gagne = ev[0], perd = ev.at(-1);
@@ -33,10 +34,12 @@ const kpis = [
       <nav class="choix" role="radiogroup" aria-label="Découpage géographique">
         <p class="sm mut">Découpage</p>
         <button type="button" role="radio" aria-checked="true" data-vue="communes"><strong>Communes</strong><span>60 communes, évolution 2020-2023</span></button>
+        {quartiers.ok && <button type="button" role="radio" aria-checked="false" data-vue="iris"><strong>Quartiers (IRIS)</strong><span>{fmt(quartiers.liste.length)} zones INSEE d'environ 2 000 habitants</span></button>}
         {carreaux.ok && <button type="button" role="radio" aria-checked="false" data-vue="carreaux"><strong>Carreaux de 200 m</strong><span>{fmt(carreaux.cells.length)} carrés : habitants, revenus, âges</span></button>}
       </nav>
       <div class="vues">
         <div data-pane="communes"><Carte only={METRIQUES_POP} calques={false} /></div>
+        {quartiers.ok && <div data-pane="iris" hidden><p class="mut" style="margin-top:0">Les grandes communes sont découpées en quartiers par l'INSEE (IRIS). Survolez une zone pour voir sa population.</p><CarteIris /></div>}
         {carreaux.ok && <div data-pane="carreaux" hidden><p class="mut" style="margin-top:0">Chaque carré de 200 m sur 200 m montre les habitants, le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p><CarteCarreaux /></div>}
       </div>
     </div>
