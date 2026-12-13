@@ -136,7 +136,7 @@ for (const root of document.querySelectorAll('.carte')) {
   };
   root.querySelectorAll('.ind button').forEach(b => b.addEventListener('click', () => {
     root.querySelectorAll('.ind button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    svg.querySelectorAll('path.c, .bulles circle').forEach(p => p.setAttribute('fill', p.dataset[b.dataset.m]));
+    svg.querySelectorAll('path.c, .bulles circle').forEach(p => p.setAttribute('fill', p.dataset[b.dataset.m.toLowerCase()]));
     setLegend(b.dataset.m);
   }));
   root.querySelectorAll('.vue button').forEach(b => b.addEventListener('click', () => {
