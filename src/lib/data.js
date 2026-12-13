@@ -216,13 +216,22 @@ export const immo = {
 
 
 // ---------- Carreaux de 200 m (INSEE, Filosofi) ----------
+const dans = (pt, geo) => geo.some(poly => poly.some((r, k) => {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return k === 0 ? inside : false;
+}));
 export const carreaux = (() => {
   const cells = (car.cells || []).map(([x, y, ind, men, snv, pauv, jeunes, seniors, imp]) => {
+    const com = communes.find(c => dans(laeaInverse(x + 100, y + 100), c.geo))?.nom || '';
     const coins = [[x, y], [x + 200, y], [x + 200, y + 200], [x, y + 200]].map(([a, b]) => project(...laeaInverse(a, b)));
     const pc = (a, b) => (a != null && b > 0 ? +((a / b) * 100).toFixed(1) : null);
     return {
       d: 'M' + coins.map(c => c.join(',')).join('L') + 'Z',
-      v: [ind != null ? Math.round(ind) : null, men != null ? Math.round(men) : null, snv != null && ind > 0 ? Math.round(snv / ind) : null, pc(jeunes, ind), pc(seniors, ind), pc(pauv, men), imp],
+      v: [ind != null ? Math.round(ind) : null, men != null ? Math.round(men) : null, snv != null && ind > 0 ? Math.round(snv / ind) : null, pc(jeunes, ind), pc(seniors, ind), pc(pauv, men), imp, com],
     };
   });
   const habitants = cells.reduce((s, c) => s + (c.v[0] || 0), 0);
