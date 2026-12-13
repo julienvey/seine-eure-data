@@ -28,15 +28,27 @@ const kpis = [
     </div>
     <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
   </div>
-  <div class="w grande" id="carte"><Carte only={METRIQUES_POP} calques={false} /></div>
-
-  {carreaux.ok && (
-    <section id="carreaux"><div class="w">
-      <h2>Plus fin que la commune : la population au carreau de 200 m<Source ids={['carreaux']} /></h2>
-      <p class="mut">Où habite-t-on vraiment ? Chaque carré de 200 m sur 200 m montre le nombre d'habitants, mais aussi le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p>
-      <CarteCarreaux />
-    </div></section>
-  )}
+  <div class="w grande" id="carte">
+    <div class="decoup">
+      <nav class="choix" role="radiogroup" aria-label="Découpage géographique">
+        <p class="sm mut">Découpage</p>
+        <button type="button" role="radio" aria-checked="true" data-vue="communes"><strong>Communes</strong><span>60 communes, évolution 2020-2023</span></button>
+        {carreaux.ok && <button type="button" role="radio" aria-checked="false" data-vue="carreaux"><strong>Carreaux de 200 m</strong><span>{fmt(carreaux.cells.length)} carrés : habitants, revenus, âges</span></button>}
+      </nav>
+      <div class="vues">
+        <div data-pane="communes"><Carte only={METRIQUES_POP} calques={false} /></div>
+        {carreaux.ok && <div data-pane="carreaux" hidden><p class="mut" style="margin-top:0">Chaque carré de 200 m sur 200 m montre les habitants, le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p><CarteCarreaux /></div>}
+      </div>
+    </div>
+  </div>
+  <script>
+    const btns = document.querySelectorAll('.choix [data-vue]');
+    btns.forEach(b => b.addEventListener('click', () => {
+      btns.forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      document.querySelectorAll('.vues [data-pane]').forEach(p => p.toggleAttribute('hidden', p.dataset.pane !== b.dataset.vue));
+      window.dispatchEvent(new Event('resize'));
+    }));
+  </script>
 
   <section><div class="w">
     <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
@@ -58,4 +70,13 @@ const kpis = [
 .intro .kpis{margin:0}
 @media(max-width:1100px){.intro{grid-template-columns:minmax(0,1fr)}}
 .grande{padding-bottom:44px}
+.decoup{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:start}
+.choix{display:flex;flex-direction:column;gap:8px;position:sticky;top:16px}
+.choix p{margin:0}
+.choix button{text-align:left;border:1px solid #d9dde3;background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font:inherit}
+.choix button span{font-size:12px;color:#667}
+.choix button[aria-checked=true]{background:#10131a;border-color:#10131a;color:#fff}
+.choix button[aria-checked=true] span{color:#cfd4dc}
+.vues [hidden]{display:none}
+@media(max-width:900px){.decoup{grid-template-columns:minmax(0,1fr)}.choix{flex-direction:row;flex-wrap:wrap;position:static}}
 </style>
