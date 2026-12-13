@@ -4,7 +4,7 @@ import Carte from '../../components/Carte.astro';
 import Essaim from '../../components/Essaim.astro';
 import Maisons from '../../components/Maisons.astro';
 import Source from '../../components/Source.astro';
-import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET } from '../../lib/data.js';
+import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return communes.map(c => ({ params: { code: c.code }, props: { c } }));
@@ -16,6 +16,7 @@ const mx = Math.max(...pops), mn = Math.min(...pops), lo = Math.max(0, mn - (mx 
 const d = c.pop[A1] - c.pop[A0];
 const dvf = data.dvf?.[c.code];
 const pts = Object.entries(data.points || {}).map(([id, l]) => ({ id, label: l.label, items: (l.items || []).filter(p => p.commune === c.code) })).filter(l => l.items.length);
+const bus = aBus ? desserteDe(c.code) : null;
 const stats = [
   [fmt(c.population), `habitants (${A1})`],
   [pct(c.evo), `depuis ${A0}`],
@@ -72,11 +73,25 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     </div></section>
   )}
 
-  {pts.length > 0 && (
+  {(pts.length > 0 || aBus) && (
     <section><div class="w">
-      <h2>Mobilité<Source ids={['points']} /></h2>
-      <div class="kpis">{pts.map(l => <div><strong>{l.items.length}</strong><span>{l.label.toLowerCase()}</span></div>)}</div>
-      <ul class="sm">{pts.flatMap(l => l.items.filter(p => p.nom).map(p => <li>{l.label} : {p.nom}{p.places ? ` (${p.places} places)` : ''}</li>))}</ul>
+      <h2>Mobilité<Source ids={aBus ? ['gtfs', 'points'] : ['points']} /></h2>
+      {aBus && (bus.arrets.length > 0 ? (
+        <>
+          <div class="kpis">
+            <div><strong>{bus.arrets.length}</strong><span>arrêt{bus.arrets.length > 1 ? 's' : ''} de bus</span></div>
+            <div><strong>{fmt(bus.passages)}</strong><span>départs un jour de semaine</span></div>
+            <div><strong>{bus.lignes.length}</strong><span>ligne{bus.lignes.length > 1 ? 's' : ''} de bus</span></div>
+          </div>
+          <p class="lignes">{bus.lignes.map(l => <span class="badge" style={`background:${l.couleur};color:${l.texte}`} title={l.nom}>{l.court}</span>)}</p>
+          <p class="sm mut">Arrêts : {bus.arrets.slice(0, 12).map(a => a.nom).join(', ')}{bus.arrets.length > 12 ? '…' : ''}.</p>
+        </>
+      ) : (
+        <p class="mut">Aucun arrêt du réseau de bus SEMO dans cette commune.</p>
+      ))}
+      {pts.length > 0 && <div class="kpis">{pts.map(l => <div><strong>{l.items.length}</strong><span>{l.label.toLowerCase()}</span></div>)}</div>}
+      {pts.length > 0 && <ul class="sm">{pts.flatMap(l => l.items.filter(p => p.nom).map(p => <li>{l.label} : {p.nom}{p.places ? ` (${p.places} places)` : ''}</li>))}</ul>}
+      <p class="sm"><a href={href('/transports/')}>Voir la carte des transports</a></p>
     </div></section>
   )}
 
@@ -94,4 +109,6 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;padding:28px 20px 40px;align-items:start}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 .bars{display:grid;gap:8px;margin-top:10px}
+.lignes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.badge{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:99px;font-weight:800}
 </style>

@@ -1,0 +1,60 @@
+---
+import Base from '../../layouts/Base.astro';
+import CarteTransports from '../../components/CarteTransports.astro';
+import Source from '../../components/Source.astro';
+import { communes, data, reseau, aBus, dessertes, desservies, sansBus, departs, fmt, href, dec } from '../../lib/data.js';
+const pts = id => data.points?.[id]?.items?.length || 0;
+const places = id => (data.points?.[id]?.items || []).reduce((s, p) => s + (p.places || 0), 0);
+const classement = [...desservies].sort((a, b) => b.par1000 - a.par1000);
+const mx = Math.max(1, ...classement.map(d => d.par1000));
+const kpis = [
+  ...(aBus ? [[String(reseau.lignes.length), 'lignes de bus', 'hl'], [String(reseau.arrets.length), 'arrêts'], [`${desservies.length} sur ${communes.length}`, 'communes desservies'], [fmt(departs), 'départs un jour de semaine']] : []),
+  [String(pts('velo') + pts('consignes')), 'stationnements et consignes vélo', aBus ? '' : 'hl'],
+  [String(pts('covoiturage')), 'aires de covoiturage'],
+  [String(pts('pem')), "pôles d'échange"],
+];
+---
+<Base title="Transports · Seine-Eure en données" description="Lignes de bus, arrêts, stationnements vélo, aires de covoiturage et pôles d'échange de l'Agglomération Seine-Eure.">
+  <div class="w hero">
+    <div>
+      <h1>{aBus ? `${reseau.lignes.length} lignes de bus desservent ${desservies.length} communes sur ${communes.length}` : 'Les transports de l\'agglo'}</h1>
+      <p class="mut">{aBus
+        ? `Réseau SEMO, jour de semaine type. ${sansBus.length} communes n'ont aucun arrêt du réseau, elles apparaissent hachurées sur la carte. Cliquez sur une ligne pour la mettre en avant.`
+        : "Aires de covoiturage, stationnements et consignes à vélo, pôles d'échange. Les lignes de bus s'afficheront ici après la prochaine mise à jour des données, qui a lieu chaque lundi."}<Source ids={['gtfs', 'points']} /></p>
+      <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+      {aBus && <p class="sm mut">Horaires théoriques du réseau SEMO, valables du {reseau.validite?.debut?.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')} au {reseau.validite?.fin?.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')}. Départs comptés pour le {new Date(reseau.jourRef).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
+    </div>
+    <CarteTransports />
+  </div>
+
+  {aBus && (
+    <section><div class="w">
+      <h2>Où passe le plus de bus, pour 1 000 habitants ?<Source ids={['gtfs', 'pop']} /></h2>
+      <p class="mut">Nombre de départs de bus depuis les arrêts de la commune un jour de semaine, rapporté à sa population.</p>
+      <div class="liste">{classement.map(d => (
+        <a class="row" href={href(`/communes/${d.c.code}/`)}>
+          <span>{d.c.nom}</span>
+          <span class="t"><b style={`width:${Math.max(1, d.par1000 / mx * 100).toFixed(1)}%`}></b></span>
+          <span class="v">{dec(d.par1000, 0)} <small class="mut">/ 1 000 hab.</small></span>
+        </a>
+      ))}</div>
+      <h3 style="margin-top:28px">Sans arrêt du réseau SEMO ({sansBus.length} communes)</h3>
+      <p class="sm">{sansBus.map((c, i) => <><a href={href(`/communes/${c.code}/`)}>{c.nom}</a>{i < sansBus.length - 1 ? ', ' : '.'}</>)}</p>
+    </div></section>
+  )}
+
+  {places('velo') + places('consignes') > 0 && (
+    <section><div class="w">
+      <h2>{fmt(places('velo') + places('consignes'))} places pour garer un vélo<Source ids={['points']} /></h2>
+      <p class="mut">Arceaux et consignes recensés dans les données ouvertes de l'agglo : {pts('velo')} stationnements et {pts('consignes')} consignes. Cochez les cases sous la carte pour les voir.</p>
+    </div></section>
+  )}
+</Base>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:36px 20px 40px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.liste{display:grid;gap:2px;column-gap:28px}
+@media(min-width:900px){.liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.row .v{white-space:nowrap}
+small{font-size:12px}
+</style>

@@ -18,6 +18,7 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
     <a class="brand" href={href('/')}>Seine-Eure en données</a>
     <a href={href('/#carte')}>Carte</a>
     <a href={href('/communes/')}>Communes</a>
+    <a href={href('/transports/')}>Transports</a>
     <a href={href('/sources/')}>Sources</a>
   </div></nav>
   <main><slot /></main>
@@ -46,8 +47,8 @@ h3{font-size:19px;margin:0 0 6px}
 p{margin:0 0 12px;max-width:68ch}
 .mut{color:var(--mut)}.sm{font-size:14px}
 section{padding:44px 0;border-top:1px solid var(--line)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin:20px 0;background:var(--line);border:1px solid var(--line)}
-.kpis div{background:var(--bg);padding:14px 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:20px 0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.kpis div{background:var(--bg);padding:14px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .kpis strong{display:block;font-size:28px;font-weight:800;line-height:1.1}
 .kpis span{font-size:14px;color:var(--mut)}
 .kpis .hl{background:var(--y);color:#101418}.kpis .hl span{color:#3d3a2a}

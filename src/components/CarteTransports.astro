@@ -1,0 +1,142 @@
+---
+// Carte des transports : lignes de bus animées, arrêts, et équipements vélo / covoiturage.
+import Source from './Source.astro';
+import { communes, data, reseau, aBus, dessertes, W, H, path, project, trace, longueur, href, fmt, heure } from '../lib/data.js';
+const layers = Object.entries(data.points || {}).filter(([, l]) => l.items?.length);
+const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem: '#101418' };
+const servies = new Set(dessertes.filter(d => d.arrets.length).map(d => d.c.code));
+const maxP = Math.max(1, ...reseau.arrets.map(a => a.passages));
+const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length }));
+---
+<div class="ct">
+  {aBus && (
+    <div class="chips" role="group" aria-label="Choisir une ligne">
+      {lignes.map(l => <button type="button" class="chip" data-l={l.id} aria-pressed="false" style={`--c:${l.couleur};--t:${l.texte}`}><b>{l.court}</b><span>{l.nom || l.vers.join(' · ')}</span></button>)}
+    </div>
+  )}
+  <div class="box">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des lignes de bus et des équipements de mobilité de l'agglomération">
+      <defs>
+        <pattern id="hach" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="12" class="hl" /></pattern>
+      </defs>
+      {data.voisins.map(g => <path class="n" d={path(g)} />)}
+      {communes.map(c => (
+        <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}>
+          <path class:list={['c', { sans: aBus && !servies.has(c.code) }]} d={path(c.geo)} data-nom={c.nom} data-info={aBus ? (servies.has(c.code) ? 'Desservie par le réseau SEMO' : 'Aucun arrêt du réseau SEMO') : ''} />
+        </a>
+      ))}
+      {lignes.map(l => (
+        <g class="ligne" data-l={l.id} style={`--c:${l.couleur}`}>
+          {l.d.map(d => <path d={d} class="cas" />)}
+          {l.d.map(d => <path d={d} class="col" />)}
+          {l.d.map(d => <path d={d} class="hit" data-nom={`Ligne ${l.court}`} data-info={`${l.nom || l.vers.join(' · ')} · ${l.courses} courses un jour de semaine`} />)}
+        </g>
+      ))}
+      {lignes.filter(l => l.d[0] && l.len > 40).map(l => (
+        <g class="bus" data-l={l.id} aria-hidden="true">
+          {[0, 1].map(k => (
+            <circle r="7" style={`--c:${l.couleur}`}>
+              <animateMotion dur={`${Math.max(24, l.len / 14).toFixed(0)}s`} begin={`-${(k * Math.max(24, l.len / 14) / 2).toFixed(0)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
+            </circle>
+          ))}
+        </g>
+      ))}
+      {reseau.arrets.map(a => { const [x, y] = project(a.x, a.y); return (
+        <circle class="arret" cx={x} cy={y} r={(3.5 + 6 * Math.sqrt(a.passages / maxP)).toFixed(1)} data-lignes={a.lignes.join(' ')} data-nom={a.nom} data-info={`${fmt(a.passages)} départs un jour de semaine`} />
+      ); })}
+      {layers.map(([id, l]) => (
+        <g class="pts" data-layer={id} fill={LC[id] || '#101418'} hidden>
+          {l.items.map(p => { const [x, y] = project(p.x, p.y); return <circle cx={x} cy={y} r="9" data-nom={l.label} data-info={p.nom || ''} />; })}
+        </g>
+      ))}
+    </svg>
+    <div class="tip" aria-hidden="true"></div>
+  </div>
+  <div class="leg-row">
+    <fieldset class="layers"><legend class="sm mut">Afficher aussi</legend>
+      {layers.map(([id, l]) => <label><input type="checkbox" value={id} /> <i style={`background:${LC[id] || '#101418'}`}></i>{l.label} ({l.items.length})</label>)}
+    </fieldset>
+    <Source ids={['gtfs', 'geo', 'points']} droite />
+  </div>
+  {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. Les petits ronds blancs sont des bus fictifs qui font la navette sur chaque ligne ; la taille des arrêts suit le nombre de départs.</p>}
+  {aBus && lignes.map(l => (
+    <div class="detail" data-l={l.id} hidden style={`--c:${l.couleur};--t:${l.texte}`}>
+      <p><span class="badge">{l.court}</span> <b>{l.nom || l.vers.join(' · ')}</b></p>
+      <p class="sm">{l.nb} arrêts · {l.courses} courses par jour de semaine · premier départ {heure(l.premier)}, dernier {heure(l.dernier)}{l.vers.length ? ` · vers ${l.vers.join(' et ')}` : ''}</p>
+    </div>
+  ))}
+</div>
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;min-height:44px;padding:4px 12px 4px 6px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer;text-align:start}
+.chip b{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:99px;background:var(--c);color:var(--t);font-weight:800}
+.chip[aria-pressed=true]{border-color:var(--c);background:var(--soft)}
+.chip span{max-width:16em;line-height:1.2}
+.box{position:relative;background:var(--soft);border-radius:14px;padding:8px}
+svg{width:100%;height:auto;display:block}
+path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8}
+path.c{fill:color-mix(in srgb,var(--blue) 12%,var(--bg));stroke:var(--bg);stroke-width:1.2;cursor:pointer}
+path.c.sans{fill:url(#hach)}
+.hl{stroke:var(--mut);stroke-width:1.5;opacity:.55}
+.ech{stroke:var(--line)}
+a:hover path.c{stroke:var(--ink);stroke-width:2.5}
+.ligne path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cas{stroke:var(--bg);stroke-width:11}
+.col{stroke:var(--c);stroke-width:6}
+.hit{stroke:transparent;stroke-width:20;cursor:pointer}
+.bus circle{fill:#fff;stroke:var(--c);stroke-width:3.5;pointer-events:none}
+.arret{fill:#fff;stroke:var(--ink);stroke-width:2;cursor:pointer}
+g.pts[hidden]{display:none}
+g.pts circle{stroke:var(--bg);stroke-width:2}
+.ct.sel .ligne,.ct.sel .bus{opacity:.12}
+.ct.sel .ligne.on,.ct.sel .bus.on{opacity:1}
+.ct.sel .arret{opacity:.15}
+.ct.sel .arret.on{opacity:1}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
+.leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.leg-row .layers{flex:1}
+.layers{border:0;padding:0;margin:10px 4px 0;display:flex;flex-wrap:wrap;gap:4px 16px}
+.layers legend{padding:0;margin-bottom:4px}
+.layers label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:15px;cursor:pointer}
+.layers input{width:20px;height:20px}
+.layers i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.legende{display:flex;gap:8px;align-items:flex-start;margin:6px 4px 0}
+.legende svg{flex:none;margin-top:3px;width:22px;height:14px}
+.detail{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft)}
+.detail[hidden]{display:none}
+.detail p{margin:0 0 4px}
+.badge{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:99px;background:var(--c);color:var(--t);font-weight:800}
+@media(prefers-reduced-motion:reduce){.bus{display:none}}
+</style>
+<script>
+for (const root of document.querySelectorAll('.ct')) {
+  const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) svg.pauseAnimations?.();
+  const chips = root.querySelectorAll('.chip');
+  const choisir = id => {
+    const on = id && root.dataset.sel !== id ? id : null;
+    root.dataset.sel = on || '';
+    root.classList.toggle('sel', !!on);
+    chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.l === on)));
+    root.querySelectorAll('.ligne, .bus').forEach(g => g.classList.toggle('on', g.dataset.l === on));
+    root.querySelectorAll('.arret').forEach(a => a.classList.toggle('on', !!on && a.dataset.lignes.split(' ').includes(on)));
+    root.querySelectorAll('.detail').forEach(d => (d.hidden = d.dataset.l !== on));
+  };
+  chips.forEach(c => c.addEventListener('click', () => choisir(c.dataset.l)));
+  svg.addEventListener('click', e => { const g = e.target.closest('.ligne'); if (g) choisir(g.dataset.l); });
+  root.querySelectorAll('.layers input').forEach(i => {
+    const sync = () => svg.querySelector(`g[data-layer="${i.value}"]`).toggleAttribute('hidden', !i.checked);
+    i.addEventListener('change', sync); sync();
+  });
+  svg.addEventListener('mousemove', e => {
+    const p = e.target.closest('[data-nom]');
+    if (!p) { tip.style.opacity = 0; return; }
+    const box = tip.parentNode.getBoundingClientRect();
+    tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: p.dataset.nom }));
+    if (p.dataset.info) tip.append(document.createElement('br'), p.dataset.info);
+    let x = e.clientX - box.left + 14; if (x + 260 > box.width) x -= 280;
+    tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('mouseleave', () => (tip.style.opacity = 0));
+}
+</script>

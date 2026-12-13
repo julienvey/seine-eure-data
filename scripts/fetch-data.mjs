@@ -3,9 +3,15 @@
 // Chaque source est indépendante : si l'une échoue, on garde la version précédente de cette partie.
 
 import { readFile, writeFile } from 'node:fs/promises';
+import { unzipSync, strFromU8 } from 'fflate';
 
 const EPCI = '200089456';
 const OUT = new URL('../src/data/territoire.json', import.meta.url);
+const OUT_BUS = new URL('../src/data/transports.json', import.meta.url);
+
+// Réseau de bus SEMO : fichier GTFS publié sur transport.data.gouv.fr.
+const GTFS_SLUG = 'semo-val-de-reuil-louviers-seine-eure-agglo';
+const GTFS_FALLBACK = 'https://transport.data.gouv.fr/resources/81338/download';
 
 // Populations de référence INSEE, publiées dans le paquet @etalab/decoupage-administratif.
 // Pour ajouter une année : ajouter la version du paquet qui la contient (voir son README).
@@ -152,6 +158,168 @@ async function points(def, communes) {
   return { label: def.label, source: `https://www.data.gouv.fr/datasets/${def.slug}`, maj: ds.last_update || ds.last_modified, items };
 }
 
+
+// ---------- Réseau de bus (GTFS) ----------
+
+const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+const parseYmd = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
+const JOURS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const hms = t => { const [h, m] = String(t || '').split(':').map(Number); return isFinite(h) ? h * 60 + (m || 0) : null; };
+
+// Douglas-Peucker : on garde les points qui écartent le tracé de plus de `tol` degrés.
+function simplifier(pts, tol = 0.00012) {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let dmax = 0, idx = -1;
+    const [x1, y1] = pts[a], [x2, y2] = pts[b], dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      const [x, y] = pts[i];
+      const t = L ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L)) : 0;
+      const d = Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
+      if (d > dmax) { dmax = d; idx = i; }
+    }
+    if (dmax > tol) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+async function gtfs(communes) {
+  let url = GTFS_FALLBACK;
+  try {
+    const ds = await get(`https://transport.data.gouv.fr/api/datasets/${GTFS_SLUG}`);
+    const r = ds.resources?.find(r => /^gtfs$/i.test(r.format || ''));
+    if (r) url = r.url || r.original_url || url;
+  } catch (e) { warn('API transport.data.gouv.fr :', e.message); }
+  log('GTFS :', url);
+  const rep = await fetch(url, { headers: { 'user-agent': 'seine-eure-data (site open data)' } });
+  if (!rep.ok) throw new Error(`${rep.status} ${url}`);
+  const files = unzipSync(new Uint8Array(await rep.arrayBuffer()), { filter: f => /\.txt$/.test(f.name) });
+  const T = nom => { const k = Object.keys(files).find(f => f.split('/').pop() === nom + '.txt'); return k ? parseCSV(strFromU8(files[k])) : []; };
+
+  const routes = T('routes'), trips = T('trips'), stops = T('stops'), times = T('stop_times'), shapes = T('shapes');
+  const calendar = T('calendar'), cdates = T('calendar_dates');
+  if (!routes.length || !trips.length || !stops.length) throw new Error('GTFS incomplet');
+
+  // Jour de référence : un mardi (hors vacances si possible) = celui des 4 prochains mardis qui a le plus de courses.
+  const services = date => {
+    const d = ymd(date), s = new Set();
+    for (const c of calendar) if (c.start_date <= d && d <= c.end_date && c[JOURS[date.getUTCDay()]] === '1') s.add(c.service_id);
+    for (const e of cdates) if (e.date === d) { if (e.exception_type === '1') s.add(e.service_id); else s.delete(e.service_id); }
+    return s;
+  };
+  const debuts = [...calendar.map(c => c.start_date), ...cdates.map(c => c.date)].filter(Boolean).sort();
+  const fins = [...calendar.map(c => c.end_date), ...cdates.map(c => c.date)].filter(Boolean).sort();
+  const aujourdhui = new Date(); aujourdhui.setUTCHours(0, 0, 0, 0);
+  let d0 = new Date(Math.max(+aujourdhui, +parseYmd(debuts[0] || ymd(aujourdhui))));
+  if (fins.length && ymd(d0) > fins.at(-1)) d0 = parseYmd(debuts[0]);
+  while (d0.getUTCDay() !== 2) d0 = new Date(+d0 + 864e5);
+  let ref = null;
+  for (let k = 0; k < 4; k++) {
+    const date = new Date(+d0 + k * 7 * 864e5), act = services(date);
+    const n = trips.filter(t => act.has(t.service_id)).length;
+    if (!ref || n > ref.n) ref = { date, act, n };
+  }
+  if (!ref.n) throw new Error('aucune course sur le jour de référence');
+  const actifs = trips.filter(t => ref.act.has(t.service_id));
+  const actifIds = new Set(actifs.map(t => t.trip_id));
+  log(`jour de référence ${ymd(ref.date)} : ${actifs.length} courses`);
+
+  // Passages : horaires regroupés par course
+  const parCourse = new Map();
+  for (const r of times) {
+    if (!actifIds.has(r.trip_id)) continue;
+    if (!parCourse.has(r.trip_id)) parCourse.set(r.trip_id, []);
+    parCourse.get(r.trip_id).push(r);
+  }
+  for (const l of parCourse.values()) l.sort((a, b) => +a.stop_sequence - +b.stop_sequence);
+
+  // Arrêts regroupés par station parente, ou par nom et commune
+  const inside = (x, y, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+  const bbs = communes.map(c => { const r = c.geo.flatMap(p => p[0]); const xs = r.map(p => p[0]), ys = r.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+  const locate = (x, y) => communes.findIndex((c, i) => x >= bbs[i][0] && x <= bbs[i][2] && y >= bbs[i][1] && y <= bbs[i][3] && c.geo.some(p => inside(x, y, p[0])));
+  const parId = new Map(stops.map(s => [s.stop_id, s]));
+  const groupe = new Map(), versGroupe = new Map();
+  for (const s of stops) {
+    if (s.location_type === '1' || s.location_type === '2' || s.location_type === '3') continue;
+    const x = +s.stop_lon, y = +s.stop_lat;
+    if (!isFinite(x) || !isFinite(y) || !x) continue;
+    const i = locate(x, y), commune = i >= 0 ? communes[i].code : null;
+    const parent = s.parent_station && parId.get(s.parent_station);
+    const cle = parent ? 'P' + parent.stop_id : `N${(s.stop_name || '').trim().toLowerCase()}|${commune || x.toFixed(2) + ',' + y.toFixed(2)}`;
+    if (!groupe.has(cle)) groupe.set(cle, { id: s.stop_id, nom: (parent?.stop_name || s.stop_name || '').trim(), pts: [], commune, passages: 0, lignes: new Set() });
+    groupe.get(cle).pts.push([x, y]);
+    versGroupe.set(s.stop_id, groupe.get(cle));
+  }
+  const routeDe = new Map(actifs.map(t => [t.trip_id, t.route_id]));
+  const parLigne = new Map();
+  for (const t of actifs) {
+    const l = parCourse.get(t.trip_id) || [];
+    for (const r of l) {
+      const g = versGroupe.get(r.stop_id); if (!g) continue;
+      g.passages++; g.lignes.add(t.route_id);
+    }
+    if (!parLigne.has(t.route_id)) parLigne.set(t.route_id, []);
+    parLigne.get(t.route_id).push(t);
+  }
+
+  // Tracés : variantes de chaque ligne représentant au moins 15 % de ses courses
+  const formes = new Map();
+  for (const r of shapes) {
+    if (!formes.has(r.shape_id)) formes.set(r.shape_id, []);
+    formes.get(r.shape_id).push(r);
+  }
+  const trace = (t) => {
+    if (t.shape_id && formes.has(t.shape_id)) {
+      const pts = formes.get(t.shape_id).sort((a, b) => +a.shape_pt_sequence - +b.shape_pt_sequence).map(r => [+r.shape_pt_lon, +r.shape_pt_lat]);
+      return pts.filter(p => isFinite(p[0]) && isFinite(p[1]));
+    }
+    return (parCourse.get(t.trip_id) || []).map(r => parId.get(r.stop_id)).filter(Boolean).map(s => [+s.stop_lon, +s.stop_lat]);
+  };
+  const palette = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c7cfa'];
+  const lignes = [];
+  routes.forEach((r, ri) => {
+    const ts = parLigne.get(r.route_id);
+    if (!ts?.length) return;
+    const variantes = new Map();
+    for (const t of ts) {
+      const cle = t.shape_id || (parCourse.get(t.trip_id) || []).map(x => x.stop_id).join('>');
+      if (!variantes.has(cle)) variantes.set(cle, { t, n: 0 });
+      variantes.get(cle).n++;
+    }
+    const traces = [...variantes.values()].sort((a, b) => b.n - a.n).filter((v, i) => i === 0 || v.n >= 0.15 * ts.length).slice(0, 4)
+      .map(v => simplifier(trace(v.t)).map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])).filter(p => p.length > 1);
+    const dep = ts.map(t => hms(parCourse.get(t.trip_id)?.[0]?.departure_time)).filter(v => v != null).sort((a, b) => a - b);
+    const vers = {};
+    for (const t of ts) if (t.trip_headsign) vers[t.trip_headsign.trim()] = (vers[t.trip_headsign.trim()] || 0) + 1;
+    const col = c => (/^[0-9a-f]{6}$/i.test(c || '') ? '#' + c.toLowerCase() : null);
+    lignes.push({
+      id: r.route_id,
+      court: (r.route_short_name || r.route_id).trim(),
+      nom: (r.route_long_name || '').trim(),
+      couleur: col(r.route_color) || palette[ri % palette.length],
+      texte: col(r.route_text_color) || '#ffffff',
+      courses: ts.length,
+      premier: dep.length ? Math.min(...dep) : null,
+      dernier: dep.length ? Math.max(...dep) : null,
+      vers: Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]),
+      traces,
+    });
+  });
+  lignes.sort((a, b) => a.court.localeCompare(b.court, 'fr', { numeric: true }));
+
+  const arrets = [...groupe.values()].filter(g => g.passages > 0).map(g => ({
+    id: g.id, nom: g.nom, commune: g.commune,
+    x: +(g.pts.reduce((s, p) => s + p[0], 0) / g.pts.length).toFixed(5),
+    y: +(g.pts.reduce((s, p) => s + p[1], 0) / g.pts.length).toFixed(5),
+    passages: g.passages, lignes: [...g.lignes],
+  })).sort((a, b) => b.passages - a.passages);
+  log(`${lignes.length} lignes, ${arrets.length} arrêts`);
+  return { maj: new Date().toISOString().slice(0, 10), url, jourRef: ref.date.toISOString().slice(0, 10), validite: { debut: debuts[0] || null, fin: fins.at(-1) || null }, lignes, arrets };
+}
+
 const prev = JSON.parse(await readFile(OUT, 'utf8').catch(() => '{}'));
 const data = { ...prev, meta: { ...(prev.meta || {}), genere: new Date().toISOString().slice(0, 10), sources: { ...(prev.meta?.sources || {}) } } };
 delete data.meta.note;
@@ -172,6 +340,11 @@ for (const def of POINTS) {
   try { data.points[def.id] = await points(def, data.communes); }
   catch (e) { warn(def.label, ': on garde la version précédente.', e.message); }
 }
+
+try {
+  const bus = await gtfs(data.communes);
+  await writeFile(OUT_BUS, JSON.stringify(bus));
+} catch (e) { warn('Réseau de bus : on garde la version précédente.', e.message); }
 
 await writeFile(OUT, JSON.stringify(data));
 log('écrit', OUT.pathname);

@@ -1,4 +1,5 @@
 import raw from '../data/territoire.json';
+import bus from '../data/transports.json';
 
 export const data = raw;
 export const annees = raw.annees;
@@ -165,5 +166,29 @@ export const SOURCES = {
   pop: { titre: 'Populations de référence', producteur: 'INSEE', detail: `Population municipale ${A0} à ${A1}, via le paquet @etalab/decoupage-administratif.`, url: 'https://www.insee.fr/fr/statistiques/8680726' },
   geo: { titre: 'Contours et surfaces des communes', producteur: 'API Géo (IGN, INSEE)', detail: 'Découpage administratif en vigueur, surfaces en hectares.', url: 'https://geo.api.gouv.fr/decoupage-administratif' },
   dvf: { titre: 'Statistiques DVF', producteur: 'DGFiP, publié par data.gouv.fr', detail: 'Prix médian au m² et nombre de ventes de maisons et d’appartements sur les derniers semestres disponibles.', url: 'https://www.data.gouv.fr/datasets/statistiques-dvf' },
+  gtfs: { titre: 'Réseau de bus SEMO (GTFS)', producteur: 'Agglo Seine-Eure, via Atoumod, sur transport.data.gouv.fr', detail: 'Lignes, tracés, arrêts et horaires théoriques. Les départs sont comptés pour un mardi type.', url: 'https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo' },
   points: { titre: 'Données mobilité de l’agglo', producteur: 'Agglo Seine-Eure, via Atoumod', detail: 'Aires de covoiturage, stationnements et consignes vélo, pôles d’échange.', url: 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo' },
 };
+
+// ---------- Réseau de bus (GTFS SEMO) ----------
+export const reseau = { lignes: bus.lignes || [], arrets: bus.arrets || [], maj: bus.maj, url: bus.url, jourRef: bus.jourRef, validite: bus.validite };
+export const aBus = reseau.lignes.length > 0;
+export const heure = min => (min == null ? '–' : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`);
+export const trace = pts => 'M' + pts.map(([x, y]) => project(x, y).join(',')).join('L');
+export const longueur = pts => pts.slice(1).reduce((s, p, i) => { const a = project(...pts[i]), b = project(...p); return s + Math.hypot(b[0] - a[0], b[1] - a[1]); }, 0);
+
+const parCommune = new Map();
+for (const a of reseau.arrets) {
+  if (!a.commune) continue;
+  if (!parCommune.has(a.commune)) parCommune.set(a.commune, { arrets: [], passages: 0, lignes: new Set() });
+  const o = parCommune.get(a.commune);
+  o.arrets.push(a); o.passages += a.passages; a.lignes.forEach(l => o.lignes.add(l));
+}
+export const dessertes = communes.map(c => {
+  const o = parCommune.get(c.code);
+  return { c, arrets: o?.arrets || [], passages: o?.passages || 0, lignes: o ? reseau.lignes.filter(l => o.lignes.has(l.id)) : [], par1000: o ? (o.passages / c.population) * 1000 : 0 };
+});
+export const desservies = dessertes.filter(d => d.arrets.length);
+export const sansBus = dessertes.filter(d => !d.arrets.length).map(d => d.c);
+export const departs = reseau.arrets.reduce((s, a) => s + a.passages, 0);
+export const desserteDe = code => dessertes.find(d => d.c.code === code);

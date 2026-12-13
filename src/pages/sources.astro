@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { data } from '../lib/data.js';
+import { data, aBus } from '../lib/data.js';
 const has = k => Object.keys(data[k] || {}).length > 0;
 const pt = id => (data.points?.[id]?.items?.length ? 'ok' : 'todo');
 const SRC = [
@@ -11,7 +11,7 @@ const SRC = [
   ['Stationnements cyclables', 'Agglo Seine-Eure, via Atoumod', 'Arceaux vélo par commune', pt('velo'), 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo'],
   ['Consignes à vélo', 'Agglo Seine-Eure, via Atoumod', 'Consignes sécurisées', pt('consignes'), 'https://www.data.gouv.fr/datasets/consignes-a-velo-seine-eure-agglo'],
   ["Pôles d'échange multimodaux", 'Agglo Seine-Eure, via Atoumod', 'Gares et pôles bus', pt('pem'), 'https://www.data.gouv.fr/datasets/poles-dechange-multimodaux-seine-eure-agglo'],
-  ['Réseau de bus SEMO (GTFS et temps réel)', 'Agglo Seine-Eure, via Atoumod', 'Lignes, arrêts, fréquences', 'todo', 'https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo'],
+  ['Réseau de bus SEMO (GTFS et temps réel)', 'Agglo Seine-Eure, via Atoumod', 'Lignes, tracés, arrêts, départs par commune', aBus ? 'ok' : 'todo', 'https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo'],
   ["Dossier complet et bases de l'INSEE", 'INSEE', 'Âges, ménages, logement, emploi, revenus, équipements', 'todo', 'https://www.insee.fr/fr/statistiques/2011101?geo=EPCI-200089456'],
   ['Entreprises (SIRENE)', 'INSEE', 'Établissements actifs, créations, secteurs', 'todo', 'https://annuaire-entreprises.data.gouv.fr'],
   ['Risques naturels et technologiques', 'Géorisques', "Zones inondables de la Seine et de l'Eure, sites industriels", 'todo', 'https://www.georisques.gouv.fr'],
