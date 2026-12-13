@@ -17,7 +17,7 @@ const bb = (() => {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return { x: Math.min(Math.max(cx - w / 2, -0.08 * W), 1.08 * W - w), y: Math.min(Math.max(cy - h / 2, -0.08 * H), 1.08 * H - h), w, h };
 })();
-const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length }));
+const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length, nbus: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }));
 ---
 <div class="ct" data-w={W} data-h={H} data-init={JSON.stringify(bb)}>
   {aBus && (
@@ -45,9 +45,9 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
       ))}
       {lignes.filter(l => l.d[0] && l.len > 40).map(l => (
         <g class="bus" data-l={l.id} aria-hidden="true">
-          {Array.from({ length: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }, (_, k, tous) => (
+          {Array.from({ length: l.nbus }, (_, k) => (
             <circle style={`--c:${l.couleur}`}>
-              <animateMotion dur={`${Math.max(24, l.len / 14).toFixed(0)}s`} begin={`-${(k * Math.max(24, l.len / 14) / tous.length).toFixed(1)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
+              <animateMotion dur={`${Math.max(24, l.len / 14).toFixed(0)}s`} begin={`-${(k * Math.max(24, l.len / 14) / l.nbus).toFixed(1)}s`} repeatCount="indefinite" path={l.d[0]} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
             </circle>
           ))}
         </g>
