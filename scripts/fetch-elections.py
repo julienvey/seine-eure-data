@@ -94,7 +94,7 @@ def main():
     log('lecture des voix par candidat…')
     con.execute(f"""
         CREATE TABLE cand AS
-        SELECT id_election, corr.actuel AS code, nuance, nom, prenom, libelle_abrege_liste, voix
+        SELECT id_election, corr.actuel AS code, no_panneau, nuance, nom, prenom, libelle_abrege_liste, voix
         FROM read_parquet('{urls['candidats']}') c JOIN corr ON corr.ancien = {cc}
         WHERE {dep}
     """)
@@ -148,6 +148,11 @@ def main():
         c = el(i)['communes'].get(code)
         if c is not None:
             c['voix'][k] = v or 0
+    # Nombre de candidats ou de listes en présence (plusieurs listes peuvent partager la même nuance).
+    for i, code, n in con.execute("SELECT id_election, code, count(DISTINCT no_panneau) FROM cand GROUP BY ALL").fetchall():
+        c = el(i)['communes'].get(code)
+        if c is not None:
+            c['candidats'] = n
 
     # On ne garde que les scrutins où toute l'agglo a voté (les cantonales ne concernaient qu'une partie des communes).
     garde = sorted((e for e in elections.values() if e['communes'] and '_cant_' not in e['id']), key=lambda e: e['id'])
