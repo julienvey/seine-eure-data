@@ -73,6 +73,27 @@ const conf = qualite.liste.filter(q => q[1] >= 100);
 const maxEH = stations.liste[0][1];
 const diamS = v => Math.max(10, Math.sqrt(v / maxEH) * 180);
 const totEH = stations.liste.reduce((s, x) => s + x[1], 0);
+
+// Rangée de gouttes ou de ronds posés sur une même ligne de base, dans un seul SVG.
+// items : { w (largeur de la forme), h (hauteur), label?, sous?, tip }
+const rangee = (items, gap = 14) => {
+  const H0 = Math.max(...items.map(i => i.h));
+  let x = 0;
+  const pos = items.map(i => {
+    const slot = Math.max(i.w, i.label ? Math.max(i.label.length, (i.sous || '').length) * 7.4 : 0);
+    const p = { ...i, cx: x + slot / 2 }; x += slot + gap; return p;
+  });
+  const lab = items.some(i => i.label);
+  return { pos, W: x - gap, H: H0 + 6 + (lab ? 44 : 0), base: H0 + 2 };
+};
+const rangCapt = rangee(captages.liste.map(([nom, com, v]) => {
+  const w = diam(v), court = nom.replace('Champ captant des ', '');
+  return { w, h: (w * 35) / 26, label: w > 60 ? court : null, sous: `${dec(v / 1e6, 2)} M m³`, tip: `<b>${nom}</b><br>${com}<br>${fmt(v)} m³ prélevés en ${captages.annee} (${dec((v / totCapt) * 100, 1)} %)<br><small>rapport ${captages.annee}, p. ${captages.p}</small>` };
+}));
+const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
+  const w = diamS(eh);
+  return { w, h: w, label: w > 60 ? nom : null, sous: `${fmt(eh)} EH`, tip: `<b>Station ${nom}</b><br>Capacité ${fmt(eh)} équivalents-habitants${raccord ? `<br><small>Communes raccordées : ${raccord}</small>` : ''}<br><small>rapport ${stations.annee}, p. ${stations.p}</small>` };
+}));
 ---
 <Base title="Eau · Seine-Eure en données" description="Le prix de l'eau commune par commune, les fuites du réseau, d'où vient l'eau du robinet, sa qualité et les stations d'épuration de l'Agglomération Seine-Eure, d'après les rapports annuels 2019 à 2024.">
   <div class="w intro">
@@ -197,12 +218,16 @@ const totEH = stations.liste.reduce((s, x) => s + x[1], 0);
     <h2>D'où vient l'eau du robinet ?<Source ids={['eau']} /></h2>
     <p class="mut">{captages.liste.length} captages pompent l'eau dans la nappe de la craie, sous les vallées de la Seine et de l'Eure. La taille de chaque goutte suit le volume prélevé en {captages.annee}. Le champ captant des Hauts-Prés, à Val-de-Reuil, fournit à lui seul {dec(partHP * 100, 0)} % de l'eau. Certains captages sont hors de l'agglo (Port-Mort, Douville-sur-Andelle).</p>
     <div class="capt box-rel">
-      {captages.liste.map(([nom, com, v]) => (
-        <div class="cp" data-tip={`<b>${nom}</b><br>${com}<br>${fmt(v)} m³ prélevés en ${captages.annee} (${dec((v / totCapt) * 100, 1)} %)<br><small>rapport ${captages.annee}, p. ${captages.p}</small>`}>
-          <svg class="dr" viewBox="-1 -1 26 35" style={`width:${diam(v).toFixed(0)}px`} aria-hidden="true"><path d={GOUTTE_CAPT} /></svg>
-          {diam(v) > 60 && <span class="nm"><b>{nom.replace('Champ captant des ', '')}</b>{dec(v / 1e6, 2)} M m³</span>}
-        </div>
-      ))}
+      <svg viewBox={`-4 -4 ${rangCapt.W + 8} ${rangCapt.H + 8}`} role="img" aria-label="Volume prélevé par captage, en gouttes proportionnelles">
+        <line class="sol" x1="-4" x2={rangCapt.W + 4} y1={rangCapt.base} y2={rangCapt.base} />
+        {rangCapt.pos.map(i => (
+          <g class="cp" data-tip={i.tip}>
+            <path class="dr" d={GOUTTE_CAPT} transform={`translate(${(i.cx - i.w / 2).toFixed(1)},${(rangCapt.base - i.h).toFixed(1)}) scale(${(i.w / 24).toFixed(3)})`} />
+            {i.label && <text class="nm" x={i.cx} y={rangCapt.base + 20} text-anchor="middle">{i.label}</text>}
+            {i.label && <text class="ns" x={i.cx} y={rangCapt.base + 38} text-anchor="middle">{i.sous}</text>}
+          </g>
+        ))}
+      </svg>
       <div class="tip" aria-hidden="true"></div>
     </div>
     <p class="sm mut">Total : {dec(totCapt / 1e6, 1)} millions de m³ prélevés en {captages.annee}. {captages.hauts_pres}</p>
@@ -233,12 +258,16 @@ const totEH = stations.liste.reduce((s, x) => s + x[1], 0);
     <h2>{stations.liste.length} stations d'épuration pour {dec(A.epure.v)} millions de m³ d'eaux usées<Source ids={['eau']} /></h2>
     <p class="mut">Après usage, l'eau des {fmt(stations.abonnes.v)} abonnés raccordés au tout-à-l'égout parcourt {fmt(stations.reseau_km)} km d'égouts et {stations.postes} postes de pompage jusqu'à une station d'épuration, puis rejoint la Seine ou l'Eure. La taille de chaque rond suit la capacité de la station, en « équivalents-habitants » : la pollution produite par une personne en une journée. Trois grandes stations font {dec(((stations.liste[0][1] + stations.liste[1][1] + stations.liste[2][1]) / totEH) * 100, 0)} % de la capacité.</p>
     <div class="capt step box-rel">
-      {stations.liste.map(([nom, eh, raccord]) => (
-        <div class="cp" data-tip={`<b>Station ${nom}</b><br>Capacité ${fmt(eh)} équivalents-habitants${raccord ? `<br><small>Communes raccordées : ${raccord}</small>` : ''}<br><small>rapport ${stations.annee}, p. ${stations.p}</small>`}>
-          <span class="dr" style={`width:${diamS(eh).toFixed(0)}px;height:${diamS(eh).toFixed(0)}px`}></span>
-          {diamS(eh) > 60 && <span class="nm"><b>{nom}</b>{fmt(eh)} EH</span>}
-        </div>
-      ))}
+      <svg viewBox={`-4 -4 ${rangStep.W + 8} ${rangStep.H + 8}`} role="img" aria-label="Capacité des stations d'épuration, en ronds proportionnels">
+        <line class="sol" x1="-4" x2={rangStep.W + 4} y1={rangStep.base} y2={rangStep.base} />
+        {rangStep.pos.map(i => (
+          <g class="cp" data-tip={i.tip}>
+            <circle class="dr" cx={i.cx} cy={rangStep.base - i.w / 2} r={i.w / 2} />
+            {i.label && <text class="nm" x={i.cx} y={rangStep.base + 20} text-anchor="middle">{i.label}</text>}
+            {i.label && <text class="ns" x={i.cx} y={rangStep.base + 38} text-anchor="middle">{i.sous}</text>}
+          </g>
+        ))}
+      </svg>
       <div class="tip" aria-hidden="true"></div>
     </div>
     <p class="sm mut">Les maisons non raccordées ont leur propre installation (fosse septique, micro-station) : {fmt(anc.installations.v)} en {anc.annee}, contrôlées par le service public d'assainissement non collectif ({anc.controles.v} contrôles périodiques et {anc.diagnostics_vente.v} diagnostics lors d'une vente en {anc.annee}, rapport {anc.annee}, p. {anc.installations.p}).</p>
@@ -312,15 +341,15 @@ text.an.on{fill:var(--ink);font-weight:800}
 .sm1 .ref line{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3}
 .sm1 .ref text{font-size:11px;fill:var(--mut)}
 .val{font-size:13px;font-weight:700;fill:var(--ink)}
-.capt{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 14px;margin-top:18px}
-.cp{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
-.cp svg.dr{display:block;height:auto;overflow:visible}
-.cp svg.dr path{fill:#338ced;stroke:transparent;stroke-width:1.6px;vector-effect:non-scaling-stroke}
-.cp:hover svg.dr path{stroke:#1f6fe5;stroke-width:3px}
-.step .cp .dr{display:block;background:#5d6b7e;border-radius:50%;border:3px solid transparent}
-.step .cp:hover .dr{border-color:#1f6fe5}
-.cp .nm{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--mut);text-align:center;max-width:220px}
-.cp .nm b{color:var(--ink);font-size:14px}
+.capt{margin-top:18px}
+.capt svg{width:100%;height:auto;display:block;overflow:visible}
+.capt .sol{stroke:var(--line)}
+.capt .cp{cursor:pointer}
+.capt .dr{fill:#338ced;stroke:transparent;stroke-width:3px;vector-effect:non-scaling-stroke}
+.capt.step .dr{fill:#5d6b7e}
+.capt .cp:hover .dr{stroke:#1f6fe5}
+.capt .nm{font-size:14px;font-weight:700;fill:var(--ink)}
+.capt .ns{font-size:13px;fill:var(--mut)}
 .qa{display:grid;gap:4px;max-width:900px;margin-top:16px}
 .qa-r,.qa-axe{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:14px;align-items:center;min-height:36px;padding:0 6px;border:1px solid transparent;border-radius:8px}
 .qa-r{cursor:pointer}
