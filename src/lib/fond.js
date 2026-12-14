@@ -21,6 +21,8 @@ function style() {
 .fond-sat svg g.fond-tuiles{filter:brightness(.78) saturate(.85)}
 .fond-sat svg path:not(.n){fill-opacity:.86!important}
 .fond-on svg g.cm path,.fond-on svg g.cases path,.fond-on svg g.zones path,.fond-on svg g.gr path{stroke:#fff;stroke-opacity:.9}
+.ct.fond-on svg path.c{fill-opacity:.07!important;stroke:#3b6fb6;stroke-opacity:.55;stroke-width:1.2px}
+.ct.fond-on svg path.c.sans{fill-opacity:.35!important}
 .fond-ui{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .fond-ui .btns{display:flex;background:#fff;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.25);overflow:hidden}
 .fond-ui button{font:inherit;font-size:13px;border:0;background:#fff;color:#222;padding:7px 11px;cursor:pointer}
