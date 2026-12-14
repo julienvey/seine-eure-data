@@ -18,6 +18,15 @@ const bb = (() => {
   return { x: Math.min(Math.max(cx - w / 2, -0.08 * W), 1.08 * W - w), y: Math.min(Math.max(cy - h / 2, -0.08 * H), 1.08 * H - h), w, h };
 })();
 const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length, nbus: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }));
+const nomArret = new Map(reseau.arrets.map(a => [a.id, a.nom]));
+const parId = new Map(lignes.map(l => [l.id, l]));
+const donnees = {
+  lignes: Object.fromEntries(lignes.map(l => [l.id, (l.sens || []).map(z => ({ vers: z.vers, arrets: z.arrets.map(a => [nomArret.get(a.id) || '', a.dt]), departs: z.departs }))])),
+  arrets: reseau.arrets.map(a => ({
+    nom: a.nom,
+    h: Object.entries(a.horaires || {}).filter(([id]) => parId.has(id)).map(([id, list]) => { const l = parId.get(id); return { court: l.court, c: l.couleur, t: l.texte, vers: (l.sens || []).map(z => z.vers), list }; }).sort((x, y) => x.court.localeCompare(y.court, 'fr', { numeric: true })),
+  })),
+};
 ---
 <div class="ct" data-w={W} data-h={H} data-init={JSON.stringify(bb)}>
   {aBus && (
@@ -44,7 +53,7 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
         </g>
       ))}
       {reseau.arrets.map(a => { const [x, y] = project(a.x, a.y); return (
-        <circle class="arret" cx={x} cy={y} style={`--r:${(3 + 5 * Math.sqrt(a.passages / maxP)).toFixed(1)}px`} data-lignes={a.lignes.join(' ')} data-nom={a.nom} data-info={`${fmt(a.passages)} départs un jour de semaine`} />
+        <circle class="arret" data-i={reseau.arrets.indexOf(a)} cx={x} cy={y} style={`--r:${(3 + 5 * Math.sqrt(a.passages / maxP)).toFixed(1)}px`} data-lignes={a.lignes.join(' ')} data-nom={a.nom} data-info={`${fmt(a.passages)} départs un jour de semaine`} />
       ); })}
       {layers.map(([id, l]) => (
         <g class="pts" data-layer={id} fill={LC[id] || '#101418'} hidden>
@@ -60,6 +69,7 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
     <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
     <div class="tip" aria-hidden="true"></div>
   </div>
+  <script type="application/json" class="ct-data" set:html={JSON.stringify(donnees)}></script>
   <div class="leg-row">
     <fieldset class="layers"><legend class="sm mut">Afficher aussi</legend>
       {layers.map(([id, l]) => <label><input type="checkbox" value={id} /> <i style={`background:${LC[id] || '#101418'}`}></i>{l.label} ({l.items.length})</label>)}
@@ -67,10 +77,18 @@ const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.tr
     <Source ids={['gtfs', 'geo', 'points']} droite />
   </div>
   {aBus && <p class="sm mut legende"><svg width="22" height="14" aria-hidden="true"><rect width="22" height="14" fill="url(#hach)" class="ech" /></svg> Commune sans arrêt du réseau SEMO. La taille des arrêts suit leur nombre de départs.</p>}
+  {aBus && (
+    <section class="arret-panel" hidden aria-live="polite">
+      <div class="ap-tete"><b class="ap-nom"></b><button type="button" class="ap-fermer" aria-label="Fermer">×</button></div>
+      <p class="sm mut">Départs d'un jour de semaine, d'après les horaires théoriques SEMO. Cliquez sur un autre arrêt pour changer.</p>
+      <div class="ap-corps"></div>
+    </section>
+  )}
   {aBus && lignes.map(l => (
     <div class="detail" data-l={l.id} hidden style={`--c:${l.couleur};--t:${l.texte}`}>
       <p><span class="badge">{l.court}</span> <b>{l.nom || l.vers.join(' · ')}</b></p>
       <p class="sm">{l.nb} arrêts · {l.courses} courses par jour de semaine · premier départ {heure(l.premier)}, dernier {heure(l.dernier)}{l.vers.length ? ` · vers ${l.vers.join(' et ')}` : ''}</p>
+      {l.sens?.length > 0 && <details class="hz"><summary>Arrêts et horaires de la ligne</summary><div class="hz-corps" /></details>}
     </div>
   ))}
 </div>
@@ -117,6 +135,28 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 .detail p{margin:0 0 4px}
 .badge{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:99px;background:var(--c);color:var(--t);font-weight:800}
 @media(prefers-reduced-motion:reduce){.bus{display:none}}
+
+</style>
+<style is:global>
+.hz{margin-top:8px}
+.hz summary,.arret-panel summary{cursor:pointer;font-weight:700;min-height:32px}
+.hz-corps,.ap-corps{display:grid;gap:12px;margin-top:8px}
+.sensbloc{background:var(--bg);border-radius:10px;padding:10px 12px}
+.sensbloc h4{margin:0 0 6px;font-size:15px}
+.freq{margin:0 0 8px;font-size:14px;color:var(--mut)}
+.arrets-liste{margin:0;padding:0;list-style:none;font-size:14px;columns:2 220px}
+.arrets-liste li{break-inside:avoid;display:flex;gap:8px;padding:1px 0}
+.arrets-liste time{color:var(--mut);min-width:3.2em;font-variant-numeric:tabular-nums}
+.grille{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:14px;font-variant-numeric:tabular-nums}
+.grille b{text-align:right}
+.arret-panel{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft);border:2px solid var(--ink)}
+.arret-panel[hidden]{display:none}
+.ap-tete{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+.ap-fermer{font:inherit;font-size:22px;line-height:1;border:0;background:none;cursor:pointer;min-width:36px;min-height:36px}
+.ligne-bloc{background:var(--bg);border-radius:10px;padding:8px 12px}
+.ligne-bloc>summary{display:flex;align-items:center;gap:8px;list-style-position:inside}
+.mini{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:99px;font-weight:800}
+.arret.actif{stroke:var(--ink);stroke-width:3px;fill:#ffd43b}
 </style>
 <script>
 import { zoomable } from '../lib/zoom.js';
@@ -136,6 +176,64 @@ for (const root of document.querySelectorAll('.ct')) {
   };
   chips.forEach(c => c.addEventListener('click', () => choisir(c.dataset.l)));
   svg.addEventListener('click', e => { const g = e.target.closest('.ligne'); if (g) choisir(g.dataset.l); });
+  // --- Horaires détaillés ---
+  const D = JSON.parse(root.querySelector('.ct-data').textContent);
+  const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const hh = m => `${Math.floor(m / 60) % 24} h`, mm = m => String(m % 60).padStart(2, '0');
+  const grille = mins => {
+    const g = el('div', null, 'grille'), parH = new Map();
+    for (const m of mins) { const h = Math.floor(m / 60); (parH.get(h) || parH.set(h, []).get(h)).push(m); }
+    for (const [h, l] of [...parH].sort((a, b) => a[0] - b[0])) { g.append(el('b', `${h % 24} h`), el('span', l.map(mm).join(' · '))); }
+    return g;
+  };
+  const frequence = mins => {
+    const j = mins.filter(m => m >= 420 && m <= 1140), d = [];
+    for (let i = 1; i < j.length; i++) d.push(j[i] - j[i - 1]);
+    if (d.length < 2) return `${mins.length} départ${mins.length > 1 ? 's' : ''} dans la journée`;
+    d.sort((a, b) => a - b);
+    return `${mins.length} départs · en journée, un bus toutes les ${d[Math.floor(d.length / 2)]} min environ`;
+  };
+  const remplirLigne = det => {
+    const corps = det.querySelector('.hz-corps');
+    if (!corps || corps.childElementCount) return;
+    for (const z of D.lignes[det.closest('.detail').dataset.l] || []) {
+      const b = el('div', null, 'sensbloc');
+      b.append(el('h4', `Direction ${z.vers}`), el('p', frequence(z.departs), 'freq'));
+      const ul = el('ul', null, 'arrets-liste'), t0 = z.departs[0] ?? 0;
+      z.arrets.forEach(([nom, dt], i) => { const li = el('li'); li.append(el('time', i === 0 ? '0 min' : `+${dt} min`), el('span', nom)); ul.append(li); });
+      b.append(ul, el('p', 'Départs depuis le premier arrêt :', 'sm mut'), grille(z.departs));
+      corps.append(b);
+    }
+  };
+  root.querySelectorAll('.detail .hz').forEach(d => d.addEventListener('toggle', () => d.open && remplirLigne(d)));
+  const panneau = root.querySelector('.arret-panel');
+  const montrerArret = c => {
+    if (!panneau) return;
+    root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif'));
+    c.classList.add('actif');
+    const a = D.arrets[+c.dataset.i];
+    panneau.querySelector('.ap-nom').textContent = a.nom;
+    const corps = panneau.querySelector('.ap-corps'); corps.replaceChildren();
+    a.h.forEach((l, k) => {
+      const det = el('details', null, 'ligne-bloc'); det.open = k < 2;
+      const sm = el('summary'), badge = el('span', l.court, 'mini'); badge.style.background = l.c; badge.style.color = l.t;
+      sm.append(badge, el('span', `${l.list.length} départ${l.list.length > 1 ? "s" : ""}`));
+      det.append(sm);
+      for (const dir of [0, 1]) {
+        const mins = l.list.filter(x => x[1] === dir).map(x => x[0]);
+        if (!mins.length) continue;
+        const b = el('div', null, 'sensbloc');
+        b.append(el('h4', `Direction ${l.vers[dir] || l.vers[0] || ''}`), grille(mins));
+        det.append(b);
+      }
+      corps.append(det);
+    });
+    if (!a.h.length) corps.append(el('p', 'Pas de départ listé pour cet arrêt.'));
+    panneau.hidden = false;
+    panneau.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  svg.addEventListener('click', e => { const c = e.target.closest('.arret'); if (c) montrerArret(c); });
+  panneau?.querySelector('.ap-fermer').addEventListener('click', () => { panneau.hidden = true; root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif')); });
   root.querySelectorAll('.layers input').forEach(i => {
     const sync = () => svg.querySelector(`g[data-layer="${i.value}"]`).toggleAttribute('hidden', !i.checked);
     i.addEventListener('change', sync); sync();
