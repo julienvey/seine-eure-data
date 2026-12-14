@@ -121,6 +121,7 @@ text{font-family:Manrope,sans-serif;pointer-events:none}
 <script>
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
+import { swEl, remplissage } from '../lib/tip.js';
 for (const root of document.querySelectorAll('.carte')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
   const legends = JSON.parse(root.dataset.legends);
@@ -156,6 +157,7 @@ for (const root of document.querySelectorAll('.carte')) {
     if (!p) { tip.style.opacity = 0; return; }
     const box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: p.dataset.nom }), document.createElement('br'), p.dataset.info);
+    tip.prepend(swEl(remplissage(p)) ?? '');
     let x = e.clientX - box.left + 14; if (x + 240 > box.width) x -= 260;
     tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
   });

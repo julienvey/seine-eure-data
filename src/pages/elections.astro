@@ -273,6 +273,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px s
 <script>
 import { survol } from '../lib/survol.js';
 import { segment } from '../lib/segments.js';
+import { sw } from '../lib/tip.js';
 const pc = v => (v == null ? '–' : (v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
 const place = (tip, box, e) => {
   const r = box.getBoundingClientRect();
@@ -296,7 +297,7 @@ const fils = [...document.querySelectorAll('.fil')].map(box => {
     const [x, nom, ag, fr] = F.x[i];
     cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.style.opacity = 1;
     const code = codeFil, nc = NOMS[code];
-    tip.innerHTML = `<b>${nom}</b>Agglo : ${pc(ag)}<br>France : ${pc(fr)}${code ? `<br>${nc} : ${pc(F.c[code][i])}` : ''}`;
+    tip.innerHTML = `<b>${nom}</b>${sw('var(--ink)')}Agglo : ${pc(ag)}<br>${sw('var(--ink)')}France : ${pc(fr)}${code ? `<br>${sw('var(--blue)')}${nc} : ${pc(F.c[code][i])}` : ''}`;
     place(tip, box, e);
   });
   svg.addEventListener('mouseleave', () => { tip.style.opacity = 0; cross.style.opacity = 0; });
@@ -316,7 +317,7 @@ if (pay) {
   pay.addEventListener('mousemove', e => {
     const r = e.target.closest('rect[data-b]');
     if (!r) { tip.style.opacity = 0; return; }
-    tip.innerHTML = `<b>${r.closest('.col').dataset.nom}</b>${r.dataset.b} : ${r.dataset.v} %`;
+    tip.innerHTML = `<b>${r.closest('.col').dataset.nom}</b>${sw(r.getAttribute('fill'))}${r.dataset.b} : ${r.dataset.v} %`;
     place(tip, pay, e);
   });
   pay.addEventListener('mouseleave', () => (tip.style.opacity = 0));
@@ -422,7 +423,7 @@ if (ed) {
     if (!c) h += 'Pas de résultat pour ce scrutin';
     else {
       h += `Participation : ${pc(c.part)} (${c.inscrits.toLocaleString('fr-FR')} inscrits, ${c.bureaux} bureau${c.bureaux > 1 ? 'x' : ''})`;
-      if (s.type !== 'muni' && c.exprimes) h += '<br>' + B.filter(b => c.blocs[b.id]).sort((a, b) => c.blocs[b.id] - c.blocs[a.id]).map(b => `${b.label} : ${pc(c.blocs[b.id] / c.exprimes)}`).join('<br>');
+      if (s.type !== 'muni' && c.exprimes) h += '<br>' + B.filter(b => c.blocs[b.id]).sort((a, b) => c.blocs[b.id] - c.blocs[a.id]).map(b => `${sw(b.couleur)}${b.label} : ${pc(c.blocs[b.id] / c.exprimes)}`).join('<br>');
       else if (s.type === 'muni') { const t = tete(c); h += `<br>${c.listes} liste${c.listes > 1 ? 's' : ''}${t ? `<br>En tête : ${t.label.toLowerCase()}` : ''}`; }
     }
     tip.innerHTML = h; place(tip, carte, e);

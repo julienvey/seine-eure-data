@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
+import { sw } from '../lib/tip.js';
 import { communes, path, fmt, dec, W as MW, H as MH, NONE } from '../lib/data.js';
 import { annees, dernier, premier, france, noteMethode, captages, qualite, stations, anc, serpn, ANS_PRIX, notePrix, rapportPrix, prix, prixCommune, couleurPrix, DEGRADE, PMIN, PMAX, groupes, groupeDe, facture, anneesRenouv } from '../lib/eau.js';
 
@@ -34,7 +35,7 @@ const py = v => PT + (1 - (v - YMIN) / (YMAX - YMIN)) * (PH - PT - PB);
 const epaisseur = pop => 1.5 + Math.sqrt(pop) / 28;
 const lignes = groupes.map(g => ({ ...g, d: 'M' + g.v.map((v, i) => `${px(i).toFixed(1)},${py(v).toFixed(1)}`).join('L'), c: g.assaini ? COUL.ass : COUL.seul, w: epaisseur(g.pop) }));
 const listeNoms = g => g.communes.length <= 8 ? g.communes.map(c => c.nom).join(', ') : g.communes.slice(0, 7).map(c => c.nom).join(', ') + ` et ${g.communes.length - 7} autres`;
-const tipGroupe = g => `<b>${g.communes.length} commune${g.communes.length > 1 ? 's' : ''}, ${fmt(g.pop)} habitants</b><br>${euros(g.v[0])} le m³ en ${AP0}, ${euros(g.v.at(-1))} en ${AP}<br><small>${listeNoms(g)}</small>`;
+const tipGroupe = g => `${sw(g.c)}<b>${g.communes.length} commune${g.communes.length > 1 ? 's' : ''}, ${fmt(g.pop)} habitants</b><br>${euros(g.v[0])} le m³ en ${AP0}, ${euros(g.v.at(-1))} en ${AP}<br><small>${listeNoms(g)}</small>`;
 const yTicks = [1, 2, 3, 4, 5];
 const ecart = (y) => { const v = groupes.map(g => g.v[ANS_PRIX.indexOf(y)]); const a = v.filter(x => x > 3), s = v.filter(x => x <= 3); return [Math.max(...a) - Math.min(...a), Math.max(...s) - Math.min(...s)]; };
 const [ecAss0] = ecart(AP0), [ecAss1] = ecart(AP);
@@ -88,11 +89,11 @@ const rangee = (items, gap = 14) => {
 };
 const rangCapt = rangee(captages.liste.map(([nom, com, v]) => {
   const w = diam(v), court = nom.replace('Champ captant des ', '');
-  return { w, h: (w * 35) / 26, label: w > 60 ? court : null, sous: `${dec(v / 1e6, 2)} M m³`, tip: `<b>${nom}</b><br>${com}<br>${fmt(v)} m³ prélevés en ${captages.annee} (${dec((v / totCapt) * 100, 1)} %)<br><small>rapport ${captages.annee}, p. ${captages.p}</small>` };
+  return { w, h: (w * 35) / 26, label: w > 60 ? court : null, sous: `${dec(v / 1e6, 2)} M m³`, tip: `${sw('#338ced')}<b>${nom}</b><br>${com}<br>${fmt(v)} m³ prélevés en ${captages.annee} (${dec((v / totCapt) * 100, 1)} %)<br><small>rapport ${captages.annee}, p. ${captages.p}</small>` };
 }));
 const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
   const w = diamS(eh);
-  return { w, h: w, label: w > 60 ? nom : null, sous: `${fmt(eh)} EH`, tip: `<b>Station ${nom}</b><br>Capacité ${fmt(eh)} équivalents-habitants${raccord ? `<br><small>Communes raccordées : ${raccord}</small>` : ''}<br><small>rapport ${stations.annee}, p. ${stations.p}</small>` };
+  return { w, h: w, label: w > 60 ? nom : null, sous: `${fmt(eh)} EH`, tip: `${sw('#5d6b7e')}<b>Station ${nom}</b><br>Capacité ${fmt(eh)} équivalents-habitants${raccord ? `<br><small>Communes raccordées : ${raccord}</small>` : ''}<br><small>rapport ${stations.annee}, p. ${stations.p}</small>` };
 }));
 ---
 <Base title="Eau · Seine-Eure en données" description="Le prix de l'eau commune par commune, les fuites du réseau, d'où vient l'eau du robinet, sa qualité et les stations d'épuration de l'Agglomération Seine-Eure, d'après les rapports annuels 2019 à 2024.">
@@ -116,7 +117,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
             const tips = Object.fromEntries(ANS_PRIX.map(a => {
               const t = tipCommune(c); if (t) return ['data-t' + a, t];
               const p = prixCommune(c.code), v = prix(c.code, a), na = p.non_assaini?.[ANS_PRIX.indexOf(a)];
-              return ['data-t' + a, v == null ? `<b>${c.nom}</b><br>Prix ${a} absent du rapport.` : `<b>${c.nom}, ${a}</b><br>${euros(v)} le m³, soit ${fmt(facture(v))} € pour 120 m³<br>${v > 3 ? 'Eau potable et tout-à-l’égout' : 'Eau potable seule (pas de tout-à-l’égout)'}${na != null ? `<br>Quartiers non raccordés : ${euros(na)} le m³` : ''}<br><small>rapport ${rapportPrix(String(a))[0]}, p. ${rapportPrix(String(a))[1]} et suivantes</small>`];
+              return ['data-t' + a, v == null ? `<b>${c.nom}</b><br>Prix ${a} absent du rapport.` : `${sw(couleurPrix(v) ?? NONE)}<b>${c.nom}, ${a}</b><br>${euros(v)} le m³, soit ${fmt(facture(v))} € pour 120 m³<br>${v > 3 ? 'Eau potable et tout-à-l’égout' : 'Eau potable seule (pas de tout-à-l’égout)'}${na != null ? `<br>Quartiers non raccordés : ${euros(na)} le m³` : ''}<br><small>rapport ${rapportPrix(String(a))[0]}, p. ${rapportPrix(String(a))[1]} et suivantes</small>`];
             }));
             return <path class="c" d={path(c.geo)} fill={fills['data-y' + AP]} data-g={groupeDe(c.code)} data-tip={tips['data-t' + AP]} {...fills} {...tips} />;
           })}
@@ -132,7 +133,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
           <rect class="curseur" x={px(ANS_PRIX.length - 1) - 14} y={PT - 6} width="28" height={PH - PT - PB + 6} rx="6" />
           {lignes.map(l => <path class="ln" data-g={l.id} d={l.d} style={`stroke:${l.c};stroke-width:${l.w.toFixed(1)}px`} />)}
           {lignes.map(l => <path class="hitl" data-g={l.id} d={l.d} data-tip={tipGroupe(l)} />)}
-          <g class="fr" data-tip={`<b>Moyenne française au 1er janvier ${AP}</b><br>${euros(france.prix_total)} le m³ avec l'assainissement collectif<br>${euros(france.prix_eau)} pour l'eau potable seule<br><small>SISPEA, rapport ${france.exercice}, p. ${france.p}</small>`}>
+          <g class="fr" data-tip={`${sw('var(--ink)')}<b>Moyenne française au 1er janvier ${AP}</b><br>${euros(france.prix_total)} le m³ avec l'assainissement collectif<br>${euros(france.prix_eau)} pour l'eau potable seule<br><small>SISPEA, rapport ${france.exercice}, p. ${france.p}</small>`}>
             <line x1={px(ANS_PRIX.length - 1) - 16} x2={px(ANS_PRIX.length - 1) + 16} y1={py(france.prix_total)} y2={py(france.prix_total)} />
             <line x1={px(ANS_PRIX.length - 1) - 16} x2={px(ANS_PRIX.length - 1) + 16} y1={py(france.prix_eau)} y2={py(france.prix_eau)} />
             <text x={px(ANS_PRIX.length - 1) + 20} y={py(france.prix_total) + 4}>France {euros(france.prix_total)}</text>
@@ -162,10 +163,10 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
             const n = Math.round(a.rendement.v);
             return (
               <g class="gt-a" data-a={String(a.annee)} visibility={a.annee === Y ? 'visible' : 'hidden'}>
-                <g class="ok" data-tip={`<b>${dec(a.rendement.v)} litres sur 100 arrivent, en ${a.annee}</b><br>${dec(a.vendu.v / 1e6, 2)} millions de m³ vendus aux abonnés<br><small>${pv(a.rendement, a)}${a.rendement.note ? '<br>' + a.rendement.note : ''}</small>`}>
+                <g class="ok" data-tip={`${sw('#2370cd')}<b>${dec(a.rendement.v)} litres sur 100 arrivent, en ${a.annee}</b><br>${dec(a.vendu.v / 1e6, 2)} millions de m³ vendus aux abonnés<br><small>${pv(a.rendement, a)}${a.rendement.note ? '<br>' + a.rendement.note : ''}</small>`}>
                   {Array.from({ length: n }, (_, i) => <path d={goutte} transform={`translate(${20 + (i % GC) * GP},${24 + Math.floor(i / GC) * GP})`} />)}
                 </g>
-                <g class="perdu" data-tip={`<b>${dec(100 - a.rendement.v)} litres sur 100 perdus, en ${a.annee}</b><br>Environ ${dec(pertesM3(a) / 1e6, 1)} million${pertesM3(a) >= 2e6 ? 's' : ''} de m³ dans l'année<br>${dec(a.ilp.v, 2)} m³ perdus par km de réseau et par jour<br><small>${pv(a.ilp, a)}</small>`}>
+                <g class="perdu" data-tip={`${sw('#b0602a')}<b>${dec(100 - a.rendement.v)} litres sur 100 perdus, en ${a.annee}</b><br>Environ ${dec(pertesM3(a) / 1e6, 1)} million${pertesM3(a) >= 2e6 ? 's' : ''} de m³ dans l'année<br>${dec(a.ilp.v, 2)} m³ perdus par km de réseau et par jour<br><small>${pv(a.ilp, a)}</small>`}>
                   {Array.from({ length: 100 - n }, (_, k) => { const i = n + k; return <path d={goutte} transform={`translate(${20 + (i % GC) * GP},${24 + Math.floor(i / GC) * GP})`} />; })}
                 </g>
               </g>
@@ -203,7 +204,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
             <text class="val" x={m.pts[0][0]} y={m.pts[0][1] - 9} text-anchor="middle">{dec(m.get(premier).v, m.nd)}</text>
             <text class="val" x={m.pts.at(-1)[0]} y={m.pts.at(-1)[1] - 9} text-anchor="middle">{dec(m.get(A).v, m.nd)}</text>
             {m.pts.map(([x, y], i) => (
-              <g class="pt" data-tip={`<b>${m.titre}, ${annees[i].annee}</b><br>${dec(m.get(annees[i]).v, 2)}${m.unite}<br><small>${m.aide}<br>${pv(m.get(annees[i]), annees[i])}</small>`}>
+              <g class="pt" data-tip={`${sw('#2370cd')}<b>${m.titre}, ${annees[i].annee}</b><br>${dec(m.get(annees[i]).v, 2)}${m.unite}<br><small>${m.aide}<br>${pv(m.get(annees[i]), annees[i])}</small>`}>
                 <circle cx={x} cy={y} r="4" /><circle class="hit" cx={x} cy={y} r="13" />
               </g>
             ))}
@@ -238,7 +239,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
     <div class="qa box-rel">
       <div class="qa-axe"><span></span><span class="t"><i style="left:0">0 %</i><i style="left:50%">50 %</i><i style="left:100%">100 %</i></span></div>
       {nonConf.map(([u, v, v2, cause, p]) => (
-        <div class="qa-r" data-tip={`<b>${u}</b><br>${dec(v, 1)} % d'analyses conformes${v2 != null ? `<br>${dec(v2, 1)} % sans le chlorothalonil` : ''}<br>${cause}<br><small>rapport ${qualite.annee}, p. ${p}</small>`}>
+        <div class="qa-r" data-tip={`<b>${u}</b><br>${sw('#b0602a')}${dec(v, 1)} % d'analyses conformes${v2 != null ? `<br>${sw('#2370cd', true)}${dec(v2, 1)} % sans le chlorothalonil` : ''}<br>${cause}<br><small>rapport ${qualite.annee}, p. ${p}</small>`}>
           <span class="u">{u}</span>
           <span class="t">
             {v2 != null && <b class="lien" style={`left:${v}%;width:${v2 - v}%`}></b>}

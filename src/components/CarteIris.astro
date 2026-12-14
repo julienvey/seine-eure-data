@@ -44,6 +44,7 @@ path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scali
 <script>
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
+import { swEl, remplissage } from '../lib/tip.js';
 for (const root of document.querySelectorAll('.ci')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
   survol(svg, '.zones path');
@@ -54,6 +55,7 @@ for (const root of document.querySelectorAll('.ci')) {
     if (!p) { tip.style.opacity = 0; return; }
     const [nom, com, pop] = V[+p.dataset.i], box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: Math.round(pop).toLocaleString('fr-FR') + ' habitants' }), document.createElement('br'), com + (nom && nom !== com ? ' · ' + nom : ''));
+    tip.prepend(swEl(remplissage(p)) ?? '');
     let x = e.clientX - box.left + 14; if (x + 260 > box.width) x -= 280;
     tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
   });

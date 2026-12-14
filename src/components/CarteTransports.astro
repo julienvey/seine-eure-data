@@ -248,6 +248,7 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 </style>
 <script>
 import { zoomable } from '../lib/zoom.js';
+import { swEl } from '../lib/tip.js';
 for (const root of document.querySelectorAll('.ct')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
   zoomable(root, svg, +root.dataset.w, +root.dataset.h, 14, JSON.parse(root.dataset.init));
@@ -429,6 +430,8 @@ for (const root of document.querySelectorAll('.ct')) {
     const box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: p.dataset.nom }));
     if (p.dataset.info) tip.append(document.createElement('br'), p.dataset.info);
+    const couleur = p.closest('.ligne')?.style.getPropertyValue('--c') || p.closest('.pts')?.getAttribute('fill');
+    tip.prepend(swEl(couleur) ?? '');
     let x = e.clientX - box.left + 14; if (x + 260 > box.width) x -= 280;
     tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
   });

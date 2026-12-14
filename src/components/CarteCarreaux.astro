@@ -59,6 +59,7 @@ text{font:700 calc(20px / var(--z, 1)) Manrope,sans-serif;fill:var(--ink);paint-
 <script>
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
+import { swEl, remplissage } from '../lib/tip.js';
 const SEQ = ['#d6e8fd', '#a9cdf8', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e', '#071f45'];
 const nf = n => Math.round(n).toLocaleString('fr-FR');
 const DEF = {
@@ -118,6 +119,7 @@ for (const root of document.querySelectorAll('.cc')) {
     if (v[5] != null) l.push(v[5].toLocaleString('fr-FR') + ' % de ménages pauvres');
     if (v[6]) l.push('valeurs estimées (moins de 11 ménages)');
     l.forEach(t => tip.append(document.createElement('br'), t));
+    tip.prepend(swEl(remplissage(p)) ?? '');
     let x = e.clientX - box.left + 14; if (x + 260 > box.width) x -= 280;
     tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
   });

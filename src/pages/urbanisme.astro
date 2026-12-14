@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
 import { fmt, dec, communes, data, path, W, H } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
 import { CLASSES, GROUPES, DOCS, lignes, parCode, horsZonage, haTotal, haZone, partGroupe, carte, CATEGORIES, logements, logTotal, llsTotal, logCat, periodePoa, releve, docDe } from '../lib/urbanisme.js';
 
 const pc = v => (v < 0.1 && v > 0 ? '<0,1' : dec(v, v < 10 ? 1 : 0)) + ' %';
@@ -22,7 +23,7 @@ const tipCommune = c => {
   const l = lignesParCode[c.code];
   if (!l) return `<b>${c.nom}</b><br>Pas de zonage au Géoportail : ${horsZonage.find(h => h.code === c.code)?.note || 'document non numérisé'}`;
   const doc = DOCS[l.docId];
-  const parts = [['urbaine', 'zones urbaines'], ['urbaniser', 'à urbaniser'], ['hameau', 'hameaux'], ['agri', 'agricoles'], ['nat', 'naturelles']].filter(([id]) => l.g[id] >= 0.5).map(([id, t]) => `${t} : ${pc(l.part[id])} (${ha(l.g[id])})`);
+  const parts = [['urbaine', 'zones urbaines'], ['urbaniser', 'à urbaniser'], ['hameau', 'hameaux'], ['agri', 'agricoles'], ['nat', 'naturelles']].filter(([id]) => l.g[id] >= 0.5).map(([id, t]) => `${sw(G[id].couleur)}${t} : ${pc(l.part[id])} (${ha(l.g[id])})`);
   return `<b>${c.nom}</b><br>${doc.court}${l.docNote ? ' · ' + l.docNote : ''}<br>${parts.join('<br>')}` + (l.log ? `<br><b>${l.log.n} logements prévus</b> en ${periodePoa}` : '');
 };
 const cmunes = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo), doc: parCode[c.code] ? parCode[c.code].docId : 'C', tip: tipCommune(c) }));
@@ -43,7 +44,7 @@ const ordres = Object.fromEntries(TRI.map(t => {
   const o = [...lignes].sort((a, b) => t.f(a) - t.f(b) || a.nom.localeCompare(b.nom, 'fr'));
   return [t.id, Object.fromEntries(o.map((l, i) => [l.code, i]))];
 }));
-const barTip = l => `<b>${l.nom}</b> · ${fmt(l.ha)} ha<br>` + GROUPES.filter(g => l.g[g.id] >= 0.5).map(g => `${g.label} : ${pc(l.part[g.id])} (${ha(l.g[g.id])})`).join('<br>');
+const barTip = l => `<b>${l.nom}</b> · ${fmt(l.ha)} ha<br>` + GROUPES.filter(g => l.g[g.id] >= 0.5).map(g => `${sw(g.couleur)}${g.label} : ${pc(l.part[g.id])} (${ha(l.g[g.id])})`).join('<br>');
 
 // ---------- 3. Terres à urbaniser ----------
 const AU = ['auhab', 'aueco', 'au2'];
@@ -83,7 +84,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
       <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
       <div class="tip" aria-hidden="true"></div>
     </div>
-    <ul class="leg leg-zones" data-m="zones">{CLASSES.map(c => <li data-tip={`<b>${c.label}</b><br><small>${c.detail}</small>`}><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <ul class="leg leg-zones" data-m="zones">{CLASSES.map(c => <li data-tip={`${sw(c.couleur)}<b>${c.label}</b><br><small>${c.detail}</small>`}><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
     <ul class="leg leg-construire" data-m="construire" hidden>
       <li><i style="background:#59636e"></i>Zones urbaines : déjà construites ou à combler</li>
       <li><i style={`background:${CLASSES[3].couleur}`}></i>À urbaniser, habitat</li>
@@ -121,7 +122,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
     <p class="mut">Les {top.length} communes qui comptent le plus d'hectares classés « à urbaniser » (zones AU et 2AU), ensemble {ha(top.reduce((s, t) => s + t.tot, 0))} sur {ha(haAu)}. Le jaune est destiné à l'habitat, le rose aux zones d'activités, le jaune pâle aux réserves à long terme. Ces terrains ne sont pas encore construits : ce sont les projets de demain.</p>
     <div class="au box-rel">
       {top.map(({ l, tot }) => (
-        <div class="au-row" data-tip={`<b>${l.nom}</b> · ${ha(tot)} à urbaniser<br>` + AU.filter(k => l.zones[k] >= 0.5).map(k => `${auDe(k).label} : ${ha(l.zones[k])}`).join('<br>')}>
+        <div class="au-row" data-tip={`<b>${l.nom}</b> · ${ha(tot)} à urbaniser<br>` + AU.filter(k => l.zones[k] >= 0.5).map(k => `${sw(auDe(k).couleur)}${auDe(k).label} : ${ha(l.zones[k])}`).join('<br>')}>
           <span class="n">{l.nom}</span>
           <span class="t">{AU.map(k => <b style={`width:${(l.zones[k] / auMax) * 100}%;background:${auDe(k).couleur}`}></b>)}</span>
           <span class="v">{fmt(tot)}<small> ha</small></span>
@@ -136,7 +137,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
     <h2>{fmt(logTotal)} logements à produire de {periodePoa.slice(0, 4)} à {periodePoa.slice(5)}<Source ids={['pluih']} /></h2>
     <p class="mut">Le programme d'orientations et d'actions du PLUiH répartit l'objectif entre les {logements.length} communes de l'ancienne agglo : environ 400 logements par an, dont {dec((llsTotal / logTotal) * 100, 0)} % de logements locatifs sociaux. Le plan classe les communes en trois niveaux : le pôle urbain (autour de Louviers et Val-de-Reuil) reçoit plus de la moitié de l'effort.</p>
     <div class="cat box-rel" role="img" aria-label="Répartition des logements prévus par type de commune">
-      {catTot.map(c => <div class="cat-b" style={`flex:${c.n};background:${c.couleur}`} data-tip={`<b>${c.label}</b> · ${fmt(c.n)} logements (${dec((c.n / logTotal) * 100, 0)} %)<br><small>${c.detail}</small>`}><span><b>{dec((c.n / logTotal) * 100, 0)} %</b> {c.label}</span></div>)}
+      {catTot.map(c => <div class="cat-b" style={`flex:${c.n};background:${c.couleur}`} data-tip={`${sw(c.couleur)}<b>${c.label}</b> · ${fmt(c.n)} logements (${dec((c.n / logTotal) * 100, 0)} %)<br><small>${c.detail}</small>`}><span><b>{dec((c.n / logTotal) * 100, 0)} %</b> {c.label}</span></div>)}
       <div class="tip" aria-hidden="true"></div>
     </div>
     <div class="seg petit lg-f" role="group" aria-label="Type de commune">{FILTRES.map((f, i) => <button type="button" data-v={f.id} aria-pressed={String(i === 0)}>{f.label}</button>)}</div>
@@ -144,7 +145,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
       {logements.map(l => {
         const cat = CATEGORIES.find(c => c.id === l.log.cat);
         return (
-          <div class="lg-row" data-cat={l.log.cat} data-tip={`<b>${l.nom}</b> · ${cat.label}<br>${l.log.n} logements prévus, dont ${l.log.lls} sociaux<br>${dec((l.log.n / l.population) * 1000, 0)} logements pour 1 000 habitants<br>${ha(l.zones.auhab)} classés à urbaniser pour l'habitat`}>
+          <div class="lg-row" data-cat={l.log.cat} data-tip={`<b>${l.nom}</b> · ${sw(cat.couleur)}${cat.label}<br>${l.log.n} logements prévus, dont ${l.log.lls} sociaux<br>${dec((l.log.n / l.population) * 1000, 0)} logements pour 1 000 habitants<br>${ha(l.zones.auhab)} classés à urbaniser pour l'habitat`}>
             <span class="n">{l.nom}</span>
             <span class="t"><b style={`width:${((l.log.n - l.log.lls) / logMax) * 100}%;background:${cat.couleur}`}></b><b class="s" style={`width:${(l.log.lls / logMax) * 100}%;background:${cat.couleur}`}></b></span>
             <span class="v">{l.log.n}<small>{l.log.lls ? ` dont ${l.log.lls} sociaux` : ''}</small></span>

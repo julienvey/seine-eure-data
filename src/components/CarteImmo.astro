@@ -91,6 +91,7 @@ path.n{fill:#e9ecef;stroke:#fff;stroke-width:.8px;vector-effect:non-scaling-stro
 <script>
 import { zoomable } from '../lib/zoom.js';
 import { segment } from '../lib/segments.js';
+import { swEl, remplissage } from '../lib/tip.js';
 for (const root of document.querySelectorAll('.ci')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
   const { calc, infos, rampe, zones, echellesZones, min, annees } = JSON.parse(root.querySelector('.ci-data').textContent);
@@ -149,6 +150,7 @@ for (const root of document.querySelectorAll('.ci')) {
       l.push(z.nM >= min ? `Maisons : ${nf(z.pM)} €/m² (${z.nM} ventes)` : z.nM ? `Maisons : ${z.nM} vente${z.nM > 1 ? 's' : ''}, trop peu` : 'Maisons : aucune vente');
       l.push(z.nA >= min ? `Appartements : ${nf(z.pA)} €/m² (${z.nA} ventes)` : z.nA ? `Appartements : ${z.nA} vente${z.nA > 1 ? 's' : ''}, trop peu` : 'Appartements : aucune vente');
       l.forEach(t => tip.append(document.createElement('br'), t));
+      tip.prepend(swEl(remplissage(zp)) ?? '');
       let x = e.clientX - box.left + 14; if (x + 280 > box.width) x -= 300;
       tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
       return;
@@ -163,6 +165,7 @@ for (const root of document.querySelectorAll('.ci')) {
     if (i.ventes != null) l.push(`${nf(i.ventes)} ventes`);
     l.push(`${nf(i.pop)} habitants`);
     l.forEach(t => tip.append(document.createElement('br'), t));
+    tip.prepend(swEl(remplissage(p)) ?? '');
     let x = e.clientX - box.left + 14; if (x + 280 > box.width) x -= 300;
     tip.style.left = x + 'px'; tip.style.top = e.clientY - box.top + 14 + 'px'; tip.style.opacity = 1;
   });

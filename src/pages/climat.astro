@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
 import { fmt, dec } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
 import { annees, dernier as Y, premier, REF, pcaet, pop, SIREN, SECTEURS, secteur, total, serie, matrice, objectif, cible, evo, FILIERES, prodAnnees, prodDernier, prodFiliere, prodTotale, enrObjectif, enrObjectifTotal, pv, cmp, INDIC, nomCourt, mediane } from '../lib/climat.js';
 
 const kt = t => fmt(t / 1000) + ' kt';
@@ -50,7 +51,7 @@ const flux = ['conso', 'ges'].map(q => {
   gauche.forEach((n, i) => { n.ly = lg[i]; }); droite.forEach((n, i) => { n.ly = ld[i]; });
   return { q, tot, gauche, droite, liens };
 });
-const tipLien = (q, l, tot) => `<b>${l.e.label} → ${l.s.label}</b><br>${QUOI[q].u(l.v)} en ${Y}<br>${dec((l.v / tot) * 100, 1)} % du total`;
+const tipLien = (q, l, tot) => `${sw(l.e.couleur)}<b>${l.e.label}</b> → ${sw(l.s.couleur)}<b>${l.s.label}</b><br>${QUOI[q].u(l.v)} en ${Y}<br>${dec((l.v / tot) * 100, 1)} % du total`;
 
 // ---------- 2. Vingt ans d'émissions et la trajectoire du plan climat ----------
 // Les inventaires 2005 et 2008 comptent une grosse installation industrielle disparue ensuite (voir la note) : la courbe démarre en 2010.
@@ -74,7 +75,7 @@ const aires = ['ges', 'conso'].map(q => {
   const traj = [[REF, total(q, REF)], [2030, cible(q, 2030)], [2050, cible(q, 2050)]].map(([a, v]) => ({ a, v, x: ax(a), y: ay(v) }));
   const pas = q === 'ges' ? 200000 : 1000, ticks = [];
   for (let t = 0; t <= max; t += pas) ticks.push({ t, y: ay(t) });
-  const cols = ANS.map((a, i) => ({ a, x: ax(a), y: ay(tot[i]), tip: `<b>${a}</b> · ${QUOI[q].u(tot[i])}<br>` + [...couches].reverse().map(c => `${c.s.court} : ${QUOI[q].u(c.v[i])}`).join('<br>') }));
+  const cols = ANS.map((a, i) => ({ a, x: ax(a), y: ay(tot[i]), tip: `<b>${a}</b> · ${QUOI[q].u(tot[i])}<br>` + [...couches].reverse().map(c => `${sw(c.s.couleur)}${c.s.court} : ${QUOI[q].u(c.v[i])}`).join('<br>') }));
   return { q, couches, traj, ticks, cols, max, ay };
 });
 const axeAns = [2010, 2015, 2020, 2025, 2030, 2040, 2050];
@@ -99,7 +100,7 @@ const by = v => BT + (1 - v / prodMax) * (BH - BT - BB);
 const piles = prodAnnees.map((a, i) => {
   let cum = 0;
   const seg = FILIERES.map(f => { const v = prodFiliere(f, a), y0 = by(cum), y1 = by(cum + v); cum += v; return { f, v, y: y1, h: Math.max(0, y0 - y1 - (v > 0 ? 1 : 0)) }; }).filter(s => s.v > 0);
-  return { a, x: BL + i * bw + bw * 0.14, w: bw * 0.72, seg, tot: cum, tip: `<b>${a}</b> · ${gwh(cum)} produits<br>` + [...seg].reverse().map(s => `${s.f.label} : ${gwh(s.v)}`).join('<br>') };
+  return { a, x: BL + i * bw + bw * 0.14, w: bw * 0.72, seg, tot: cum, tip: `<b>${a}</b> · ${gwh(cum)} produits<br>` + [...seg].reverse().map(s => `${sw(s.f.couleur)}${s.f.label} : ${gwh(s.v)}`).join('<br>') };
 });
 const prodTicks = []; for (let t = 0; t <= prodMax; t += 200) prodTicks.push({ t, y: by(t) });
 const rowsEnr = FILIERES.map(f => ({ f, now: prodFiliere(f), o30: enrObjectif(f, 2030), o50: enrObjectif(f, 2050), ref: enrObjectif(f, REF) })).filter(r => r.o30 != null);
@@ -148,13 +149,13 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
         <svg class="fl1" data-q={f.q} viewBox={`0 -10 ${FW} ${FH + 20}`} role="img" aria-label={`${QUOI[f.q].label} en ${Y} par énergie et par secteur, total ${QUOI[f.q].u(f.tot)}`} style={i ? 'display:none' : ''}>
           {f.liens.map(l => <path class="lien" d={l.d} data-e={l.e.id} data-s={l.s.id} style={`stroke:${l.e.couleur};stroke-width:${l.h.toFixed(1)}`} data-tip={tipLien(f.q, l, f.tot)} />)}
           {f.gauche.map(n => (
-            <g class="nd" data-e={n.id} data-tip={`<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
+            <g class="nd" data-e={n.id} data-tip={`${sw(n.couleur)}<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
               <rect x={LX} y={n.y} width={NW} height={Math.max(n.h, 1.5)} rx="3" style={`fill:${n.couleur}`} />
               <text x={LX - 10} y={n.ly} text-anchor="end" dominant-baseline="middle"><tspan class="nm">{n.label}</tspan> <tspan class="vl">{dec((n.tot / f.tot) * 100, 0)} %</tspan></text>
             </g>
           ))}
           {f.droite.map(n => (
-            <g class="nd" data-s={n.id} data-tip={`<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
+            <g class="nd" data-s={n.id} data-tip={`${sw(n.couleur)}<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
               <rect x={RX} y={n.y} width={NW} height={Math.max(n.h, 1.5)} rx="3" class="nd-s" />
               <text x={RX + NW + 10} y={n.ly} dominant-baseline="middle"><tspan class="nm">{n.court}</tspan> <tspan class="vl">{dec((n.tot / f.tot) * 100, 0)} %</tspan></text>
             </g>
@@ -213,7 +214,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
             <span class="v">{dec(B.tot.i, 0)}</span>
           </div>
           {B.rows.map(r => (
-            <div class="sc-row" data-tip={`<b>${r.s.label}</b><br>${REF} : ${QUOI[B.q].u(r.ref)}<br>${Y} : ${QUOI[B.q].u(r.now)} (${pctTxt(r.ev)})<br>Objectif 2030 : ${QUOI[B.q].u(r.c30)} (${pctTxt(r.o - 100)})<br>${r.chemin == null ? '' : r.chemin >= 100 ? 'Objectif 2030 déjà atteint' : r.chemin <= 0 ? 'Pas de baisse depuis ' + REF : dec(r.chemin, 0) + ' % du chemin parcouru'}<br><small>${r.s.detail}</small>`}>
+            <div class="sc-row" data-tip={`${sw(r.s.couleur)}<b>${r.s.label}</b><br>${REF} : ${QUOI[B.q].u(r.ref)}<br>${Y} : ${QUOI[B.q].u(r.now)} (${pctTxt(r.ev)})<br>Objectif 2030 : ${QUOI[B.q].u(r.c30)} (${pctTxt(r.o - 100)})<br>${r.chemin == null ? '' : r.chemin >= 100 ? 'Objectif 2030 déjà atteint' : r.chemin <= 0 ? 'Pas de baisse depuis ' + REF : dec(r.chemin, 0) + ' % du chemin parcouru'}<br><small>${r.s.detail}</small>`}>
               <span class="n">{r.s.label}<small>{r.chemin == null ? '' : r.chemin >= 100 ? 'objectif 2030 atteint' : r.chemin <= 0 ? 'en hausse depuis ' + REF : dec(r.chemin, 0) + ' % du chemin vers 2030'}</small></span>
               <span class="t">
                 <i class="cent" style={`left:${px(100)}%`}></i>
@@ -255,7 +256,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
     <p class="mut">Production {prodDernier} (barre) et objectif 2030 (drapeau). Le plan climat vise {gwh(enrObjectifTotal(2030))} d'énergies renouvelables en 2030 et {gwh(enrObjectifTotal(2050))} en 2050, en misant surtout sur le solaire : {gwh(enrObjectif(FILIERES.find(f => f.id === 'Solaire'), 2030))} en 2030, contre {gwh(pvGwh)} aujourd'hui ({fmt(pv.n.at(-1))} installations photovoltaïques, {dec(pv.mw.at(-1), 0)} MW).</p>
     <div class="ob box-rel">
       {rowsEnr.map(r => (
-        <div class="ob-row" data-tip={`<b>${r.f.label}</b><br>${prodDernier} : ${gwh(r.now)}<br>Objectif 2030 : ${gwh(r.o30)} · 2050 : ${gwh(r.o50)}<br><small>${r.f.detail}</small>`}>
+        <div class="ob-row" data-tip={`${sw(r.f.couleur)}<b>${r.f.label}</b><br>${prodDernier} : ${gwh(r.now)}<br>Objectif 2030 : ${gwh(r.o30)} · 2050 : ${gwh(r.o50)}<br><small>${r.f.detail}</small>`}>
           <span class="n">{r.f.label}</span>
           <span class="t">
             <b style={`width:${(Math.min(r.now, enrMax) / enrMax) * 100}%;background:${r.f.couleur}`}></b>
