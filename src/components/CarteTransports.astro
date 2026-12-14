@@ -128,7 +128,7 @@ a:hover path.c{stroke:var(--ink);stroke-width:2.5px}
 .col{stroke:var(--c);stroke-width:5px}
 .hit{stroke:transparent;stroke-width:18px;cursor:pointer}
 .bus circle{fill:#fff;stroke:var(--c);stroke-width:3px;vector-effect:non-scaling-stroke;r:calc(7px / var(--z, 1));pointer-events:none}
-.arret{fill:#fff;stroke:var(--ink);stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer;r:calc(var(--r) / var(--z, 1))}
+.arret{fill:#fff;stroke:var(--ink);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;r:calc(var(--r) * .62 * pow(var(--z, 1), -.6))}
 g.pts[hidden]{display:none}
 g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;r:calc(9px / var(--z, 1))}
 .ct.sel .ligne,.ct.sel .bus{opacity:.12}
