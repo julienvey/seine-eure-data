@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { data, aBus } from '../lib/data.js';
 import { aElections } from '../lib/elections.js';
+import { aBudget } from '../lib/budget.js';
 const has = k => Object.keys(data[k] || {}).length > 0;
 const pt = id => (data.points?.[id]?.items?.length ? 'ok' : 'todo');
 const SRC = [
@@ -21,7 +22,8 @@ const SRC = [
   ["Dossier complet et bases de l'INSEE", 'INSEE', 'Âges, ménages, logement, emploi, revenus, équipements', 'todo', 'https://www.insee.fr/fr/statistiques/2011101?geo=EPCI-200089456'],
   ['Entreprises (SIRENE)', 'INSEE', 'Établissements actifs, créations, secteurs', 'todo', 'https://annuaire-entreprises.data.gouv.fr'],
   ['Risques naturels et technologiques', 'Géorisques', "Zones inondables de la Seine et de l'Eure, sites industriels", 'todo', 'https://www.georisques.gouv.fr'],
-  ['Finances des collectivités', 'OFGL', "Budgets, dette, investissement des communes et de l'agglo", 'todo', 'https://data.ofgl.fr'],
+  ['Comptes des groupements à fiscalité propre', 'OFGL, d’après la DGFiP', "Budget de l'agglo : dépenses, recettes, épargne, dette, budgets annexes, comparaison avec les agglos de même taille", aBudget ? 'ok' : 'todo', 'https://data.ofgl.fr/explore/dataset/ofgl-base-gfp/'],
+  ['Comptes des communes', 'OFGL, d’après la DGFiP', 'Budgets, dette, investissement des 60 communes', 'todo', 'https://data.ofgl.fr'],
   ['Écoles et établissements', 'Éducation nationale', 'Écoles, collèges, lycées, effectifs', 'todo', 'https://data.education.gouv.fr'],
   ["Composition de l'intercommunalité", "BANATIC, ministère de l'Intérieur", 'Compétences, siège, historique', 'todo', 'https://www.banatic.interieur.gouv.fr/intercommunalite/200089456-ca-seine-eure'],
 ];

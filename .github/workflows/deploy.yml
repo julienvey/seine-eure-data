@@ -33,11 +33,13 @@ jobs:
           python-version: '3.12'
       - name: Récupérer les résultats électoraux
         run: pip install --quiet duckdb && python scripts/fetch-elections.py
+      - name: Récupérer les comptes de l'agglo (OFGL)
+        run: python scripts/fetch-budget.py
       - name: Enregistrer les données mises à jour dans le dépôt
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/territoire.json src/data/transports.json src/data/carreaux.json src/data/iris.json src/data/dvf-grille.json src/data/elections.json
+          git add src/data/territoire.json src/data/transports.json src/data/carreaux.json src/data/iris.json src/data/dvf-grille.json src/data/elections.json src/data/budget.json
           git diff --cached --quiet || (git commit -m "Mise à jour des données" && git push)
       - name: Construire le site
         run: npm run build

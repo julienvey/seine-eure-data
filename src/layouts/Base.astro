@@ -10,13 +10,14 @@ const ICONES = {
   transports: 'M6 4.5h12a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM4 11h16M7 18v2.5M17 18v2.5M8 14.5h.01M16 14.5h.01',
   elections: 'M4 20.5h16M6 20.5V11h12v9.5M9 11V4.5h6V11M10.5 7.5l1 1 2-2',
   dechets: 'M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1.2 13.5h9.6L18 6.5M10 10v6.5M14 10v6.5',
+  budget: 'M4 7.5h16v11H4zM4 11h16M16 15h1.5M7 7.5l9-3.5 1.4 3.5',
   eau: 'M12 3.5c3.2 4 6 7.6 6 10.9a6 6 0 0 1-12 0c0-3.3 2.8-6.9 6-10.9ZM9.2 14.6a2.9 2.9 0 0 0 2.6 2.6',
   communes: 'M4 6h16M4 12h16M4 18h16',
   sources: 'M12 11v5.5M12 7.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
 };
-const THEMES = [['/', 'Vue d\'ensemble', 'accueil'], ['/population/', 'Population', 'population'], ['/immobilier/', 'Immobilier', 'immobilier'], ['/transports/', 'Transports', 'transports'], ['/elections/', 'Élections', 'elections'], ['/dechets/', 'Déchets', 'dechets'], ['/eau/', 'Eau', 'eau']];
+const THEMES = [['/', 'Vue d\'ensemble', 'accueil'], ['/population/', 'Population', 'population'], ['/immobilier/', 'Immobilier', 'immobilier'], ['/transports/', 'Transports', 'transports'], ['/elections/', 'Élections', 'elections'], ['/dechets/', 'Déchets', 'dechets'], ['/eau/', 'Eau', 'eau'], ['/budget/', 'Budget', 'budget']];
 const OUTILS = [['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
-const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau." } = Astro.props;
+const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget." } = Astro.props;
 ---
 <!DOCTYPE html>
 <html lang="fr">
@@ -46,7 +47,7 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       <footer><div class="w">
         <p><b>Seine-Eure en données</b> rassemble des données publiques sur l'Agglomération Seine-Eure. Site indépendant et non officiel, sans lien avec l'Agglomération Seine-Eure.</p>
         <p>Données sous Licence Ouverte 2.0 sauf mention contraire. Dernière mise à jour des données : {data.meta.genere}. <a href={href('/sources/')}>Voir les sources</a>.</p>
-        <p>© 2026 Julien Vey · Données : INSEE, DVF (DGFiP), SEMO / Atoumod, IGN, ministère de l'Intérieur, Agglo Seine-Eure, ADEME, OFB (SISPEA) · Code sous <a href="https://github.com/julienvey/seine-eure-data/blob/main/LICENSE">licence MIT</a> sur <a href="https://github.com/julienvey/seine-eure-data">GitHub</a></p>
+        <p>© 2026 Julien Vey · Données : INSEE, DVF (DGFiP), SEMO / Atoumod, IGN, ministère de l'Intérieur, Agglo Seine-Eure, ADEME, OFB (SISPEA), OFGL · Code sous <a href="https://github.com/julienvey/seine-eure-data/blob/main/LICENSE">licence MIT</a> sur <a href="https://github.com/julienvey/seine-eure-data">GitHub</a></p>
       </div></footer>
     </div>
   </div>
