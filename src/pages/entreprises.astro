@@ -1,0 +1,378 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { sw } from '../lib/tip.js';
+import { communes, path, project, fmt, dec, href, W as MW, H as MH, SEQ, NONE, data } from '../lib/data.js';
+import { releve, FIN, AN_PARTIEL, FAMILLES, sections, parSection, famille, TR, total, CLASSES, salTotal, cent, ANS, an, lignes, parCode, cellules, employeurs, TYPES, nb2049, enregistres, nonDiffusibles } from '../lib/entreprises.js';
+
+const jours = releve.split('-').reverse().join('/');
+const arrondi = v => Math.round(v / 1000) * 1000;
+const sans = CLASSES[0], tg = CLASSES.at(-1);
+const partSans = (sans.n / total.n) * 100;
+const A = an(FIN), A0 = an(FIN - 1);
+const nomCommune = Object.fromEntries(communes.map(c => [c.code, c.nom]));
+const kpis = [
+  [fmt(total.n), `établissements en activité dans les ${communes.length} communes au ${jours}`, 'hl'],
+  [dec(partSans, 0) + ' %', 'n’ont pas de salarié déclaré : indépendants, sociétés patrimoniales, associations sans employé'],
+  ['environ ' + fmt(arrondi(total.mid)), `salariés, estimés à partir des tranches d’effectifs (entre ${fmt(arrondi(total.lo))} et ${fmt(arrondi(total.hi))})`],
+  [fmt(A.ei + A.so), `établissements créés en ${FIN}, pour ${fmt(A.fe)} fermés`],
+];
+const nbTg = tg.n, partSalTg = (tg.sal / salTotal) * 100;
+
+// ---------- 1. Secteurs ----------
+const maxN = Math.max(...sections.map(s => s.n)), maxS = Math.max(...sections.map(s => s.hi));
+const tipSection = s => `${sw(s.couleur)}<b>${s.label}</b><br>${fmt(s.n)} établissements actifs, dont ${fmt(s.e)} employeurs<br>${s.hi ? `Entre ${fmt(s.lo)} et ${fmt(s.hi)} salariés` : 'Aucun salarié déclaré'}<br>${fmt(s.cr)} créés et ${fmt(s.fe)} fermés de 2021 à ${FIN}`;
+const parN = [...sections].sort((a, b) => b.n - a.n), parS = [...sections].sort((a, b) => b.mid - a.mid);
+const topS = parS[0], topN = parN[0];
+
+// ---------- 2. Cent établissements, cent emplois ----------
+const carresN = cent(CLASSES.map(c => c.n)), carresS = cent(CLASSES.map(c => c.sal));
+const grille = (nbs, lib) => {
+  let i = 0;
+  return CLASSES.map((c, k) => {
+    const cases = Array.from({ length: nbs[k] }, () => { const j = i++; return { x: (j % 10) * 36, y: Math.floor(j / 10) * 36 }; });
+    return { c, cases, tip: lib(c, k) };
+  });
+};
+const gN = grille(carresN, c => `${sw(c.couleur)}<b>${c.label}</b><br>${fmt(c.n)} établissements, soit ${dec((c.n / total.n) * 100, c.n / total.n < 0.02 ? 1 : 0)} % de l'agglo`);
+const gS = grille(carresS, c => c.sal ? `${sw(c.couleur)}<b>${c.label}</b><br>Environ ${fmt(Math.round(c.sal / 100) * 100)} salariés, soit ${dec((c.sal / salTotal) * 100, 0)} % des emplois<br><small>estimation : milieu de chaque tranche d'effectifs</small>` : `${sw(c.couleur)}<b>${c.label}</b><br>Aucun emploi salarié`);
+
+// ---------- 3. Créations et fermetures ----------
+const CW = 820, CH = 360, CL = 52, CR = 14, CT = 24, CB = 36;
+const YUP = 2200, YDN = 1700;
+const zy = CT + (YUP / (YUP + YDN)) * (CH - CT - CB);
+const cy = v => zy - (v / (YUP + YDN)) * (CH - CT - CB);
+const pas = (CW - CL - CR) / ANS.length, lb = pas * 0.7;
+const colonnes = ANS.map((a, i) => {
+  const x = CL + i * pas + (pas - lb) / 2, net = a.ei + a.so - a.fe, partiel = a.an === AN_PARTIEL;
+  return { ...a, x, net, partiel, cx: x + lb / 2, tip: `<b>${a.an}${partiel ? ` (jusqu'au ${jours})` : ''}</b><br>${sw('#2370cd')}${fmt(a.so)} créations de sociétés et d'associations<br>${sw('#7fb2f0')}${fmt(a.ei)} créations d'entrepreneurs individuels<br>${sw('#b0602a')}${fmt(a.fe)} fermetures<br><small>Solde : ${net > 0 ? '+' : ''}${fmt(net)} établissements${partiel ? '. Année en cours : les fermetures de fin d’année ne sont pas encore connues.' : ''}</small>` };
+});
+const ligneSolde = 'M' + colonnes.map(c => `${c.cx.toFixed(1)},${cy(c.net).toFixed(1)}`).join('L');
+const stockMin = Math.min(...ANS.map(a => a.stock)), stockMax = Math.max(...ANS.map(a => a.stock));
+const SH = 190, SPT = 26, SPB = 30;
+const sy = v => SPT + (1 - (v - 6000) / (18000 - 6000)) * (SH - SPT - SPB);
+const sx = i => CL + pas * (i + 0.5);
+const dStock = 'M' + ANS.map((a, i) => `${sx(i).toFixed(1)},${sy(a.stock).toFixed(1)}`).join('L');
+const pic = [...ANS].filter(a => a.an <= FIN).sort((a, b) => (b.ei + b.so) - (a.ei + a.so))[0];
+const ei2019 = an(2019), ei2021 = an(2021);
+
+// ---------- 4. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const tousP = lignes.map(l => l.p1000).sort((a, b) => a - b);
+const coulP = v => SEQ[Math.min(6, Math.floor((tousP.indexOf(v) / (tousP.length - 1)) * 7))];
+const tipCommune = l => `<b>${l.nom}</b><br>${fmt(l.n)} établissements actifs, soit ${fmt(l.p1000)} pour 1 000 habitants<br>${fmt(l.e)} employeurs ; ${l.hi ? `entre ${fmt(l.lo)} et ${fmt(l.hi)} salariés` : 'aucun salarié déclaré'}<br><small>${fmt(l.cr)} créés et ${fmt(l.fe)} fermés de 2021 à ${FIN}</small>`;
+const maxCel = Math.max(...cellules.map(c => c[2]));
+const bulles = cellules.map(([lon, lat, n, sal]) => ({ p: project(lon, lat), r: 1.2 + Math.sqrt(n / maxCel) * 17, n, sal })).sort((a, b) => b.r - a.r);
+const empCarte = employeurs.filter(e => e.lon != null).map(e => ({ ...e, p: project(e.lon, e.lat), r: 3 + Math.sqrt(e.mid) * 0.42 })).sort((a, b) => b.r - a.r);
+const empSansPoint = employeurs.length - empCarte.length;
+const MODES = [{ id: 'communes', label: 'Par habitant' }, { id: 'densite', label: 'Où sont les établissements' }, { id: 'employeurs', label: 'Grands employeurs' }];
+const tipEmp = e => `${sw(TYPES[e.g].couleur)}<b>${e.nom}</b><br>${nomCommune[e.com]} · ${parSection[e.s]?.label ?? ''}<br>${TR[e.tr][2]}`;
+
+// ---------- 5. Grands employeurs ----------
+const L50 = Math.log10(50), L5000 = Math.log10(5000);
+const lx = v => ((Math.log10(Math.max(v, 50)) - L50) / (L5000 - L50)) * 100;
+const nbs = { 100: employeurs.filter(e => e.lo >= 100).length, 50: employeurs.length };
+const cent200 = employeurs.filter(e => e.lo >= 200).length;
+const premier = employeurs[0];
+const parTypeAsso = employeurs.filter(e => e.g === 'pub').length;
+
+// ---------- 6. Communes ----------
+const metriques = [
+  { id: 'n', label: 'Établissements', get: l => l.n, show: v => fmt(v) },
+  { id: 'p1000', label: 'Pour 1 000 habitants', get: l => l.p1000, show: v => fmt(v) },
+  { id: 'cr1000', label: 'Créations par an et 1 000 hab.', get: l => l.cr1000, show: v => dec(v, 1) },
+];
+const listes = metriques.map(m => { const l = [...lignes].sort((a, b) => m.get(b) - m.get(a)); return { m, l, mx: Math.max(...l.map(m.get)) }; });
+const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000 - a.p1000)[0];
+---
+<Base title="Entreprises · Seine-Eure en données" description="Les 17 000 établissements de l'Agglomération Seine-Eure : secteurs, tailles, créations et fermetures, carte et grands employeurs, d'après la base Sirene de l'INSEE.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{fmt(total.n)} établissements, dont {dec(partSans, 0)} % sans salarié déclaré</h1>
+    <p class="mut">Qui travaille où dans l'agglo : les secteurs, la taille des établissements, les créations et les fermetures depuis 2005, la carte des entreprises et les {fmt(employeurs.length)} établissements de 50 salariés et plus, d'après la base Sirene de l'INSEE au {jours}.<Source ids={['sirene']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="secteurs"><div class="w">
+    <h2>Industrie d'abord pour l'emploi, immobilier d'abord pour le nombre<Source ids={['sirene']} /></h2>
+    <p class="mut">Un établissement est un lieu où s'exerce une activité : un magasin, une usine, un cabinet. Les secteurs sont ceux de la nomenclature d'activités (NAF). En nombre, le premier secteur est « {topN.label} » avec {fmt(topN.n)} établissements, surtout des sociétés civiles qui détiennent un bien. En salariés, c'est « {topS.label} » : {fmt(topS.lo)} à {fmt(topS.hi)} salariés. Survolez une barre.</p>
+    <div class="seg se-mode" role="group" aria-label="Mesure des secteurs"><button type="button" data-v="n" aria-pressed="false">Établissements</button><button type="button" data-v="sal" aria-pressed="true">Salariés (estimation)</button></div>
+    <div class="se box-rel" data-mode="sal">
+      {[['n', parN], ['sal', parS]].map(([k, liste]) => (
+        <div class="se-liste" data-m={k} hidden={k !== 'sal'}>
+          {liste.map(s => {
+            const n = k === 'n';
+            const a = n ? (s.n / maxN) * 100 : (s.lo / maxS) * 100, b = n ? 0 : ((s.hi - s.lo) / maxS) * 100;
+            return (
+              <div class="se-row" data-tip={tipSection(s)}>
+                <span class="u">{s.label}</span>
+                <span class="t"><b style={`width:${Math.max(a, 0.4).toFixed(2)}%;background:${s.couleur}`}></b>{b > 0 && <b class="plage" style={`left:${a.toFixed(2)}%;width:${b.toFixed(2)}%;background:${s.couleur}`}></b>}</span>
+                <span class="v">{n ? fmt(s.n) : s.hi ? `${fmt(s.lo)} – ${fmt(s.hi)}` : '0'}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{Object.values(FAMILLES).map(f => <li><i style={`background:${f.couleur}`}></i>{f.label}</li>)}</ul>
+    <p class="sm mut">En mode salariés, la barre pleine est le minimum certain et la zone claire la marge d'incertitude : Sirene ne donne que des tranches (par exemple « 50 à 99 salariés »). Les salariés d'une agence d'intérim sont comptés dans les services de soutien, pas chez l'entreprise qui les emploie.</p>
+  </div></section>
+
+  <section id="tailles"><div class="w">
+    <h2>{nbTg} établissements de 250 salariés et plus font {dec(partSalTg, 0)} % des emplois<Source ids={['sirene']} /></h2>
+    <p class="mut">À gauche, 100 établissements représentatifs de l'agglo ; à droite, 100 emplois salariés. Chaque carré est coloré selon la taille de l'établissement. {dec(partSans, 0)} établissements sur 100 n'ont pas de salarié déclaré, et pèsent donc zéro dans les emplois : l'emploi salarié de l'agglo repose sur une poignée de grands sites, surtout industriels. Survolez une couleur.</p>
+    <div class="wf box-rel">
+      {[['Établissements', gN], ['Emplois salariés (estimation)', gS]].map(([t, g]) => (
+        <figure>
+          <figcaption>{t}</figcaption>
+          <svg viewBox="0 0 356 356" role="img" aria-label={`100 carrés : ${t}`}>
+            {g.map(({ c, cases, tip }) => <g data-tip={tip}>{cases.map(q => <rect x={q.x} y={q.y} width="32" height="32" rx="5" fill={c.couleur} />)}</g>)}
+          </svg>
+        </figure>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{CLASSES.map(c => <li><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <p class="sm mut">{fmt(total.n - total.e)} établissements ne sont pas employeurs ou n'ont pas déclaré d'effectif, {fmt(nb2049)} ont entre 20 et 49 salariés. Les effectifs sont ceux déclarés à l'administration, au 31 décembre de l'année indiquée dans Sirene (le plus souvent 2024) : ce sont des tranches, d'où une estimation prise au milieu de chaque tranche.</p>
+  </div></section>
+
+  <section id="creations"><div class="w">
+    <h2>{fmt(A.ei + A.so)} créations en {FIN}, {pic.an === FIN ? 'un record depuis 2005' : `loin du record de ${pic.an}`}<Source ids={['sirene']} /></h2>
+    <p class="mut">Nombre d'établissements créés (au-dessus de la ligne) et fermés (en dessous) chaque année depuis 2005. Les entrepreneurs individuels, dont les micro-entrepreneurs, sont séparés des sociétés et associations : leur nombre a presque doublé entre {ei2019.an} ({fmt(ei2019.ei)}) et {ei2021.an} ({fmt(ei2021.ei)}), avant de se maintenir autour de {fmt(A.ei)} par an. Le solde reste positif : l'agglo compte plus d'établissements chaque année. Survolez une année.</p>
+    <div class="box-rel ch">
+      <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Créations et fermetures d'établissements par année depuis 2005">
+        <defs><pattern id="hp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)" /><line x1="0" y1="0" x2="0" y2="6" stroke="#8b96a3" stroke-width="2.5" /></pattern></defs>
+        {[-1500, -1000, -500, 0, 500, 1000, 1500, 2000].map(t => <g><line class={t === 0 ? 'zero' : 'grille'} x1={CL} x2={CW - CR} y1={cy(t)} y2={cy(t)} /><text class="xl" x={CL - 8} y={cy(t) + 4} text-anchor="end">{fmt(Math.abs(t))}</text></g>)}
+        {colonnes.map(c => (
+          <g>
+            <rect x={c.x} y={cy(c.so)} width={lb} height={cy(0) - cy(c.so)} fill={c.partiel ? 'url(#hp)' : '#2370cd'} stroke={c.partiel ? '#2370cd' : 'none'} />
+            <rect x={c.x} y={cy(c.so + c.ei)} width={lb} height={cy(c.so) - cy(c.so + c.ei)} fill={c.partiel ? 'url(#hp)' : '#7fb2f0'} stroke={c.partiel ? '#7fb2f0' : 'none'} />
+            <rect x={c.x} y={cy(0)} width={lb} height={cy(-c.fe) - cy(0)} fill={c.partiel ? 'url(#hp)' : '#b0602a'} stroke={c.partiel ? '#b0602a' : 'none'} />
+            <text class="xl" x={c.cx} y={CH - 12} text-anchor="middle">{(c.an % 5 === 0 && c.an !== FIN) || c.an === AN_PARTIEL ? (c.partiel ? c.an + '*' : c.an) : ''}</text>
+          </g>
+        ))}
+        <path class="solde" d={ligneSolde} />
+        {colonnes.map(c => <circle class="solde-pt" cx={c.cx} cy={cy(c.net)} r="3.5" />)}
+        {colonnes.map(c => <rect class="hit" x={c.x - (pas - lb) / 2} y={CT - 6} width={pas} height={CH - CT - CB + 6} data-tip={c.tip} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style="background:#2370cd"></i>Sociétés et associations créées</li><li><i style="background:#7fb2f0"></i>Entrepreneurs individuels créés</li><li><i style="background:#b0602a"></i>Établissements fermés</li><li><i class="ln"></i>Solde (créations moins fermetures)</li></ul>
+    <h3 style="margin-top:26px">{fmt(ANS.at(-1).stock)} établissements en activité, contre {fmt(an(2005).stock)} en 2005</h3>
+    <div class="box-rel ch">
+      <svg viewBox={`0 0 ${CW} ${SH}`} role="img" aria-label="Nombre d'établissements en activité fin d'année depuis 2005">
+        {[6000, 10000, 14000, 18000].map(t => <g><line class="grille" x1={CL} x2={CW - CR} y1={sy(t)} y2={sy(t)} /><text class="xl" x={CL - 8} y={sy(t) + 4} text-anchor="end">{fmt(t)}</text></g>)}
+        <path class="stock" d={dStock} />
+        {ANS.map((a, i) => <g><circle class="stock-pt" cx={sx(i)} cy={sy(a.stock)} r="3.5" /><text class="xl" x={sx(i)} y={SH - 8} text-anchor="middle">{a.an % 5 === 0 && a.an !== FIN ? a.an : a.an === AN_PARTIEL ? a.an + '*' : ''}</text></g>)}
+        {ANS.map((a, i) => <rect class="hit" x={sx(i) - pas / 2} y={SPT - 8} width={pas} height={SH - SPT - SPB + 8} data-tip={`<b>${a.an === AN_PARTIEL ? 'Au ' + jours : 'Fin ' + a.an}</b><br>${sw('#2370cd')}${fmt(a.stock)} établissements en activité`} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">* {AN_PARTIEL} : année en cours, arrêtée au {jours}. Une « création » est un nouveau numéro Siret : elle inclut les reprises d'activité et certains transferts, et une fermeture est enregistrée à la date de cessation déclarée. Le nombre d'établissements en activité est reconstitué à partir des dates de création et de fermeture.</p>
+  </div></section>
+
+  <section id="carte"><div class="w">
+    <h2>Les entreprises sont concentrées dans les villes et sur les zones d'activités<Source ids={['sirene']} /></h2>
+    <p class="mut">Trois façons de voir la même base : le nombre d'établissements pour 1 000 habitants dans chaque commune, la densité des établissements en cases de 300 m, ou les {fmt(employeurs.length)} établissements de 50 salariés et plus. La commune qui en compte le plus par habitant (hors très petites communes) est {topP.nom}, avec {fmt(topP.p1000)} établissements pour 1 000 habitants.</p>
+    <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
+    <div class="ca box-rel" data-mode="communes" data-w={MW} data-h={MH}>
+      <svg viewBox={`0 0 ${MW} ${MH}`} role="img" aria-label="Carte des établissements de l'agglomération">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="cm-g">{communes.map(c => { const l = parCode[c.code]; return <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-cible={c.code} d={path(c.geo)} style={`--f:${coulP(l.p1000)}`} data-tip={tipCommune(l)} /></a>; })}</g>
+        <g class="bulles">{bulles.map(b => <circle cx={b.p[0]} cy={b.p[1]} r={b.r.toFixed(1)} />)}</g>
+        <g class="emp">{empCarte.map(e => <circle cx={e.p[0]} cy={e.p[1]} r={e.r.toFixed(1)} style={`--c:${TYPES[e.g].couleur}`} data-tip={tipEmp(e)} />)}</g>
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+      <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="legend sm mut leg-m" data-m="communes"><span>{fmt(tousP[0])}</span><i style={`background:linear-gradient(90deg,${SEQ.join(',')})`}></i><span>{fmt(tousP.at(-1))} établissements pour 1 000 habitants</span></p>
+    <p class="legend sm mut leg-m" data-m="densite" hidden><svg width="46" height="22" aria-hidden="true"><circle cx="9" cy="11" r="4" fill="#2370cd" fill-opacity=".55" /><circle cx="30" cy="11" r="10" fill="#2370cd" fill-opacity=".55" /></svg><span>Un cercle par case de 300 m : sa surface suit le nombre d'établissements (jusqu'à {fmt(maxCel)}).</span></p>
+    <ul class="leg leg-m" data-m="employeurs" hidden>{Object.values(TYPES).map(t => <li><i style={`background:${t.couleur};border-radius:50%`}></i>{t.label}</li>)}<li class="mut">surface = taille de l'établissement{empSansPoint ? ` · ${empSansPoint} non localisés` : ''}</li></ul>
+    <Voir>Les zones d'activités où se concentrent ces établissements, et celles qui restent à aménager : voir <a href={href('/urbanisme/#carte')}>l'urbanisme</a>.</Voir>
+  </div></section>
+
+  <section id="employeurs"><div class="w">
+    <h2>Les plus gros employeurs : {premier.nom} en tête<Source ids={['sirene']} /></h2>
+    <p class="mut">Établissements de personnes morales classés par tranche d'effectifs, sur une échelle qui double à chaque graduation : la barre va du minimum au maximum de la tranche. Seuls les établissements de 50 salariés et plus dont l'unité légale est « diffusible » sont nommés ; {fmt(cent200)} ont 200 salariés ou plus. {parTypeAsso} sont des collectivités ou des établissements publics.</p>
+    <div class="seg em-f" role="group" aria-label="Taille minimale"><button type="button" data-v="100" aria-pressed="true">100 salariés et plus <small>{nbs[100]}</small></button><button type="button" data-v="50" aria-pressed="false">50 salariés et plus <small>{nbs[50]}</small></button></div>
+    <div class="em-l box-rel">
+      <div class="em-axe"><span></span><span class="t">{[50, 100, 200, 500, 1000, 2000, 5000].map(v => <i style={`left:${lx(v)}%`}>{fmt(v)}</i>)}</span><span></span></div>
+      {employeurs.map(e => {
+        const fam = famille(e.s);
+        return (
+          <div class="em" data-lo={e.lo} data-cible={e.com} hidden={e.lo < 100} data-tip={`${sw(TYPES[e.g].couleur)}<b>${e.nom}</b><br>${nomCommune[e.com]}<br>${parSection[e.s]?.label ?? ''}<br>${TR[e.tr][2]}`}>
+            <span class="u"><b>{e.nom}</b><small>{nomCommune[e.com]} · {parSection[e.s]?.label}</small></span>
+            <span class="t"><b style={`left:${lx(e.lo)}%;width:${Math.max(1.2, lx(e.hi + 1) - lx(e.lo)).toFixed(2)}%;background:${TYPES[e.g].couleur}`}></b></span>
+            <span class="v">{fmt(e.lo)} – {fmt(e.hi)}</span>
+          </div>
+        );
+      })}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{Object.values(TYPES).map(t => <li><i style={`background:${t.couleur}`}></i>{t.label}</li>)}</ul>
+    <p class="sm mut">Les effectifs sont ceux de l'établissement, pas du groupe : un même employeur peut apparaître plusieurs fois. Ils sont déclarés et parfois anciens : une tranche peut sembler élevée pour une association ou un siège. Les établissements dont le propriétaire est un entrepreneur individuel ou « non diffusible » ne sont pas nommés.</p>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Commune par commune</h2>
+    <p class="mut">Nombre d'établissements, rapporté aux habitants, ou rythme de créations depuis 2021. Les très petites communes ont des ratios peu stables : quelques établissements suffisent à les faire monter dans le classement. Cliquez sur une commune pour sa fiche.</p>
+    <div class="seg co-tri" role="group" aria-label="Indicateur">{metriques.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 1)}>{m.label}</button>)}</div>
+    {listes.map(({ m, l, mx }) => (
+      <div class="co-liste box-rel" data-m={m.id} hidden={m.id !== 'p1000'}>
+        {l.map(x => (
+          <a class="co-row" href={href(`/communes/${x.code}/`)} data-cible={x.code} data-tip={tipCommune(x)}>
+            <span class="n">{x.nom}</span>
+            <span class="t"><b style={`width:${Math.max(0.8, (m.get(x) / mx) * 100).toFixed(1)}%`}></b></span>
+            <span class="v">{m.show(m.get(x))}</span>
+          </a>
+        ))}
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+    ))}
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>Source : la base Sirene des entreprises et de leurs établissements (INSEE), stock du {jours}, fichiers « StockEtablissement » et « StockUniteLegale » publiés sur data.gouv.fr. Elle a été filtrée sur les {communes.length} communes de l'agglo : {fmt(total.n)} établissements en activité sur {fmt(enregistres)} enregistrés depuis les années 1970, fermés compris.</li>
+      <li>Sirene recense les établissements dont l'adresse est dans la commune, quelle que soit la taille : un artisan, un cabinet, une exploitation agricole ou une société civile immobilière sont chacun un établissement. Les {fmt(nonDiffusibles)} établissements « non diffusibles » (entrepreneurs qui ont demandé la discrétion) sont comptés dans les totaux, sans nom ni adresse.</li>
+      <li>Aucun nom de personne n'est publié : les entrepreneurs individuels n'apparaissent qu'en nombre, et seules les personnes morales sont nommées dans la liste des grands employeurs.</li>
+      <li>Les effectifs sont des tranches déclaratives, pas des postes de travail mesurés : les salariés sont comptés dans l'établissement de rattachement administratif, ce qui peut déplacer des emplois vers un siège ou une agence d'intérim. Ils ne comptent pas les non-salariés (indépendants, dirigeants non salariés) ni les agents de l'État affectés ailleurs.</li>
+      <li>Les chiffres de ce site sont arrêtés à la date du relevé ; ils ne sont pas mis à jour automatiquement, le fichier national pesant plus de 2 Go. Le script <a href="https://github.com/julienvey/seine-eure-data/blob/main/scripts/fetch-sirene.py">fetch-sirene.py</a> refait l'extraction, <a href="https://github.com/julienvey/seine-eure-data/blob/main/scripts/build-entreprises.py">build-entreprises.py</a> l'agrège.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:10px 0 0;font-size:14px}
+.leg[hidden],.legend[hidden]{display:none}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.leg i.ln{height:0;width:18px;border-radius:0;border-top:2.5px solid var(--ink);vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
+.legend i{display:inline-block;width:200px;height:12px;border-radius:6px}
+/* Secteurs */
+.se{max-width:980px;margin-top:10px}
+.se-liste[hidden]{display:none}
+.se-row{display:grid;grid-template-columns:minmax(0,21em) minmax(0,1fr) 9em;gap:12px;align-items:center;min-height:36px;padding:2px 6px;border:1px solid transparent;border-radius:8px}
+.se-row:hover{border-color:var(--blue)}
+.se-row .u{font-size:15px;font-weight:600;line-height:1.25}
+.se-row .t{position:relative;height:20px;background:var(--soft);border-radius:5px;overflow:hidden}
+.se-row .t b{position:absolute;top:0;bottom:0;left:0;display:block}
+.se-row .t b.plage{opacity:.35}
+.se-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
+@media(max-width:700px){.se-row{grid-template-columns:minmax(0,1fr) 6.5em}.se-row .t{grid-column:1 / -1;order:3}.se-row .v{font-size:14px}}
+/* Carrés */
+.wf{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:36px;margin-top:16px;justify-content:start}
+.wf figure{margin:0}
+.wf figcaption{font-weight:700;margin-bottom:6px}
+.wf svg{width:100%;height:auto;display:block}
+.wf g{cursor:pointer}
+.wf g:hover rect{stroke:var(--ink);stroke-width:2.5px}
+@media(max-width:800px){.wf{grid-template-columns:minmax(0,1fr);gap:20px}}
+/* Graphiques par année */
+.ch svg{width:100%;height:auto;display:block;max-width:900px}
+.grille{stroke:var(--line)}
+.zero{stroke:var(--ink);stroke-width:1.5}
+.xl,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:color-mix(in srgb,var(--blue) 12%,transparent)}
+.solde{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;pointer-events:none}
+.solde-pt{fill:var(--bg);stroke:var(--ink);stroke-width:2;pointer-events:none}
+.stock{fill:none;stroke:#2370cd;stroke-width:2.5;stroke-linejoin:round;pointer-events:none}
+.stock-pt{fill:#2370cd;stroke:var(--bg);stroke-width:2;pointer-events:none}
+/* Carte */
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px);margin-top:6px}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm{fill:var(--bg);stroke:var(--line);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.ca[data-mode=communes] .cm{fill:var(--f);stroke:var(--bg)}
+.cm:hover{stroke:#1f6fe5;stroke-width:3px}
+.bulles circle{fill:#2370cd;fill-opacity:.55;pointer-events:none}
+.emp circle{fill:var(--c);fill-opacity:.75;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.emp circle:hover{stroke:var(--ink);stroke-width:2.5px}
+.ca:not([data-mode=densite]) .bulles,.ca:not([data-mode=employeurs]) .emp{display:none}
+.ca[data-mode=employeurs] .cm{pointer-events:none}
+/* Employeurs */
+.em-l{max-width:1000px;margin-top:12px}
+.em-axe,.em{display:grid;grid-template-columns:minmax(0,19em) minmax(0,1fr) 8em;gap:12px;align-items:center;padding:0 6px}
+.em-axe .t{position:relative;height:18px}
+.em-axe i{position:absolute;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--mut)}
+.em{min-height:42px;border:1px solid transparent;border-radius:8px;cursor:default}
+.em[hidden]{display:none}
+.em:hover{border-color:var(--blue)}
+.em .u{display:flex;flex-direction:column;line-height:1.2}
+.em .u b{font-size:15px}
+.em .u small{color:var(--mut);font-size:12.5px}
+.em .t{position:relative;height:14px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.em .t b{position:absolute;top:2px;height:10px;border-radius:5px;display:block}
+.em .v{text-align:right;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+@media(max-width:700px){.em-axe,.em{grid-template-columns:minmax(0,1fr) 7em}.em .t,.em-axe .t{grid-column:1 / -1;order:3}}
+/* Communes */
+.co-liste{display:grid;gap:2px;column-gap:28px;max-width:1000px;margin-top:12px}
+.co-liste[hidden]{display:none}
+@media(min-width:900px){.co-liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.co-row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;padding:2px 6px;border-radius:8px;text-decoration:none;color:var(--ink)}
+.co-row:hover{background:var(--soft)}
+.co-row .n{font-weight:600;line-height:1.2}
+.co-row .t{height:16px;background:var(--soft);border-radius:4px;position:relative}
+.co-row .t b{position:absolute;inset:0 auto 0 0;background:#2370cd;border-radius:0 4px 4px 0}
+.co-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.notes{max-width:76ch}
+@media(prefers-reduced-motion:reduce){.cm{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+
+// Infobulles : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  box.addEventListener('pointermove', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el || !box.contains(el) || el.closest('[hidden]')) { tip.style.opacity = '0'; return; }
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// Secteurs : établissements ou salariés.
+segment(document.querySelector('.se-mode'), v => {
+  document.querySelectorAll('.se-liste').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+
+// Carte : zoom et trois affichages.
+const ca = document.querySelector('.ca');
+zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+segment(document.querySelector('.ca-mode'), v => {
+  ca.dataset.mode = v;
+  document.querySelectorAll('.leg-m').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+
+// Employeurs : taille minimale.
+segment(document.querySelector('.em-f'), v => {
+  document.querySelectorAll('.em').forEach(r => { r.hidden = +r.dataset.lo < +v; });
+});
+
+// Communes : indicateur.
+segment(document.querySelector('.co-tri'), v => {
+  document.querySelectorAll('.co-liste').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+</script>
