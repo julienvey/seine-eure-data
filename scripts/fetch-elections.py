@@ -50,11 +50,11 @@ def ressources():
     for res in d['resources']:
         if (res.get('format') or '').lower() != 'parquet':
             continue
-        t = (res.get('title') or '').lower()
-        if 'candidat' in t:
-            urls['candidats'] = res['url']
-        elif 'général' in t or 'general' in t:
-            urls['general'] = res['url']
+        u = res.get('url') or ''
+        if 'candidats_results' in u:
+            urls['candidats'] = u
+        elif 'general_results' in u:
+            urls['general'] = u
     if len(urls) != 2:
         raise SystemExit(f'ressources Parquet introuvables : {urls}')
     return urls, d.get('last_modified') or d.get('last_update')
@@ -168,6 +168,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except Exception as err:  # une source en panne ne doit pas casser la construction du site
+    except (Exception, SystemExit) as err:  # une source en panne ne doit pas casser la construction du site
         log('⚠ échec :', err)
         sys.exit(0)
