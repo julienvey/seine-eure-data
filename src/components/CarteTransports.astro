@@ -156,6 +156,15 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 .ligne-bloc{background:var(--bg);border-radius:10px;padding:8px 12px}
 .ligne-bloc>summary{display:flex;align-items:center;gap:8px;list-style-position:inside}
 .mini{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:99px;font-weight:800}
+.frise{margin:6px 0 10px}
+.rail{position:relative;height:30px;background:var(--soft);border-radius:6px;overflow:hidden}
+.rail .gr{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.rail .gr.maj{background:#b8bec6}
+.rail .tk{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--c,var(--blue))}
+.ech{position:relative;height:16px;font-size:12px;color:var(--mut)}
+.ech span{position:absolute;transform:translateX(-50%)}
+.prochains{margin:2px 0 6px;font-size:14px}
+.tous{margin-top:6px}.tous summary{font-size:14px;color:var(--mut);cursor:pointer}
 .arret.actif{stroke:var(--ink);stroke-width:3px;fill:#ffd43b}
 </style>
 <script>
@@ -186,6 +195,23 @@ for (const root of document.querySelectorAll('.ct')) {
     for (const [h, l] of [...parH].sort((a, b) => a[0] - b[0])) { g.append(el('b', `${h % 24} h`), el('span', l.map(mm).join(' · '))); }
     return g;
   };
+  const fmtH = m => `${Math.floor(m / 60) % 24} h ${mm(m)}`;
+  // Frise de la journée : un trait par départ, les heures en repère, plus les trois prochains départs.
+  const frise = mins => {
+    const box = el('div', null, 'frise'), a = 4 * 60, z = 24 * 60, span = z - a;
+    const rail = el('div', null, 'rail');
+    for (let h = 5; h < 24; h += 1) { const g = el('i', null, 'gr' + (h % 2 ? '' : ' maj')); g.style.left = ((h * 60 - a) / span) * 100 + '%'; rail.append(g); }
+    for (const m of mins) { const t = el('b', null, 'tk'); t.style.left = ((Math.min(Math.max(m, a), z - 1) - a) / span) * 100 + '%'; t.title = fmtH(m); rail.append(t); }
+    const ech = el('div', null, 'ech');
+    for (let h = 6; h <= 22; h += 4) { const l = el('span', `${h} h`); l.style.left = ((h * 60 - a) / span) * 100 + '%'; ech.append(l); }
+    box.append(rail, ech);
+    const now = new Date(), nowM = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', timeZone: 'Europe/Paris' }).format(now)) * 60 + Number(new Intl.DateTimeFormat('fr-FR', { minute: 'numeric', timeZone: 'Europe/Paris' }).format(now));
+    const suivants = mins.filter(m => m >= nowM).slice(0, 3);
+    const p = el('p', null, 'prochains');
+    p.append(el('span', 'Prochains départs (selon le planning de semaine) : '), el('b', suivants.length ? suivants.map(fmtH).join(' · ') : 'plus de départ aujourd’hui, premier demain à ' + fmtH(mins[0])));
+    box.append(p);
+    return box;
+  };
   const frequence = mins => {
     const j = mins.filter(m => m >= 420 && m <= 1140), d = [];
     for (let i = 1; i < j.length; i++) d.push(j[i] - j[i - 1]);
@@ -201,7 +227,8 @@ for (const root of document.querySelectorAll('.ct')) {
       b.append(el('h4', `Direction ${z.vers}`), el('p', frequence(z.departs), 'freq'));
       const ul = el('ul', null, 'arrets-liste'), t0 = z.departs[0] ?? 0;
       z.arrets.forEach(([nom, dt], i) => { const li = el('li'); li.append(el('time', i === 0 ? '0 min' : `+${dt} min`), el('span', nom)); ul.append(li); });
-      b.append(ul, el('p', 'Départs depuis le premier arrêt :', 'sm mut'), grille(z.departs));
+      const tout = el('details', null, 'tous'); tout.append(el('summary', 'Tous les horaires de départ'), grille(z.departs));
+      b.append(frise(z.departs), tout, el('p', 'Arrêts desservis, avec le temps de trajet depuis le départ :', 'sm mut'), ul);
       corps.append(b);
     }
   };
@@ -215,7 +242,7 @@ for (const root of document.querySelectorAll('.ct')) {
     panneau.querySelector('.ap-nom').textContent = a.nom;
     const corps = panneau.querySelector('.ap-corps'); corps.replaceChildren();
     a.h.forEach((l, k) => {
-      const det = el('details', null, 'ligne-bloc'); det.open = k < 2;
+      const det = el('details', null, 'ligne-bloc'); det.open = k < 2; det.style.setProperty('--c', l.c);
       const sm = el('summary'), badge = el('span', l.court, 'mini'); badge.style.background = l.c; badge.style.color = l.t;
       sm.append(badge, el('span', `${l.list.length} départ${l.list.length > 1 ? "s" : ""}`));
       det.append(sm);
@@ -223,7 +250,8 @@ for (const root of document.querySelectorAll('.ct')) {
         const mins = l.list.filter(x => x[1] === dir).map(x => x[0]);
         if (!mins.length) continue;
         const b = el('div', null, 'sensbloc');
-        b.append(el('h4', `Direction ${l.vers[dir] || l.vers[0] || ''}`), grille(mins));
+        const tout = el('details', null, 'tous'); tout.append(el('summary', `Tous les horaires (${mins.length})`), grille(mins));
+        b.append(el('h4', `Direction ${l.vers[dir] || l.vers[0] || ''}`), el('p', frequence(mins), 'freq'), frise(mins), tout);
         det.append(b);
       }
       corps.append(det);
