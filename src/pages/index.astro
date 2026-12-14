@@ -9,6 +9,7 @@ import { total as clTotal, pop as clPop, dernier as clAn, evo as clEvo, REF as c
 import { total as entTotal, CLASSES as entCl } from '../lib/entreprises.js';
 import { haTotal as urbHa, partGroupe as urbPart } from '../lib/urbanisme.js';
 import { nb as inNb, lignes as inLignes } from '../lib/inondation.js';
+import { totalBpe as eqTotal, sansAlimentaire as eqSans } from '../lib/equipements.js';
 import { groupes as eauGroupes, ANS_PRIX as eauAns } from '../lib/eau.js';
 const eauPrix = Math.min(...eauGroupes.filter(g => g.assaini).map(g => g.v.at(-1)));
 import { communes, total, total0, km2, byPop, fmt, dec, pct, euro, A0, A1, data, immo, aBus, reseau, desservies, href } from '../lib/data.js';
@@ -34,6 +35,7 @@ const themes = [
   { u: '/urbanisme/', t: 'Urbanisme', n: fmt(urbHa('urbaniser')) + ' ha à urbaniser', d: `Zones urbaines, à urbaniser, agricoles et naturelles commune par commune (${dec(urbPart('urbaine'), 0)} % du territoire est urbain), et logements prévus par le PLUiH.` },
   { u: '/inondation/', t: 'Risque inondation', n: inNb(l => l.statut === 'ppri') + ' communes en PPRI', d: `Plans de prévention des inondations de la Seine, de l'Eure, de l'Iton et de l'Andelle, ${inNb(l => l.n > 0)} communes reconnues en catastrophe naturelle depuis 1983, crues de l'Eure à Louviers depuis 1971.` },
   { u: '/entreprises/', t: 'Entreprises', n: fmt(entTotal.n) + ' établissements', d: `Secteurs, taille, créations et fermetures depuis 2005, carte et plus gros employeurs d'après la base Sirene : ${dec((entCl[0].n / entTotal.n) * 100, 0)} % n'ont pas de salarié déclaré.` },
+  { u: '/equipements/', t: 'Équipements', n: fmt(eqTotal) + ' équipements', d: `Écoles, médecins, commerces, sport : ce que chaque commune a sur place (${eqSans.length} n'ont ni boulangerie ni épicerie) et la distance au plus proche quand elle ne l'a pas.` },
   { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
 ];
 ---

@@ -1,0 +1,326 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import Voir from '../components/Voir.astro';
+import { fmt, dec, communes, data, path, W, H, total, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { THEMES, SV, SERVICES, lignes, GRILLE, COURT, CARTE, CLASSES, classe, km, compte, distance, plusProche, bilan, sansAlimentaire, densites, totalBpe, totalRetenu, releve, LABELS } from '../lib/equipements.js';
+
+const pc = (a, b) => dec((a / b) * 100, 0) + ' %';
+const pl = (n, s, p = s + 's') => (n > 1 ? p : s);
+const med = bilan('generaliste'), pha = bilan('pharmacie');
+const dMed = densites.find(d => d.label === 'Médecin généraliste');
+const popAlim = sansAlimentaire.reduce((s, c) => s + c.population, 0);
+const kpis = [
+  [fmt(totalBpe), `équipements et services recensés par l'INSEE dans les ${communes.length} communes : de la mairie au gymnase, du boulanger au cardiologue`, 'hl'],
+  [fmt(med.total), `médecins généralistes, soit ${dec(dMed.agglo, 1)} pour 10 000 habitants contre ${dec(dMed.reste, 1)} dans le reste de l'Eure`],
+  [`${med.sans} communes`, `n'ont aucun médecin généraliste ; ${fmt(med.pop5)} habitants vivent à plus de 5 km du plus proche`],
+  [`${sansAlimentaire.length} communes`, `n'ont ni boulangerie, ni épicerie, ni supermarché, ni boucherie (${fmt(popAlim)} habitants)`],
+];
+
+// ---------- 1. Grille ----------
+const cle = c => ({ code: c.code, nom: c.nom, pop: c.population });
+const grille = lignes.map(l => {
+  const cells = GRILLE.map(id => {
+    const d = distance(l.code, id), n = compte(l.code, id), p = plusProche(l.code, id);
+    const tip = `<b>${l.nom}</b><br>${sw(CLASSES[classe(d)].couleur)}${SV[id].label} : ` + (d === 0 ? `sur place (${n})` : p ? `à ${km(p.km)} km, à ${p.nom}` : 'à plus de 15 km');
+    return { id, k: classe(d), tip };
+  });
+  const ok = cells.filter(x => x.k === 0).length;
+  return { ...cle(l.c), cells, ok };
+});
+const ordreGrille = {
+  pop: [...grille].sort((a, b) => b.pop - a.pop),
+  ok: [...grille].sort((a, b) => b.ok - a.ok || b.pop - a.pop),
+  nom: [...grille].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+};
+const rang = Object.fromEntries(Object.entries(ordreGrille).map(([k, v]) => [k, Object.fromEntries(v.map((g, i) => [g.code, i]))]));
+const nbOk = grille.filter(g => g.ok === GRILLE.length).length;
+const TRI_G = [{ id: 'pop', label: 'Plus peuplées' }, { id: 'ok', label: 'Mieux équipées' }, { id: 'nom', label: 'A à Z' }];
+
+// ---------- 2. Carte d'éloignement ----------
+const fond = data.voisins.map(g => path(g));
+const cm = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo) }));
+const carteData = {
+  classes: CLASSES.map(c => c.couleur),
+  communes: Object.fromEntries(communes.map(c => [c.code, { nom: c.nom, pop: c.population }])),
+  services: Object.fromEntries(CARTE.map(id => [id, {
+    label: SV[id].label,
+    total: bilan(id).total,
+    c: Object.fromEntries(communes.map(c => { const p = plusProche(c.code, id); return [c.code, [compte(c.code, id), distance(c.code, id), p ? p.nom : '']]; })),
+  }])),
+};
+const SERVICE_LABEL = { generaliste: 'Médecin généraliste', pharmacie: 'Pharmacie', dentiste: 'Dentiste', ophtalmo: 'Ophtalmologue', boulangerie: 'Boulangerie', supermarche: 'Supermarché', poste: 'Poste', banque: 'Banque', creche: 'Crèche', college: 'Collège', lycee: 'Lycée', gymnase: 'Gymnase', piscine: 'Piscine', biblio: 'Bibliothèque', cinema: 'Cinéma', urgences: 'Urgences', gare: 'Gare' };
+
+// ---------- 3. Où se concentrent les équipements ----------
+const maxN = Math.max(...lignes.map(l => l.tot));
+const maxH = Math.max(...lignes.map(l => (l.tot / l.pop) * 1000));
+const ordreP = {
+  nombre: Object.fromEntries([...lignes].sort((a, b) => b.tot - a.tot).map((l, i) => [l.code, i])),
+  hab: Object.fromEntries([...lignes].sort((a, b) => b.tot / b.pop - a.tot / a.pop).map((l, i) => [l.code, i])),
+};
+const barTip = l => `<b>${l.nom}</b> · ${fmt(l.pop)} habitants<br>${fmt(l.tot)} équipements, soit ${dec((l.tot / l.pop) * 1000, 0)} pour 1 000 habitants<br>` + THEMES.filter(h => l.th[h.id]).map(h => `${sw(h.couleur)}${h.label} : ${l.th[h.id]}`).join('<br>');
+
+// ---------- 4. Écart avec le reste de l'Eure ----------
+const ecarts = densites.map(d => ({ ...d, e: (d.agglo / d.reste - 1) * 100 }));
+const ecMax = Math.ceil(Math.max(...ecarts.map(d => Math.abs(d.e))) / 10) * 10;
+const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 1)} pour 10 000 habitants (${fmt(d.n)})<br>${sw('#8b96a3')}Reste de l'Eure : ${dec(d.reste, 1)} pour 10 000 habitants (${fmt(d.nReste)})`;
+---
+<Base title="Équipements · Seine-Eure en données" description="Écoles, médecins, commerces, équipements sportifs : ce que chaque commune de l'agglomération Seine-Eure possède, et à quelle distance se trouve le plus proche quand elle ne l'a pas. Base permanente des équipements de l'INSEE.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{sansAlimentaire.length} communes sur {communes.length} n'ont ni boulangerie ni épicerie, {med.sans} n'ont pas de médecin</h1>
+    <p class="mut">La base permanente des équipements de l'INSEE recense, commune par commune, les écoles, les professionnels de santé, les commerces, les équipements sportifs et les services publics. Trois cartes pour voir ce qu'une commune a sur place, ce qu'il faut aller chercher ailleurs, et à quelle distance.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="grille"><div class="w">
+    <h2>Ma commune a-t-elle une école, un médecin, une boulangerie ?<Source ids={['bpe']} /></h2>
+    <p class="mut">Une ligne par commune, une colonne par service du quotidien. Un carré bleu foncé veut dire que le service existe dans la commune ; les autres couleurs indiquent la distance à vol d'oiseau jusqu'à la commune voisine la plus proche qui l'a. {nbOk > 1 ? `Seules ${nbOk} communes` : nbOk === 1 ? 'Une seule commune' : 'Aucune commune'} sur {communes.length} {nbOk > 1 ? 'ont' : nbOk === 1 ? 'a' : 'n\'a'} les {GRILLE.length} services sur place. Survolez un carré pour savoir où aller.</p>
+    <div class="seg petit gr-tri" role="group" aria-label="Ordre des communes">{TRI_G.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
+    <div class="gr box-rel">
+      <div class="scroll"><div class="gr-tab" role="table" aria-label="Services présents ou éloignés, par commune">
+        <div class="gr-ligne gr-tete" role="row">
+          <span class="n"></span>
+          <span class="cs">{GRILLE.map(id => <span class="th" role="columnheader"><span>{COURT[id]}</span></span>)}</span>
+          <span class="v"></span>
+        </div>
+        {grille.map(g => (
+          <div class="gr-ligne" role="row" data-cible={g.code} style={`order:${rang.pop[g.code]}`} data-ordres={JSON.stringify({ pop: rang.pop[g.code], ok: rang.ok[g.code], nom: rang.nom[g.code] })}>
+            <a class="n" href={href(`/communes/${g.code}/`)}>{g.nom}</a>
+            <span class="cs">{g.cells.map(x => <span class={`ce k${x.k}`} role="cell" data-tip={x.tip}></span>)}</span>
+            <span class="v" title={`${g.ok} services sur ${GRILLE.length} sur place`}>{g.ok}<small>/{GRILLE.length}</small></span>
+          </div>
+        ))}
+      </div></div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{CLASSES.map(c => <li><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <p class="sm mut">Colonnes : {GRILLE.map(id => SV[id].label.toLowerCase()).join(', ')}. Le chiffre à droite compte les services présents sur place.</p>
+  </div></section>
+
+  <section id="carte"><div class="w">
+    <h2>À quelle distance est le plus proche ?<Source ids={['bpe', 'geo']} /></h2>
+    <p class="mut">Choisissez un service : chaque commune est colorée selon la distance jusqu'au plus proche, que ce soit dans l'agglo, dans l'Eure ou en Seine-Maritime (Elbeuf, Oissel, Saint-Pierre-lès-Elbeuf, Evreux, Vernon...). Les médecins spécialistes sont souvent hors de l'agglo.</p>
+    <div class="seg petit ca-svc" role="group" aria-label="Service à afficher">{CARTE.map((id, i) => <button type="button" data-v={id} aria-pressed={String(i === 0)}>{SERVICE_LABEL[id]}</button>)}</div>
+    <div class="cartes">
+      <div class="ca box-rel" data-w={W} data-h={H}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de la distance au plus proche service, par commune">
+          <g class="fond">{fond.map(d => <path d={d} />)}</g>
+          <g class="cm-g">{cm.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-code={c.code} data-cible={c.code} d={c.d} /></a>)}</g>
+        </svg>
+        <div class="zoom" role="group" aria-label="Zoom de la carte">
+          <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+          <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+          <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+        </div>
+        <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+      <aside class="bil" aria-live="polite">
+        <h3 class="bil-titre"></h3>
+        <p class="bil-texte"></p>
+        <p class="sm mut" style="margin:14px 0 4px">Les communes les plus éloignées</p>
+        <ol class="bil-loin"></ol>
+      </aside>
+    </div>
+    <ul class="leg">{CLASSES.map(c => <li><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <script type="application/json" id="eq-data" set:html={JSON.stringify(carteData)}></script>
+    <Voir>Pour aller plus loin, <a href={href('/transports/')}>le réseau de bus</a> dit quelles communes sans service sont reliées à celles qui en ont.</Voir>
+  </div></section>
+
+  <section id="poids"><div class="w">
+    <h2>Où se concentrent les équipements<Source ids={['bpe']} /></h2>
+    <p class="mut">{fmt(totalRetenu)} équipements comptés par famille (sans les artisans du bâtiment). Louviers, Val-de-Reuil et Gaillon concentrent à elles trois {pc(lignes.filter(l => ['27375', '27701', '27275'].includes(l.code)).reduce((s, l) => s + l.tot, 0), totalRetenu)} de l'offre, pour {pc(communes.filter(c => ['27375', '27701', '27275'].includes(c.code)).reduce((s, c) => s + c.population, 0), total)} des habitants. Rapporté aux habitants, les petites communes ressortent vite : un seul équipement pèse beaucoup quand on est cent.</p>
+    <div class="po-bt">
+      <div class="seg petit po-mode" role="group" aria-label="Mesure"><button type="button" data-v="nombre" aria-pressed="true">Nombre d'équipements</button><button type="button" data-v="hab" aria-pressed="false">Pour 1 000 habitants</button></div>
+      <div class="seg petit po-etendue" role="group" aria-label="Communes affichées"><button type="button" data-v="top" aria-pressed="true">Les 15 premières</button><button type="button" data-v="tous" aria-pressed="false">Les {communes.length} communes</button></div>
+    </div>
+    <div class="po box-rel">
+      {lignes.map(l => (
+        <div class="po-row" data-cible={l.code} data-code={l.code} data-n={l.tot} data-pop={l.pop} data-th={JSON.stringify(THEMES.map(h => l.th[h.id]))} data-ordres={JSON.stringify({ nombre: ordreP.nombre[l.code], hab: ordreP.hab[l.code] })} style={`order:${ordreP.nombre[l.code]}`} data-tip={barTip(l)}>
+          <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
+          <span class="t">{THEMES.map(h => <b style={`width:${(l.th[h.id] / maxN) * 100}%;background:${h.couleur}`}></b>)}</span>
+          <span class="v">{fmt(l.tot)}</span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{THEMES.map(h => <li><i style={`background:${h.couleur}`}></i>{h.label}</li>)}</ul>
+    <script type="application/json" id="po-max" set:html={JSON.stringify({ nombre: maxN, hab: maxH })}></script>
+  </div></section>
+
+  <section id="ecart"><div class="w">
+    <h2>L'agglo par rapport au reste de l'Eure<Source ids={['bpe']} /></h2>
+    <p class="mut">Pour chaque service, nombre d'équipements par habitant dans l'agglo, comparé au reste du département (Évreux, Vernon, Les Andelys, Bernay... mais aussi la campagne). Une barre à droite veut dire que l'agglo est mieux dotée par habitant, une barre à gauche qu'elle l'est moins.</p>
+    <div class="ec box-rel">
+      <div class="ec-axe"><span></span><span class="ax"><span>← moins bien dotée</span><span>comme le reste de l'Eure</span><span>mieux dotée →</span></span><span></span></div>
+      {ecarts.map(d => (
+        <div class="ec-row" data-tip={ecTip(d)}>
+          <span class="n">{d.label}</span>
+          <span class="t"><i class="mid"></i><b class={d.e < 0 ? 'neg' : 'pos'} style={`${d.e < 0 ? 'right' : 'left'}:50%;width:${(Math.abs(d.e) / ecMax) * 50}%`}></b></span>
+          <span class="v">{d.e > 0 ? '+' : d.e < 0 ? '−' : ''}{dec(Math.abs(d.e), 0)} %</span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Lecture : pour « {ecarts[0].label.toLowerCase()} », l'agglo est {dec(Math.abs(ecarts[0].e), 0)} % {ecarts[0].e > 0 ? 'au-dessus' : 'en dessous'} du reste de l'Eure, par habitant. Les équipements sont rapportés aux habitants de chaque territoire ; ils servent aussi les voisins (un hypermarché attire bien au-delà de sa commune).</p>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>La base permanente des équipements (BPE) est un répertoire de l'INSEE, au 1er janvier {releve}, qui compte les équipements et services ouverts au public : {fmt(totalBpe)} dans les {communes.length} communes, dont les artisans du bâtiment, les coiffeurs et les agences immobilières, non détaillés ici. Fichier relevé le {data.meta.genere} dans l'API Melodi de l'INSEE (jeu DS_BPE) ; il est publié chaque année.</li>
+      <li>La BPE compte des équipements, pas des capacités : une pharmacie ou un gymnase compte pour un, quelle que soit sa taille ; un généraliste compte une fois par praticien. Un cabinet de radiologie peut ainsi compter des dizaines de médecins : cette catégorie est écartée des totaux.</li>
+      <li>Les distances sont à vol d'oiseau entre les centres des communes (API Géo), jusqu'à la commune la plus proche, dans l'agglo ou autour (Eure et Seine-Maritime), qui compte au moins un équipement du service. La route est plus longue, et ne dit rien du temps réel ni des horaires de bus. Une commune « sur place » peut être très étendue.</li>
+      <li>Les équipements sont localisés à la commune actuelle : pour les communes nouvelles (Les Trois Lacs, Le Val d'Hazey, Clef Vallée d'Eure, Terres de Bord, Porte-de-Seine), le total regroupe les anciennes communes. Les services des professionnels de santé exerçant dans plusieurs communes ne sont comptés qu'une fois, à leur adresse principale.</li>
+      <li>Le « reste de l'Eure » est l'ensemble des 585 communes du département moins les {communes.length} de l'agglo ; les habitants viennent des populations municipales de l'API Géo.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.n{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.n:hover{text-decoration:underline}
+/* Grille */
+.gr{margin-top:10px}
+.gr-tab{display:flex;flex-direction:column;min-width:520px;max-width:760px}
+.gr-ligne{display:grid;grid-template-columns:minmax(0,11em) auto 2.6em;gap:10px;align-items:center;padding:1px 6px;border-radius:6px}
+.gr-ligne:not(.gr-tete):hover{background:var(--soft)}
+.gr-tete{order:-1;height:92px;align-items:end}
+.cs{display:flex;gap:3px}
+.th{width:22px;height:90px;display:flex;align-items:flex-end;justify-content:center;font-size:13px;color:var(--mut);font-weight:600}
+.th span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.ce{width:22px;height:20px;border-radius:5px;display:block;background:var(--soft)}
+.ce.k0{background:#1757ac}.ce.k1{background:#6aabf1}.ce.k2{background:#ffd966}.ce.k3{background:#f0a500}.ce.k4{background:#c8503c}
+.ce:hover{outline:2px solid var(--ink);outline-offset:1px}
+.gr-ligne .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.gr-ligne .v small{font-weight:500;color:var(--mut)}
+/* Carte */
+.cartes{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:24px;align-items:start;margin-top:8px}
+@media(max-width:900px){.cartes{grid-template-columns:minmax(0,1fr)}}
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(420px,70vh,760px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{fill:#d5d8dc;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.cm-g .cm:hover{stroke:#1f6fe5;stroke-width:3px}
+.bil{border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.bil-titre{margin:0 0 6px;font-size:22px;font-weight:800}
+.bil-texte{margin:0;font-size:16px}
+.bil-loin{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bil-loin :global(li){display:flex;justify-content:space-between;gap:10px;font-size:15px;border-bottom:1px solid var(--line);padding:3px 0}
+.bil-loin :global(a){color:var(--ink);font-weight:600;text-decoration:none}
+.bil-loin :global(a:hover){text-decoration:underline}
+.bil-loin :global(b){font-variant-numeric:tabular-nums}
+/* Concentration */
+.po-bt{display:flex;flex-wrap:wrap;gap:6px 24px}
+.po{display:flex;flex-direction:column;max-width:900px;margin-top:8px}
+.po-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:pointer}
+.po-row[hidden]{display:none}
+.po-row:hover{background:var(--soft)}
+.po-row .t{display:flex;height:20px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.po-row .t b{display:block;height:100%;transition:width .3s}
+.po-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+/* Écart */
+.ec{display:grid;gap:5px;max-width:900px;margin-top:12px}
+.ec-axe{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.4em;gap:12px;padding:0 6px;font-size:13px;color:var(--mut)}
+.ec-axe .ax{display:flex;justify-content:space-between;gap:8px}
+.ec-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:default}
+.ec-row:hover{background:var(--soft)}
+.ec-row .n{font-weight:500}
+.ec-row .t{position:relative;height:20px}
+.ec-row .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--mut);opacity:.6}
+.ec-row .t b{position:absolute;top:2px;bottom:2px;border-radius:4px}
+.ec-row .t b.pos{background:#1757ac;border-radius:0 4px 4px 0}
+.ec-row .t b.neg{background:#c8503c;border-radius:4px 0 0 4px}
+.ec-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.po-row,.ec-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4em}.ec-axe{display:none}.gr-ligne{grid-template-columns:minmax(0,7em) auto 2.4em}}
+@media(prefers-reduced-motion:reduce){.cm-g .cm,.po-row .t b{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const dec = (n, d = 1) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Infobulles
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// 1. Grille : tri des communes
+segment(document.querySelector('.gr-tri'), v => {
+  for (const r of document.querySelectorAll('.gr-ligne[data-ordres]')) r.style.order = JSON.parse(r.dataset.ordres)[v];
+});
+
+// 2. Carte d'éloignement
+const D = JSON.parse(document.getElementById('eq-data').textContent);
+const couleurs = D.classes;
+const classe = km => (km == null ? 4 : km <= 0 ? 0 : km <= 3 ? 1 : km <= 6 ? 2 : km <= 10 ? 3 : 4);
+const carte = document.querySelector('.ca');
+const svg = carte.querySelector('svg');
+const paths = [...svg.querySelectorAll('path.cm')];
+zoomable(carte, svg, +carte.dataset.w, +carte.dataset.h);
+survol(svg, 'path.cm');
+const titre = document.querySelector('.bil-titre'), texte = document.querySelector('.bil-texte'), loin = document.querySelector('.bil-loin');
+const base = document.querySelector('.gr-tab a.n').getAttribute('href').replace(/[0-9]+\/$/, '');
+const tip = carte.querySelector('.tip');
+function afficher(id) {
+  const s = D.services[id];
+  let sans = 0, popSans = 0, pop5 = 0, avec = 0;
+  const rows = [];
+  for (const p of paths) {
+    const code = p.dataset.code, [n, d, ou] = s.c[code], c = D.communes[code];
+    p.style.fill = couleurs[classe(d)];
+    p.dataset.tip = `<b>${c.nom}</b> · ${fmt(c.pop)} habitants<br>` + (d === 0 ? `${s.label} : ${n} sur place` : `${s.label} : à ${d == null ? 'plus de 15' : dec(d)} km${ou ? ', à ' + ou : ''}`);
+    if (d === 0) avec++; else { sans++; popSans += c.pop; if (d == null || d > 5) pop5 += c.pop; rows.push({ code, nom: c.nom, d: d ?? 99 }); }
+  }
+  titre.textContent = s.label;
+  texte.innerHTML = `<b>${fmt(s.total)}</b> dans l'agglo, répartis dans <b>${avec}</b> communes. ` + (sans
+    ? `<b>${sans}</b> commune${sans > 1 ? 's' : ''} n'en ${sans > 1 ? 'ont' : 'a'} pas (${fmt(popSans)} habitants) ; ${pop5 ? `<b>${fmt(pop5)}</b> habitants vivent à plus de 5 km du plus proche.` : 'tous vivent à moins de 5 km du plus proche.'}`
+    : 'Toutes les communes en ont.');
+  loin.innerHTML = rows.sort((a, b) => b.d - a.d).slice(0, 5).map(r => `<li><a href="${base}${r.code}/">${r.nom}</a><b>${r.d === 99 ? '> 15' : dec(r.d)} km</b></li>`).join('') || '<li class="mut">Aucune</li>';
+}
+const svc = segment(document.querySelector('.ca-svc'), afficher);
+afficher(svc.value);
+
+// 3. Concentration des équipements
+const MAXI = JSON.parse(document.getElementById('po-max').textContent);
+const po = { mode: 'nombre', etendue: 'top' };
+function pose() {
+  const rows = [...document.querySelectorAll('.po-row')];
+  for (const r of rows) {
+    const th = JSON.parse(r.dataset.th), n = +r.dataset.n, pop = +r.dataset.pop;
+    const k = po.mode === 'hab' ? 1000 / pop / MAXI.hab : 1 / MAXI.nombre;
+    [...r.querySelectorAll('.t b')].forEach((b, i) => { b.style.width = (th[i] * k * 100) + '%'; });
+    r.querySelector('.v').textContent = po.mode === 'hab' ? dec((n / pop) * 1000, 0) : fmt(n);
+    const o = JSON.parse(r.dataset.ordres)[po.mode];
+    r.style.order = o;
+    r.hidden = po.etendue === 'top' && o >= 15;
+  }
+}
+segment(document.querySelector('.po-mode'), v => { po.mode = v; pose(); });
+segment(document.querySelector('.po-etendue'), v => { po.etendue = v; pose(); });
+pose();
+</script>
