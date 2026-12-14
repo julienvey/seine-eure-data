@@ -27,7 +27,9 @@ ANCIENNES = {
     '27648': '27412',  # Tostes -> Terres de Bord
     '27651': '27471',  # Tournedos-sur-Seine -> Porte-de-Seine
     '27058': '27676',  # Bernières-sur-Seine -> Les Trois Lacs
-    '27646': '27676',  # Tosny -> Les Trois Lacs
+    '27647': '27676',  # Tosny -> Les Trois Lacs
+    '27211': '27191',  # Écardenville-sur-Eure -> Clef Vallée d'Eure
+    '27250': '27191',  # Fontaine-Heudebourg -> Clef Vallée d'Eure
 }
 
 
