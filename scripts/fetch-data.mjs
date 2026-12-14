@@ -209,7 +209,8 @@ async function gtfs(communes) {
   const calendar = T('calendar'), cdates = T('calendar_dates');
   if (!routes.length || !trips.length || !stops.length) throw new Error('GTFS incomplet');
 
-  // Jour de référence : un mardi (hors vacances si possible) = celui des 4 prochains mardis qui a le plus de courses.
+  // Jours de référence : pour la semaine (mardi), le samedi et le dimanche, on prend parmi les 4 prochains
+  // celui qui a le plus de courses (donc hors jours fériés si possible).
   const services = date => {
     const d = ymd(date), s = new Set();
     for (const c of calendar) if (c.start_date <= d && d <= c.end_date && c[JOURS[date.getUTCDay()]] === '1') s.add(c.service_id);
@@ -219,21 +220,25 @@ async function gtfs(communes) {
   const debuts = [...calendar.map(c => c.start_date), ...cdates.map(c => c.date)].filter(Boolean).sort();
   const fins = [...calendar.map(c => c.end_date), ...cdates.map(c => c.date)].filter(Boolean).sort();
   const aujourdhui = new Date(); aujourdhui.setUTCHours(0, 0, 0, 0);
-  let d0 = new Date(Math.max(+aujourdhui, +parseYmd(debuts[0] || ymd(aujourdhui))));
-  if (fins.length && ymd(d0) > fins.at(-1)) d0 = parseYmd(debuts[0]);
-  while (d0.getUTCDay() !== 2) d0 = new Date(+d0 + 864e5);
-  let ref = null;
-  for (let k = 0; k < 4; k++) {
-    const date = new Date(+d0 + k * 7 * 864e5), act = services(date);
-    const n = trips.filter(t => act.has(t.service_id)).length;
-    if (!ref || n > ref.n) ref = { date, act, n };
-  }
-  if (!ref.n) throw new Error('aucune course sur le jour de référence');
-  const actifs = trips.filter(t => ref.act.has(t.service_id));
-  const actifIds = new Set(actifs.map(t => t.trip_id));
-  log(`jour de référence ${ymd(ref.date)} : ${actifs.length} courses`);
+  const refJour = wd => {
+    let d0 = new Date(Math.max(+aujourdhui, +parseYmd(debuts[0] || ymd(aujourdhui))));
+    if (fins.length && ymd(d0) > fins.at(-1)) d0 = parseYmd(debuts[0]);
+    while (d0.getUTCDay() !== wd) d0 = new Date(+d0 + 864e5);
+    let best = null;
+    for (let k = 0; k < 4; k++) {
+      const date = new Date(+d0 + k * 7 * 864e5), act = services(date);
+      const n = trips.filter(t => act.has(t.service_id)).length;
+      if (!best || n > best.n) best = { date, act, n, actifs: trips.filter(t => act.has(t.service_id)) };
+    }
+    return best;
+  };
+  const TYPES = [['semaine', 2, 'Semaine'], ['samedi', 6, 'Samedi'], ['dimanche', 0, 'Dimanche']];
+  const refs = Object.fromEntries(TYPES.map(([k, wd]) => [k, refJour(wd)]));
+  if (!refs.semaine.n) throw new Error('aucune course sur le jour de référence');
+  for (const [k] of TYPES) log(`jour de référence ${k} ${ymd(refs[k].date)} : ${refs[k].n} courses`);
+  const actifIds = new Set(TYPES.flatMap(([k]) => refs[k].actifs.map(t => t.trip_id)));
 
-  // Passages : horaires regroupés par course
+  // Passages : horaires regroupés par course (toutes les courses des trois jours)
   const parCourse = new Map();
   for (const r of times) {
     if (!actifIds.has(r.trip_id)) continue;
@@ -255,24 +260,55 @@ async function gtfs(communes) {
     const i = locate(x, y), commune = i >= 0 ? communes[i].code : null;
     const parent = s.parent_station && parId.get(s.parent_station);
     const cle = parent ? 'P' + parent.stop_id : `N${(s.stop_name || '').trim().toLowerCase()}|${commune || x.toFixed(2) + ',' + y.toFixed(2)}`;
-    if (!groupe.has(cle)) groupe.set(cle, { id: s.stop_id, nom: (parent?.stop_name || s.stop_name || '').trim(), pts: [], commune, passages: 0, lignes: new Set() });
+    if (!groupe.has(cle)) groupe.set(cle, { id: s.stop_id, nom: (parent?.stop_name || s.stop_name || '').trim(), pts: [], commune });
     groupe.get(cle).pts.push([x, y]);
     versGroupe.set(s.stop_id, groupe.get(cle));
   }
-  const routeDe = new Map(actifs.map(t => [t.trip_id, t.route_id]));
-  const parLigne = new Map();
-  for (const t of actifs) {
-    const l = parCourse.get(t.trip_id) || [];
-    const dir = t.direction_id === '1' ? 1 : 0;
-    l.forEach((r, k) => {
-      const g = versGroupe.get(r.stop_id); if (!g) return;
-      g.passages++; g.lignes.add(t.route_id);
-      const m = hms(r.departure_time || r.arrival_time);
-      if (k < l.length - 1 && m != null) { ((g.horaires ||= {})[t.route_id] ||= []).push([m, dir]); }
-    });
-    if (!parLigne.has(t.route_id)) parLigne.set(t.route_id, []);
-    parLigne.get(t.route_id).push(t);
-  }
+  const nomDe = new Map([...groupe.values()].map(g => [g.id, g.nom]));
+  const groupeNom = id => nomDe.get(id) || '';
+
+  // Analyse d'un jour : passages par arrêt et, par ligne, courses, premier/dernier départ et sens
+  const analyser = ref => {
+    const parGroupe = new Map(), parLigne = new Map();
+    for (const t of ref.actifs) {
+      const l = parCourse.get(t.trip_id) || [];
+      const dir = t.direction_id === '1' ? 1 : 0;
+      l.forEach((r, k) => {
+        const g = versGroupe.get(r.stop_id); if (!g) return;
+        if (!parGroupe.has(g)) parGroupe.set(g, { passages: 0, lignes: new Set(), horaires: {} });
+        const o = parGroupe.get(g); o.passages++; o.lignes.add(t.route_id);
+        const m = hms(r.departure_time || r.arrival_time);
+        if (k < l.length - 1 && m != null) (o.horaires[t.route_id] ||= []).push([m, dir]);
+      });
+      if (!parLigne.has(t.route_id)) parLigne.set(t.route_id, []);
+      parLigne.get(t.route_id).push(t);
+    }
+    const lignes = new Map();
+    for (const [rid, ts] of parLigne) {
+      const dep = ts.map(t => hms(parCourse.get(t.trip_id)?.[0]?.departure_time)).filter(v => v != null).sort((a, b) => a - b);
+      const vers = {};
+      for (const t of ts) if (t.trip_headsign) vers[t.trip_headsign.trim()] = (vers[t.trip_headsign.trim()] || 0) + 1;
+      const sens = [0, 1].map(dir => {
+        const tr = ts.filter(t => (t.direction_id === '1' ? 1 : 0) === dir && (parCourse.get(t.trip_id) || []).length > 1);
+        if (!tr.length) return null;
+        const cles = new Map();
+        for (const t of tr) { const k = parCourse.get(t.trip_id).map(x => versGroupe.get(x.stop_id)?.id).join('>'); if (!cles.has(k)) cles.set(k, { t, n: 0 }); cles.get(k).n++; }
+        const best = [...cles.values()].sort((a, b) => b.n - a.n || (parCourse.get(b.t.trip_id).length - parCourse.get(a.t.trip_id).length))[0].t;
+        const st = parCourse.get(best.trip_id), t0 = hms(st[0].departure_time || st[0].arrival_time);
+        const arretsSens = st.map(x => ({ id: versGroupe.get(x.stop_id)?.id, dt: Math.max(0, (hms(x.arrival_time || x.departure_time) ?? t0) - t0) })).filter(x => x.id);
+        const heads = {};
+        for (const t of tr) if (t.trip_headsign) heads[t.trip_headsign.trim()] = (heads[t.trip_headsign.trim()] || 0) + 1;
+        const departs = tr.map(t => hms(parCourse.get(t.trip_id)[0].departure_time || parCourse.get(t.trip_id)[0].arrival_time)).filter(v => v != null).sort((a, b) => a - b);
+        return { vers: Object.entries(heads).sort((a, b) => b[1] - a[1])[0]?.[0] || (arretsSens.at(-1) ? groupeNom(arretsSens.at(-1).id) : ''), arrets: arretsSens, departs };
+      }).filter(Boolean);
+      lignes.set(rid, {
+        ts, courses: ts.length, premier: dep.length ? Math.min(...dep) : null, dernier: dep.length ? Math.max(...dep) : null,
+        vers: Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]), sens,
+      });
+    }
+    return { parGroupe, lignes };
+  };
+  const jours = Object.fromEntries(TYPES.map(([k]) => [k, analyser(refs[k])]));
 
   // Tracés : variantes de chaque ligne représentant au moins 15 % de ses courses
   const formes = new Map();
@@ -287,13 +323,15 @@ async function gtfs(communes) {
     }
     return (parCourse.get(t.trip_id) || []).map(r => parId.get(r.stop_id)).filter(Boolean).map(s => [+s.stop_lon, +s.stop_lat]);
   };
-  const nomDe = new Map([...groupe.values()].map(g => [g.id, g.nom]));
-  const groupeNom = id => nomDe.get(id) || '';
   const palette = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c7cfa'];
+  const col = c => (/^[0-9a-f]{6}$/i.test(c || '') ? '#' + c.toLowerCase() : null);
+  const champsJour = d => d && { courses: d.courses, premier: d.premier, dernier: d.dernier, vers: d.vers, sens: d.sens };
   const lignes = [];
   routes.forEach((r, ri) => {
-    const ts = parLigne.get(r.route_id);
-    if (!ts?.length) return;
+    const par = Object.fromEntries(TYPES.map(([k]) => [k, jours[k].lignes.get(r.route_id)]));
+    const base = par.semaine || par.samedi || par.dimanche;
+    if (!base) return;
+    const ts = base.ts;
     const variantes = new Map();
     for (const t of ts) {
       const cle = t.shape_id || (parCourse.get(t.trip_id) || []).map(x => x.stop_id).join('>');
@@ -302,48 +340,33 @@ async function gtfs(communes) {
     }
     const traces = [...variantes.values()].sort((a, b) => b.n - a.n).filter((v, i) => i === 0 || v.n >= 0.15 * ts.length).slice(0, 4)
       .map(v => simplifier(trace(v.t)).map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])).filter(p => p.length > 1);
-    const dep = ts.map(t => hms(parCourse.get(t.trip_id)?.[0]?.departure_time)).filter(v => v != null).sort((a, b) => a - b);
-    const vers = {};
-    for (const t of ts) if (t.trip_headsign) vers[t.trip_headsign.trim()] = (vers[t.trip_headsign.trim()] || 0) + 1;
-    const sens = [0, 1].map(dir => {
-      const tr = ts.filter(t => (t.direction_id === '1' ? 1 : 0) === dir && (parCourse.get(t.trip_id) || []).length > 1);
-      if (!tr.length) return null;
-      const cles = new Map();
-      for (const t of tr) { const k = (parCourse.get(t.trip_id)).map(x => versGroupe.get(x.stop_id)?.id).join('>'); cles.set(k, (cles.get(k) || { t, n: 0 })); cles.get(k).n++; }
-      const best = [...cles.values()].sort((a, b) => b.n - a.n || (parCourse.get(b.t.trip_id).length - parCourse.get(a.t.trip_id).length))[0].t;
-      const st = parCourse.get(best.trip_id), t0 = hms(st[0].departure_time || st[0].arrival_time);
-      const arretsSens = st.map(x => ({ id: versGroupe.get(x.stop_id)?.id, dt: Math.max(0, (hms(x.arrival_time || x.departure_time) ?? t0) - t0) })).filter(x => x.id);
-      const heads = {};
-      for (const t of tr) if (t.trip_headsign) heads[t.trip_headsign.trim()] = (heads[t.trip_headsign.trim()] || 0) + 1;
-      const departs = tr.map(t => hms(parCourse.get(t.trip_id)[0].departure_time || parCourse.get(t.trip_id)[0].arrival_time)).filter(v => v != null).sort((a, b) => a - b);
-      return { vers: Object.entries(heads).sort((a, b) => b[1] - a[1])[0]?.[0] || (arretsSens.at(-1) ? groupeNom(arretsSens.at(-1).id) : ''), arrets: arretsSens, departs };
-    }).filter(Boolean);
-    const col = c => (/^[0-9a-f]{6}$/i.test(c || '') ? '#' + c.toLowerCase() : null);
     lignes.push({
       id: r.route_id,
       court: (r.route_short_name || r.route_id).trim(),
       nom: (r.route_long_name || '').trim(),
       couleur: col(r.route_color) || palette[ri % palette.length],
       texte: col(r.route_text_color) || '#ffffff',
-      courses: ts.length,
-      premier: dep.length ? Math.min(...dep) : null,
-      dernier: dep.length ? Math.max(...dep) : null,
-      vers: Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]),
-      sens,
+      ...(champsJour(par.semaine) || { courses: 0, premier: null, dernier: null, vers: base.vers, sens: [] }),
+      jours: Object.fromEntries(TYPES.map(([k]) => [k, champsJour(par[k]) || null])),
       traces,
     });
   });
   lignes.sort((a, b) => a.court.localeCompare(b.court, 'fr', { numeric: true }));
 
-  const arrets = [...groupe.values()].filter(g => g.passages > 0).map(g => ({
+  const tousGroupes = [...groupe.values()].map(g => {
+    const par = Object.fromEntries(TYPES.map(([k]) => { const o = jours[k].parGroupe.get(g); return [k, o && { passages: o.passages, lignes: [...o.lignes], horaires: Object.fromEntries(Object.entries(o.horaires).map(([id, v]) => [id, v.sort((a, b) => a[0] - b[0])])) }]; }));
+    return { g, par };
+  }).filter(x => TYPES.some(([k]) => x.par[k]));
+  const arrets = tousGroupes.map(({ g, par }) => ({
     id: g.id, nom: g.nom, commune: g.commune,
     x: +(g.pts.reduce((s, p) => s + p[0], 0) / g.pts.length).toFixed(5),
     y: +(g.pts.reduce((s, p) => s + p[1], 0) / g.pts.length).toFixed(5),
-    passages: g.passages, lignes: [...g.lignes],
-    horaires: Object.fromEntries(Object.entries(g.horaires || {}).map(([k, v]) => [k, v.sort((a, b) => a[0] - b[0])])),
+    passages: par.semaine?.passages || 0, lignes: par.semaine?.lignes || [], horaires: par.semaine?.horaires || {},
+    jours: { samedi: par.samedi, dimanche: par.dimanche },
   })).sort((a, b) => b.passages - a.passages);
   log(`${lignes.length} lignes, ${arrets.length} arrêts`);
-  return { maj: new Date().toISOString().slice(0, 10), url, jourRef: ref.date.toISOString().slice(0, 10), validite: { debut: debuts[0] || null, fin: fins.at(-1) || null }, lignes, arrets };
+  for (const [k] of TYPES) log(`${k} : ${lignes.filter(l => l.jours[k]).length} lignes, ${[...jours[k].parGroupe.values()].reduce((s, o) => s + o.passages, 0)} passages`);
+  return { maj: new Date().toISOString().slice(0, 10), url, jourRef: refs.semaine.date.toISOString().slice(0, 10), jourRefs: Object.fromEntries(TYPES.map(([k]) => [k, refs[k].date.toISOString().slice(0, 10)])), validite: { debut: debuts[0] || null, fin: fins.at(-1) || null }, lignes, arrets };
 }
 
 // ---------- Carreaux de 200 m (INSEE, Filosofi) ----------

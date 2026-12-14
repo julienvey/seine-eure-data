@@ -20,15 +20,30 @@ const bb = (() => {
 const lignes = reseau.lignes.map(l => ({ ...l, d: l.traces.map(trace), len: l.traces[0] ? longueur(l.traces[0]) : 0, nb: reseau.arrets.filter(a => a.lignes.includes(l.id)).length, nbus: Math.min(6, Math.max(1, Math.ceil(l.courses / 20))) }));
 const nomArret = new Map(reseau.arrets.map(a => [a.id, a.nom]));
 const parId = new Map(lignes.map(l => [l.id, l]));
+const JOURS = [['semaine', 'Semaine'], ['samedi', 'Samedi'], ['dimanche', 'Dimanche']];
+const infoLigne = (l, k) => (k === 'semaine' ? (l.courses ? l : null) : l.jours?.[k] || null);
+const infoArret = (a, k) => (k === 'semaine' ? (a.passages ? { passages: a.passages, lignes: a.lignes, horaires: a.horaires } : null) : a.jours?.[k] || null);
+const maxJour = Object.fromEntries(JOURS.map(([k]) => [k, Math.max(1, ...reseau.arrets.map(a => infoArret(a, k)?.passages || 0))]));
+const joursDispo = JOURS.filter(([k]) => lignes.some(l => infoLigne(l, k)));
 const donnees = {
-  lignes: Object.fromEntries(lignes.map(l => [l.id, (l.sens || []).map(z => ({ vers: z.vers, arrets: z.arrets.map(a => [nomArret.get(a.id) || '', a.dt]), departs: z.departs }))])),
-  arrets: reseau.arrets.map(a => ({
-    nom: a.nom,
-    h: Object.entries(a.horaires || {}).filter(([id]) => parId.has(id)).map(([id, list]) => { const l = parId.get(id); return { court: l.court, c: l.couleur, t: l.texte, vers: (l.sens || []).map(z => z.vers), list }; }).sort((x, y) => x.court.localeCompare(y.court, 'fr', { numeric: true })),
-  })),
+  jours: Object.fromEntries(JOURS.map(([k, nom]) => [k, { nom, date: k === 'semaine' ? reseau.jourRef : reseau.jourRefs[k] || null, lignes: lignes.filter(l => infoLigne(l, k)).length, departs: reseau.arrets.reduce((s, a) => s + (infoArret(a, k)?.passages || 0), 0) }])),
+  lignes: Object.fromEntries(lignes.map(l => [l.id, Object.fromEntries(JOURS.map(([k]) => { const i = infoLigne(l, k); return [k, i && { courses: i.courses, premier: i.premier, dernier: i.dernier, vers: i.vers, nb: reseau.arrets.filter(a => infoArret(a, k)?.lignes.includes(l.id)).length, sens: (i.sens || []).map(z => ({ vers: z.vers, arrets: z.arrets.map(x => [nomArret.get(x.id) || '', x.dt]), departs: z.departs })) }]; }))])),
+  arrets: reseau.arrets.map(a => Object.fromEntries([['nom', a.nom], ...JOURS.map(([k]) => {
+    const i = infoArret(a, k);
+    return [k, i && {
+      p: i.passages, r: +(3 + 5 * Math.sqrt(i.passages / maxJour[k])).toFixed(1), l: i.lignes,
+      h: Object.entries(i.horaires || {}).filter(([id]) => parId.has(id)).map(([id, list]) => { const l = parId.get(id); return { court: l.court, c: l.couleur, t: l.texte, vers: (infoLigne(l, k)?.sens || []).map(z => z.vers), list }; }).sort((x, y) => x.court.localeCompare(y.court, 'fr', { numeric: true })),
+    }];
+  })])),
 };
 ---
 <div class="ct" data-w={W} data-h={H} data-init={JSON.stringify(bb)}>
+  {aBus && joursDispo.length > 1 && (
+    <div class="jours" role="group" aria-label="Jour de la semaine">
+      {JOURS.filter(([k]) => joursDispo.some(([j]) => j === k)).map(([k, nom], i) => <button type="button" data-j={k} aria-pressed={i === 0 ? 'true' : 'false'}>{nom}</button>)}
+      <span class="jour-info sm mut" aria-live="polite"></span>
+    </div>
+  )}
   {aBus && (
     <div class="chips" role="group" aria-label="Choisir une ligne">
       {lignes.map(l => <button type="button" class="chip" data-l={l.id} aria-pressed="false" style={`--c:${l.couleur};--t:${l.texte}`}><b>{l.court}</b><span>{l.nom || l.vers.join(' · ')}</span></button>)}
@@ -87,7 +102,7 @@ const donnees = {
   {aBus && lignes.map(l => (
     <div class="detail" data-l={l.id} hidden style={`--c:${l.couleur};--t:${l.texte}`}>
       <p><span class="badge">{l.court}</span> <b>{l.nom || l.vers.join(' · ')}</b></p>
-      <p class="sm">{l.nb} arrêts · {l.courses} courses par jour de semaine · premier départ {heure(l.premier)}, dernier {heure(l.dernier)}{l.vers.length ? ` · vers ${l.vers.join(' et ')}` : ''}</p>
+      <p class="sm dinfo">{l.nb} arrêts · {l.courses} courses par jour de semaine · premier départ {heure(l.premier)}, dernier {heure(l.dernier)}{l.vers.length ? ` · vers ${l.vers.join(' et ')}` : ''}</p>
       {l.sens?.length > 0 && <details class="hz"><summary>Arrêts et horaires de la ligne</summary><div class="hz-corps" /></details>}
     </div>
   ))}
@@ -165,6 +180,11 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 .ech span{position:absolute;transform:translateX(-50%)}
 .prochains{margin:2px 0 6px;font-size:14px}
 .tous{margin-top:6px}.tous summary{font-size:14px;color:var(--mut);cursor:pointer}
+.jours{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.jours button{font:inherit;min-height:40px;padding:4px 16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer}
+.jours button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jour-info{margin-left:8px}
+.ct .off,.chip[hidden]{display:none}
 .arret.actif{stroke:var(--ink);stroke-width:3px;fill:#ffd43b}
 </style>
 <script>
@@ -174,6 +194,8 @@ for (const root of document.querySelectorAll('.ct')) {
   zoomable(root, svg, +root.dataset.w, +root.dataset.h, 14, JSON.parse(root.dataset.init));
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) svg.pauseAnimations?.();
   const chips = root.querySelectorAll('.chip');
+  const D = JSON.parse(root.querySelector('.ct-data').textContent);
+  let jour = 'semaine';
   const choisir = id => {
     const on = id && root.dataset.sel !== id ? id : null;
     root.dataset.sel = on || '';
@@ -186,7 +208,6 @@ for (const root of document.querySelectorAll('.ct')) {
   chips.forEach(c => c.addEventListener('click', () => choisir(c.dataset.l)));
   svg.addEventListener('click', e => { const g = e.target.closest('.ligne'); if (g) choisir(g.dataset.l); });
   // --- Horaires détaillés ---
-  const D = JSON.parse(root.querySelector('.ct-data').textContent);
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hh = m => `${Math.floor(m / 60) % 24} h`, mm = m => String(m % 60).padStart(2, '0');
   const grille = mins => {
@@ -222,7 +243,7 @@ for (const root of document.querySelectorAll('.ct')) {
   const remplirLigne = det => {
     const corps = det.querySelector('.hz-corps');
     if (!corps || corps.childElementCount) return;
-    for (const z of D.lignes[det.closest('.detail').dataset.l] || []) {
+    for (const z of D.lignes[det.closest('.detail').dataset.l]?.[jour]?.sens || []) {
       const b = el('div', null, 'sensbloc');
       b.append(el('h4', `Direction ${z.vers}`), el('p', frequence(z.departs), 'freq'));
       const ul = el('ul', null, 'arrets-liste'), t0 = z.departs[0] ?? 0;
@@ -238,7 +259,7 @@ for (const root of document.querySelectorAll('.ct')) {
     if (!panneau) return;
     root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif'));
     c.classList.add('actif');
-    const a = D.arrets[+c.dataset.i];
+    const A = D.arrets[+c.dataset.i], a = { nom: A.nom, h: A[jour]?.h || [] };
     panneau.querySelector('.ap-nom').textContent = a.nom;
     const corps = panneau.querySelector('.ap-corps'); corps.replaceChildren();
     a.h.forEach((l, k) => {
@@ -256,11 +277,41 @@ for (const root of document.querySelectorAll('.ct')) {
       }
       corps.append(det);
     });
-    if (!a.h.length) corps.append(el('p', 'Pas de départ listé pour cet arrêt.'));
+    if (!a.h.length) corps.append(el('p', 'Pas de départ cet arrêt ce jour-là.'));
     panneau.hidden = false;
     panneau.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   svg.addEventListener('click', e => { const c = e.target.closest('.arret'); if (c) montrerArret(c); });
+  // --- Choix du jour ---
+  const heureTxt = m => (m == null ? '–' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
+  const appliquerJour = j => {
+    jour = j;
+    root.querySelectorAll('.jours button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.j === j)));
+    const info = D.jours[j];
+    const inf = root.querySelector('.jour-info');
+    if (inf) inf.textContent = `${info.nom}${info.date ? ' ' + new Date(info.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''} : ${info.lignes} ligne${info.lignes > 1 ? "s" : ""}, ${info.departs.toLocaleString('fr-FR')} départs`;
+    chips.forEach(c => { const ok = !!D.lignes[c.dataset.l]?.[j]; c.hidden = !ok; });
+    root.querySelectorAll('.ligne').forEach(g => g.classList.toggle('off', !D.lignes[g.dataset.l]?.[j]));
+    if (root.dataset.sel && !D.lignes[root.dataset.sel]?.[j]) choisir(null);
+    root.querySelectorAll('.detail').forEach(d => {
+      const i = D.lignes[d.dataset.l]?.[j], p = d.querySelector('.dinfo'); if (!i || !p) return;
+      p.textContent = `${i.nb} arrêts · ${i.courses} courses par jour (${info.nom.toLowerCase()}) · premier départ ${heureTxt(i.premier)}, dernier ${heureTxt(i.dernier)}${i.vers.length ? ' · vers ' + i.vers.join(' et ') : ''}`;
+      const hz = d.querySelector('.hz-corps'); if (hz) { hz.replaceChildren(); const dt = d.querySelector('.hz'); if (dt?.open) remplirLigne(dt); }
+    });
+    root.querySelectorAll('.arret').forEach(c => {
+      const A = D.arrets[+c.dataset.i], i = A[j];
+      c.classList.toggle('off', !i);
+      if (!i) return;
+      c.style.setProperty('--r', i.r + 'px');
+      c.dataset.lignes = i.l.join(' ');
+      c.dataset.info = `${i.p.toLocaleString('fr-FR')} départs (${info.nom.toLowerCase()})`;
+    });
+    if (root.dataset.sel) choisir(root.dataset.sel), choisir(root.dataset.sel);
+    const act = root.querySelector('.arret.actif');
+    if (act && panneau && !panneau.hidden) { if (act.classList.contains('off')) panneau.hidden = true; else montrerArret(act); }
+  };
+  root.querySelectorAll('.jours button').forEach(b => b.addEventListener('click', () => appliquerJour(b.dataset.j)));
+  if (root.querySelector('.jours')) appliquerJour('semaine');
   panneau?.querySelector('.ap-fermer').addEventListener('click', () => { panneau.hidden = true; root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif')); });
   root.querySelectorAll('.layers input').forEach(i => {
     const sync = () => svg.querySelector(`g[data-layer="${i.value}"]`).toggleAttribute('hidden', !i.checked);
