@@ -1,0 +1,323 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec, communes, data, path, W, H } from '../lib/data.js';
+import { CLASSES, GROUPES, DOCS, lignes, parCode, horsZonage, haTotal, haZone, partGroupe, carte, CATEGORIES, logements, logTotal, llsTotal, logCat, periodePoa, releve, docDe } from '../lib/urbanisme.js';
+
+const pc = v => (v < 0.1 && v > 0 ? '<0,1' : dec(v, v < 10 ? 1 : 0)) + ' %';
+const ha = v => fmt(v) + ' ha';
+const G = Object.fromEntries(GROUPES.map(g => [g.id, g]));
+const haAu = haTotal('urbaniser');
+const kpis = [
+  [pc(partGroupe('urbaine')), `du territoire est classé en zone urbaine (${ha(haTotal('urbaine'))}) : habitat, activités et équipements`, 'hl'],
+  [ha(haAu), `sont classés « à urbaniser » : ${ha(haTotal('auhab'))} pour des logements, ${ha(haTotal('aueco'))} pour des zones d'activités, ${ha(haTotal('au2'))} en réserve à long terme`],
+  [pc(partGroupe('agri') + partGroupe('nat')), `reste agricole ou naturel, protégé de la construction, hors ${ha(haTotal('hameau'))} de hameaux où l'on peut encore bâtir`],
+  [fmt(logTotal), `logements à produire de ${periodePoa.slice(0, 4)} à ${periodePoa.slice(5)} dans les ${logements.length} communes du PLUiH, dont ${fmt(llsTotal)} logements sociaux`],
+];
+
+// ---------- 1. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const lignesParCode = parCode;
+const tipCommune = c => {
+  const l = lignesParCode[c.code];
+  if (!l) return `<b>${c.nom}</b><br>Pas de zonage au Géoportail : ${horsZonage.find(h => h.code === c.code)?.note || 'document non numérisé'}`;
+  const doc = DOCS[l.docId];
+  const parts = [['urbaine', 'zones urbaines'], ['urbaniser', 'à urbaniser'], ['hameau', 'hameaux'], ['agri', 'agricoles'], ['nat', 'naturelles']].filter(([id]) => l.g[id] >= 0.5).map(([id, t]) => `${t} : ${pc(l.part[id])} (${ha(l.g[id])})`);
+  return `<b>${c.nom}</b><br>${doc.court}${l.docNote ? ' · ' + l.docNote : ''}<br>${parts.join('<br>')}` + (l.log ? `<br><b>${l.log.n} logements prévus</b> en ${periodePoa}` : '');
+};
+const cmunes = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo), doc: parCode[c.code] ? parCode[c.code].docId : 'C', tip: tipCommune(c) }));
+const MODES = [
+  { id: 'zones', label: 'Toutes les zones' },
+  { id: 'construire', label: 'Où l’on peut construire' },
+  { id: 'docs', label: 'Les documents' },
+];
+
+// ---------- 2. Commune par commune ----------
+const TRI = [
+  { id: 'urbaine', label: 'Plus urbanisées', f: l => -l.part.urbaine },
+  { id: 'urbaniser', label: 'Plus à urbaniser', f: l => -l.part.urbaniser },
+  { id: 'nat', label: 'Plus rurales', f: l => -(l.part.nat + l.part.agri) },
+  { id: 'nom', label: 'A à Z', f: l => 0 },
+];
+const ordres = Object.fromEntries(TRI.map(t => {
+  const o = [...lignes].sort((a, b) => t.f(a) - t.f(b) || a.nom.localeCompare(b.nom, 'fr'));
+  return [t.id, Object.fromEntries(o.map((l, i) => [l.code, i]))];
+}));
+const barTip = l => `<b>${l.nom}</b> · ${fmt(l.ha)} ha<br>` + GROUPES.filter(g => l.g[g.id] >= 0.5).map(g => `${g.label} : ${pc(l.part[g.id])} (${ha(l.g[g.id])})`).join('<br>');
+
+// ---------- 3. Terres à urbaniser ----------
+const AU = ['auhab', 'aueco', 'au2'];
+const top = [...lignes].map(l => ({ l, tot: AU.reduce((s, k) => s + l.zones[k], 0) })).sort((a, b) => b.tot - a.tot).slice(0, 14);
+const auMax = top[0].tot;
+const auDe = k => CLASSES.find(c => c.id === k);
+
+// ---------- 4. Logements ----------
+const logMax = logements[0].log.n;
+const catTot = CATEGORIES.map(c => ({ ...c, n: logCat(c.id) }));
+const FILTRES = [{ id: 'tous', label: 'Toutes' }, ...CATEGORIES.map(c => ({ id: c.id, label: c.label }))];
+const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l => l.docId === 'B').length;
+---
+<Base title="Urbanisme · Seine-Eure en données" description={`Où l'agglomération Seine-Eure peut construire : zones urbaines, à urbaniser, agricoles et naturelles commune par commune d'après les plans locaux d'urbanisme (PLUiH), et objectifs de logements ${periodePoa}.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{pc(partGroupe('urbaine'))} du territoire est classé urbain, {ha(haAu)} attendent d'être urbanisés</h1>
+    <p class="mut">Le plan local d'urbanisme intercommunal (PLUi) décide, parcelle par parcelle, ce qui peut être construit : les zones U sont déjà urbaines, les zones AU sont à urbaniser, les zones A protègent les terres agricoles et les zones N les espaces naturels. Pour les 40 communes de l'ancienne agglo, ce plan tient aussi lieu de programme local de l'habitat (d'où le « H » de PLUiH) et fixe le nombre de logements à produire.<Source ids={['urbanisme', 'pluih']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Le zonage de l'agglo en cases de {fmt(125)} m<Source ids={['urbanisme']} /></h2>
+    <p class="mut">Chaque case est une zone de 125 m de côté, colorée selon le classement qui domine. Les petites zones à urbaniser, qui sont la clé du futur de l'agglo, sont mises en avant : une case est « à urbaniser » dès qu'elles en couvrent une part significative. Survolez une commune pour voir sa répartition.</p>
+    <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
+    <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du zonage des plans locaux d'urbanisme de l'agglomération">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="cases">{carte.map((c, k) => <path class={`k-${c.id}`} d={c.d} style={`--c:${c.couleur}`} />)}</g>
+        <g class="cm-g">{cmunes.map(c => <path class="cm" data-doc={c.doc} d={c.d} data-tip={c.tip} />)}</g>
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+      <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg leg-zones" data-m="zones">{CLASSES.map(c => <li data-tip={`<b>${c.label}</b><br><small>${c.detail}</small>`}><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <ul class="leg leg-construire" data-m="construire" hidden>
+      <li><i style="background:#59636e"></i>Zones urbaines : déjà construites ou à combler</li>
+      <li><i style={`background:${CLASSES[3].couleur}`}></i>À urbaniser, habitat</li>
+      <li><i style={`background:${CLASSES[4].couleur}`}></i>À urbaniser, activités</li>
+      <li><i style={`background:${CLASSES[5].couleur}`}></i>À urbaniser à long terme</li>
+      <li><i style="background:var(--nb);box-shadow:inset 0 0 0 1px var(--line)"></i>Agricole ou naturel : inconstructible</li>
+    </ul>
+    <ul class="leg leg-docs" data-m="docs" hidden>
+      {Object.values(DOCS).map(d => <li><i style={`background:${d.couleur}`}></i>{d.label}</li>)}
+    </ul>
+    <p class="sm mut">{nbA} communes dépendent du PLUiH, {nbB} du PLUi valant SCoT du secteur de Gaillon, 2 d'un plan communal (Mandeville, La Saussaye). La Harengère n'a qu'une carte communale, absente du Géoportail : elle n'est pas colorée. Zonages en vigueur au {releve.split('-').reverse().join('/')} ; les cases de bordure et les cours d'eau non zonés ne sont pas comptés.</p>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Commune par commune, de la ville à la campagne<Source ids={['urbanisme']} /></h2>
+    <p class="mut">Chaque barre représente 100 % de la surface d'une commune, répartie entre zones urbaines, à urbaniser, hameaux, agricoles et naturelles. Certaines communes sont presque entièrement agricoles ; d'autres, comme Val-de-Reuil ou Louviers, sont en grande partie urbaines ou naturelles (la forêt, la Seine et les carrières).</p>
+    <div class="seg petit co-tri" role="group" aria-label="Ordre des communes">{TRI.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
+    <div class="co box-rel">
+      <div class="co-liste">
+        {lignes.map(l => (
+          <div class="co-row" style={`order:${ordres.urbaine[l.code]}`} data-code={l.code} data-ordres={JSON.stringify(Object.fromEntries(TRI.map(t => [t.id, ordres[t.id][l.code]])))} data-tip={barTip(l)}>
+            <span class="n">{l.nom}</span>
+            <span class="t">{GROUPES.map(g => l.part[g.id] > 0.15 && <b style={`width:${l.part[g.id].toFixed(2)}%;background:${g.couleur}`}></b>)}</span>
+            <span class="v">{pc(l.part.urbaine)}</span>
+          </div>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{GROUPES.map(g => <li><i style={`background:${g.couleur}`}></i>{g.label}</li>)}<li class="mut">· le chiffre à droite est la part de zones urbaines</li></ul>
+  </div></section>
+
+  <section id="urbaniser"><div class="w">
+    <h2>Où se trouvent les terres à urbaniser<Source ids={['urbanisme']} /></h2>
+    <p class="mut">Les {top.length} communes qui comptent le plus d'hectares classés « à urbaniser » (zones AU et 2AU), ensemble {ha(top.reduce((s, t) => s + t.tot, 0))} sur {ha(haAu)}. Le jaune est destiné à l'habitat, le rose aux zones d'activités, le jaune pâle aux réserves à long terme. Ces terrains ne sont pas encore construits : ce sont les projets de demain.</p>
+    <div class="au box-rel">
+      {top.map(({ l, tot }) => (
+        <div class="au-row" data-tip={`<b>${l.nom}</b> · ${ha(tot)} à urbaniser<br>` + AU.filter(k => l.zones[k] >= 0.5).map(k => `${auDe(k).label} : ${ha(l.zones[k])}`).join('<br>')}>
+          <span class="n">{l.nom}</span>
+          <span class="t">{AU.map(k => <b style={`width:${(l.zones[k] / auMax) * 100}%;background:${auDe(k).couleur}`}></b>)}</span>
+          <span class="v">{fmt(tot)}<small> ha</small></span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{AU.map(k => <li><i style={`background:${auDe(k).couleur}`}></i>{auDe(k).label}</li>)}</ul>
+  </div></section>
+
+  <section id="logements"><div class="w">
+    <h2>{fmt(logTotal)} logements à produire de {periodePoa.slice(0, 4)} à {periodePoa.slice(5)}<Source ids={['pluih']} /></h2>
+    <p class="mut">Le programme d'orientations et d'actions du PLUiH répartit l'objectif entre les {logements.length} communes de l'ancienne agglo : environ 400 logements par an, dont {dec((llsTotal / logTotal) * 100, 0)} % de logements locatifs sociaux. Le plan classe les communes en trois niveaux : le pôle urbain (autour de Louviers et Val-de-Reuil) reçoit plus de la moitié de l'effort.</p>
+    <div class="cat box-rel" role="img" aria-label="Répartition des logements prévus par type de commune">
+      {catTot.map(c => <div class="cat-b" style={`flex:${c.n};background:${c.couleur}`} data-tip={`<b>${c.label}</b> · ${fmt(c.n)} logements (${dec((c.n / logTotal) * 100, 0)} %)<br><small>${c.detail}</small>`}><span><b>{dec((c.n / logTotal) * 100, 0)} %</b> {c.label}</span></div>)}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <div class="seg petit lg-f" role="group" aria-label="Type de commune">{FILTRES.map((f, i) => <button type="button" data-v={f.id} aria-pressed={String(i === 0)}>{f.label}</button>)}</div>
+    <div class="lg box-rel">
+      {logements.map(l => {
+        const cat = CATEGORIES.find(c => c.id === l.log.cat);
+        return (
+          <div class="lg-row" data-cat={l.log.cat} data-tip={`<b>${l.nom}</b> · ${cat.label}<br>${l.log.n} logements prévus, dont ${l.log.lls} sociaux<br>${dec((l.log.n / l.population) * 1000, 0)} logements pour 1 000 habitants<br>${ha(l.zones.auhab)} classés à urbaniser pour l'habitat`}>
+            <span class="n">{l.nom}</span>
+            <span class="t"><b style={`width:${((l.log.n - l.log.lls) / logMax) * 100}%;background:${cat.couleur}`}></b><b class="s" style={`width:${(l.log.lls / logMax) * 100}%;background:${cat.couleur}`}></b></span>
+            <span class="v">{l.log.n}<small>{l.log.lls ? ` dont ${l.log.lls} sociaux` : ''}</small></span>
+          </div>
+        );
+      })}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut leg-lg"><span class="k"></span> partie hachurée : logements locatifs sociaux. Louviers à elle seule doit accueillir {dec((logements[0].log.n / logTotal) * 100, 0)} % de l'objectif.</p>
+  </div></section>
+
+  <section id="documents"><div class="w">
+    <h2>Trois documents pour soixante communes<Source ids={['pluih', 'urbanisme']} /></h2>
+    <p class="mut">L'agglo actuelle est née de la réunion de plusieurs intercommunalités : chaque morceau a gardé son propre plan, d'où la carte « Les documents » ci-dessus.</p>
+    <div class="docs">
+      <article style={`--c:${DOCS.A.couleur}`}>
+        <h3>PLUiH · {nbA} communes</h3>
+        <p class="sm mut">Ex-agglo Seine-Eure : Louviers, Val-de-Reuil, Pont-de-l'Arche et leurs voisines.</p>
+        <ul>
+          <li>Approuvé le 28 novembre 2019, modifié depuis (cinq modifications et deux mises en compatibilité, dernière version approuvée le 5 février 2026).</li>
+          <li>Horizon 2033 : environ 5 600 logements, soit 400 par an ; le programme d'actions détaillé couvre 2020-2026 ({fmt(logTotal)} logements, {fmt(llsTotal)} sociaux).</li>
+          <li>Estimation du plan : 100 ha de logements en comblement des zones urbaines, 110 ha en extension (zones AU) plus 17 ha de réserves 2AU, et environ 350 ha ouverts aux activités économiques dont 70 gelés par le projet de liaison A28-A13.</li>
+        </ul>
+      </article>
+      <article style={`--c:${DOCS.B.couleur}`}>
+        <h3>PLUi valant SCoT · {nbB} communes</h3>
+        <p class="sm mut">Secteur de Gaillon et d'Aubevoye, ex-communauté de communes Eure-Madrie-Seine.</p>
+        <ul>
+          <li>Approuvé le 19 décembre 2019 ; il tient aussi lieu de schéma de cohérence territoriale. Le rapport ne donne pas d'objectif de logements par commune, seulement par niveau de commune.</li>
+          <li>Horizon 2035 : environ 2 200 logements, soit 135 par an, pour atteindre 34 000 habitants (+5 000 par rapport à 2015).</li>
+          <li>Environ 79 ha ouverts en extension pour l'habitat (plafond de 100 ha) et 176 ha pour les activités économiques.</li>
+        </ul>
+      </article>
+      <article style={`--c:${DOCS.C.couleur}`}>
+        <h3>Plans communaux · 3 communes</h3>
+        <p class="sm mut">Mandeville, La Saussaye et La Harengère n'ont pas rejoint les plans intercommunaux.</p>
+        <ul>
+          <li>Mandeville et La Saussaye : plan local d'urbanisme communal (2016).</li>
+          <li>La Harengère : carte communale de 2004, qui ne découpe pas le territoire en zones U, AU, A et N.</li>
+        </ul>
+      </article>
+    </div>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>Les zonages sont les données officielles publiées par chaque collectivité sur le Géoportail de l'Urbanisme (IGN). Ils ont été lus par l'API Carto, puis rasterisés sur une grille de 25 m pour compter les surfaces dans chaque commune : les hectares sont exacts à quelques pour cent près, et rapportés à la surface officielle de la commune. Les cours d'eau et quelques bordures non zonés sont exclus, les pourcentages se lisent donc « du territoire zoné ».</li>
+      <li>Une zone U n'est pas forcément construite : elle peut contenir des jardins, des dents creuses et des parcelles libres. Inversement, une zone AU n'est pas encore bâtie, mais le plan ne garantit pas qu'elle le sera ni quand.</li>
+      <li>Les hectares « à urbaniser » du Géoportail ({ha(haAu)}) ne sont pas ceux comptés dans les rapports de présentation, qui retranchent par exemple les terrains déjà aménagés ou gelés par un projet autoroutier.</li>
+      <li>Les objectifs de logements viennent du programme d'orientations et d'actions du PLUiH (tableau par commune, 2020-2026). Ils sont valables pour les {logements.length} communes de l'ex-agglo seulement : le PLUi valant SCoT ne fournit pas de tableau équivalent. Les catégories (pôle urbain, pôle d'équilibre, village) sont celles du plan.</li>
+      <li>Plusieurs communes sont des communes nouvelles (Les Trois Lacs, Le Val d'Hazey, Clef Vallée d'Eure, Terres de Bord, Porte-de-Seine) : le zonage de leurs anciennes communes est repris tel quel dans la nouvelle.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:10px 0 0;font-size:14px}
+.leg[hidden]{display:none}
+.leg li{cursor:default}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+/* Carte */
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cases path{fill:var(--c);transition:fill .2s,opacity .2s}
+.cm-g .cm{fill:transparent;stroke:var(--ink);stroke-opacity:.35;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.cm-g .cm:hover{fill:var(--ink);fill-opacity:.1;stroke-opacity:.9;stroke-width:2px}
+/* mode « où l'on peut construire » */
+.ca[data-mode=construire] .k-uhab,.ca[data-mode=construire] .k-ueco,.ca[data-mode=construire] .k-uequ{fill:#59636e}
+.ca[data-mode=construire] .k-agri,.ca[data-mode=construire] .k-nat,.ca[data-mode=construire] .k-hameau{fill:var(--nb)}
+/* mode « documents » */
+.ca[data-mode=docs] .cases{opacity:.12}
+.ca[data-mode=docs] .cm-g .cm[data-doc=A]{fill:#2f6fbd;fill-opacity:.7}
+.ca[data-mode=docs] .cm-g .cm[data-doc=B]{fill:#e58a4f;fill-opacity:.8}
+.ca[data-mode=docs] .cm-g .cm[data-doc=C]{fill:#8b96a3;fill-opacity:.7}
+.ca[data-mode=docs] .cm-g .cm:hover{fill-opacity:1}
+/* Communes */
+.co-liste{display:flex;flex-direction:column;max-width:900px;margin-top:12px}
+.co-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:pointer}
+.co-row:hover{background:var(--soft)}
+.co-row .n{font-weight:600;line-height:1.2}
+.co-row .t{display:flex;height:18px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.co-row .t b{display:block;height:100%}
+.co-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+/* À urbaniser */
+.au{display:grid;gap:6px;max-width:900px;margin-top:12px}
+.au-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5em;gap:12px;align-items:center;padding:3px 6px;border-radius:8px;cursor:pointer}
+.au-row:hover{background:var(--soft)}
+.au-row .n{font-weight:700}
+.au-row .t{display:flex;height:24px;background:var(--soft);border-radius:6px;overflow:hidden}
+.au-row .t b{display:block;height:100%}
+.au-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.au-row .v small{font-weight:500;color:var(--mut)}
+/* Logements */
+.cat{display:flex;gap:3px;max-width:900px;margin:18px 0 6px;height:72px}
+.cat-b{border-radius:8px;display:flex;align-items:flex-end;padding:8px 10px;min-width:0;color:#101418;cursor:pointer}
+.cat-b span{font-size:14px;line-height:1.2}
+.cat-b:nth-child(1) span{color:#fff}
+.cat-b:nth-child(3) span{color:#fff}
+.lg{display:grid;gap:5px;max-width:900px;margin-top:12px}
+.lg-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 9em;gap:12px;align-items:center;padding:3px 6px;border-radius:8px;cursor:pointer}
+.lg-row[hidden]{display:none}
+.lg-row:hover{background:var(--soft)}
+.lg-row .n{font-weight:700}
+.lg-row .t{display:flex;height:22px;background:var(--soft);border-radius:6px;overflow:hidden}
+.lg-row .t b{display:block;height:100%}
+.lg-row .t b.s{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 3px,transparent 3px 6px)!important;filter:brightness(.8)}
+.lg-row .v{font-weight:800;display:flex;flex-direction:column;line-height:1.2;font-variant-numeric:tabular-nums}
+.lg-row .v small{font-weight:500;font-size:12px;color:var(--mut)}
+.leg-lg .k{display:inline-block;width:18px;height:10px;margin-right:6px;background:#9aa5b0;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 3px,transparent 3px 6px)}
+/* Documents */
+.docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:16px}
+.docs article{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:16px 18px}
+.docs h3{margin:0 0 4px;font-size:18px}
+.docs ul{padding-left:18px;display:grid;gap:8px;font-size:15px}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.co-row,.au-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.4em}.lg-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}}
+@media(prefers-reduced-motion:reduce){.cases path{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+// Légende de la carte : survol d'une famille de zones.
+for (const ul of document.querySelectorAll('.leg')) {
+  const items = ul.querySelectorAll('[data-tip]');
+  if (!items.length) continue;
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.setAttribute('aria-hidden', 'true'); tip.style.maxWidth = '300px';
+  ul.style.position = 'relative'; ul.append(tip);
+  for (const li of items) {
+    li.addEventListener('pointerenter', () => { tip.innerHTML = li.dataset.tip; tip.style.opacity = '1'; tip.style.left = Math.min(li.offsetLeft, ul.clientWidth - 300) + 'px'; tip.style.top = li.offsetTop + li.offsetHeight + 6 + 'px'; });
+    li.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+  }
+}
+
+// Carte : zoom et trois affichages.
+const ca = document.querySelector('.ca');
+zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+segment(document.querySelector('.ca-mode'), v => {
+  ca.dataset.mode = v;
+  document.querySelectorAll('.leg[data-m]').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+
+// Communes : tri des barres.
+segment(document.querySelector('.co-tri'), v => {
+  for (const r of document.querySelectorAll('.co-row')) r.style.order = JSON.parse(r.dataset.ordres)[v];
+});
+
+// Logements : filtre par type de commune.
+segment(document.querySelector('.lg-f'), v => {
+  for (const r of document.querySelectorAll('.lg-row')) r.hidden = v !== 'tous' && r.dataset.cat !== v;
+});
+</script>

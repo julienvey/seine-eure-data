@@ -5,6 +5,7 @@ import Source from '../components/Source.astro';
 import { totalKg, dernier as dechDernier } from '../lib/dechets.js';
 import { total as budTotal, DEPENSES as budDep, pop as budPop, dernier as budAn } from '../lib/budget.js';
 import { total as clTotal, pop as clPop, dernier as clAn, evo as clEvo, REF as clRef } from '../lib/climat.js';
+import { haTotal as urbHa, partGroupe as urbPart } from '../lib/urbanisme.js';
 import { groupes as eauGroupes, ANS_PRIX as eauAns } from '../lib/eau.js';
 const eauPrix = Math.min(...eauGroupes.filter(g => g.assaini).map(g => g.v.at(-1)));
 import { communes, total, total0, km2, byPop, fmt, dec, pct, euro, A0, A1, data, immo, aBus, reseau, desservies, href } from '../lib/data.js';
@@ -26,6 +27,7 @@ const themes = [
   { u: '/eau/', t: 'Eau', n: dec(eauPrix, 2) + ' €/m³', d: `Prix de l'eau tout-à-l'égout compris en ${eauAns.at(-1)}. Le prix commune par commune, les fuites du réseau, les captages, la qualité et les stations d'épuration.` },
   { u: '/budget/', t: 'Budget', n: fmt(budTotal(budDep) / budPop(budAn)) + ' €/hab.', d: `Dépensés par l'agglo en ${budAn}. Où va l'argent, d'où il vient, la dette et la comparaison avec les agglos de même taille.` },
   { u: '/climat/', t: 'Plan climat', n: dec(clTotal('ges') / clPop, 1) + ' t CO2e/hab.', d: `Gaz à effet de serre émis par habitant en ${clAn} (${Math.round(clEvo('ges'))} % depuis ${clRef}). Énergie consommée, renouvelables produites et objectifs du plan climat.` },
+  { u: '/urbanisme/', t: 'Urbanisme', n: fmt(urbHa('urbaniser')) + ' ha à urbaniser', d: `Zones urbaines, à urbaniser, agricoles et naturelles commune par commune (${dec(urbPart('urbaine'), 0)} % du territoire est urbain), et logements prévus par le PLUiH.` },
   { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
 ];
 ---
