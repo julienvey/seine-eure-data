@@ -1,0 +1,435 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec } from '../lib/data.js';
+import { annees, dernier as Y, premier, REF, pcaet, pop, SIREN, SECTEURS, secteur, total, serie, matrice, objectif, cible, evo, FILIERES, prodAnnees, prodDernier, prodFiliere, prodTotale, enrObjectif, enrObjectifTotal, pv, cmp, INDIC, nomCourt, mediane } from '../lib/climat.js';
+
+const kt = t => fmt(t / 1000) + ' kt';
+const gwh = v => fmt(v) + ' GWh';
+const pctTxt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + dec(Math.abs(v), 0) + ' %';
+const QUOI = { ges: { label: 'Gaz à effet de serre', court: 'Émissions', u: v => kt(v) + ' CO2e', uh: v => dec(v / pop, 1) + ' t par habitant', div: 1000, unite: 'milliers de tonnes CO2e' }, conso: { label: 'Énergie consommée', court: 'Énergie', u: gwh, uh: v => dec((v * 1000) / pop, 0) + ' MWh par habitant', div: 1, unite: 'GWh' } };
+
+const gesHab = total('ges') / pop;
+const evoGes = evo('ges'), objGes = objectif('ges', null, 2030);
+const enrPart = (prodTotale(Y) / total('conso')) * 100;
+const kpis = [
+  [dec(gesHab, 1) + ' t', `de gaz à effet de serre par habitant et par an (équivalent CO2), ${kt(total('ges'))} pour tout le territoire en ${Y}`, 'hl'],
+  [pctTxt(evoGes), `d'émissions entre ${REF} et ${Y}. Le plan climat vise ${pctTxt(objGes)} en 2030`],
+  [dec((total('conso') * 1000) / pop, 0) + ' MWh', `d'énergie consommée par habitant en ${Y} (${gwh(total('conso'))} au total)`],
+  [dec(enrPart, 0) + ' %', `de cette énergie est produite sur place à partir de sources renouvelables, surtout le bois`],
+];
+
+// ---------- 1. Diagramme de flux : énergie -> secteur ----------
+const FW = 1000, FH = 470, NW = 16, GAP = 14, LX = 215, RX = FW - 200;
+// Écarte des étiquettes trop proches (y = centre souhaité), sans sortir de [0, max].
+const ecarte = (ys, ecart = 18, max = FH) => {
+  const o = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < o.length; k++) o[k].y = Math.max(o[k].y, o[k - 1].y + ecart);
+  const deb = o.length ? o.at(-1).y - max : 0;
+  if (deb > 0) { o.at(-1).y -= deb; for (let k = o.length - 2; k >= 0; k--) o[k].y = Math.min(o[k].y, o[k + 1].y - ecart); }
+  const r = []; o.forEach(x => { r[x.i] = x.y; }); return r;
+};
+const flux = ['conso', 'ges'].map(q => {
+  const m = matrice(q), tot = m.reduce((t, e) => t + e.v.reduce((a, b) => a + b, 0), 0);
+  const k = (FH - GAP * Math.max(m.length, SECTEURS.length - 1)) / tot;
+  let y = 0;
+  const gauche = m.map(e => { const v = e.v.reduce((a, b) => a + b, 0), h = v * k, n = { ...e, tot: v, y, h }; y += h + GAP; return n; });
+  const sTot = SECTEURS.map((s, j) => m.reduce((t, e) => t + e.v[j], 0));
+  y = 0;
+  const droite = SECTEURS.map((s, j) => { const h = sTot[j] * k, n = { ...s, tot: sTot[j], y, h }; y += h + (sTot[j] > 0 ? GAP : 0); return n; }).filter(n => n.tot > 0);
+  const offG = gauche.map(n => n.y), offD = Object.fromEntries(droite.map(n => [n.id, n.y]));
+  const liens = [];
+  gauche.forEach((e, i) => SECTEURS.forEach((s, j) => {
+    const v = e.v[j]; if (!v) return;
+    const h = v * k, y0 = offG[i] + h / 2, y1 = offD[s.id] + h / 2;
+    offG[i] += h; offD[s.id] += h;
+    const x0 = LX + NW, x1 = RX, cx = (x0 + x1) / 2;
+    liens.push({ e, s, v, h: Math.max(h, 0.6), d: `M${x0},${y0.toFixed(1)}C${cx},${y0.toFixed(1)} ${cx},${y1.toFixed(1)} ${x1},${y1.toFixed(1)}` });
+  }));
+  const lg = ecarte(gauche.map(n => n.y + n.h / 2)), ld = ecarte(droite.map(n => n.y + n.h / 2));
+  gauche.forEach((n, i) => { n.ly = lg[i]; }); droite.forEach((n, i) => { n.ly = ld[i]; });
+  return { q, tot, gauche, droite, liens };
+});
+const tipLien = (q, l, tot) => `<b>${l.e.label} → ${l.s.label}</b><br>${QUOI[q].u(l.v)} en ${Y}<br>${dec((l.v / tot) * 100, 1)} % du total`;
+
+// ---------- 2. Vingt ans d'émissions et la trajectoire du plan climat ----------
+// Les inventaires 2005 et 2008 comptent une grosse installation industrielle disparue ensuite (voir la note) : la courbe démarre en 2010.
+const ANS = annees.filter(a => a >= 2010);
+const AW = 1000, AH = 380, AL = 56, AR = 60, AT = 20, AB = 34, A0 = ANS[0], A1 = 2050;
+const ax = a => AL + ((a - A0) / (A1 - A0)) * (AW - AL - AR);
+const aires = ['ges', 'conso'].map(q => {
+  const max = Math.max(...ANS.map(a => total(q, a))) * 1.12;
+  const ay = v => AT + (1 - v / max) * (AH - AT - AB);
+  let bas = ANS.map(() => 0);
+  const couches = SECTEURS.map(s => {
+    const v = ANS.map(a => secteur(q, s, a)), haut = bas.map((b, i) => b + v[i]);
+    const d = 'M' + ANS.map((a, i) => `${ax(a).toFixed(1)},${ay(haut[i]).toFixed(1)}`).join('L') + 'L' + [...ANS].reverse().map((a, i) => `${ax(a).toFixed(1)},${ay(bas[ANS.length - 1 - i]).toFixed(1)}`).join('L') + 'Z';
+    const lab = { x: ax(Y) + 8, y: ay((bas.at(-1) + haut.at(-1)) / 2) };
+    bas = haut;
+    return { s, d, v, lab };
+  });
+  const tot = ANS.map(a => total(q, a));
+  const vis = couches.filter(c => c.v.at(-1) / max > 0.025), ly = ecarte(vis.map(c => c.lab.y), 16, AH - AB);
+  vis.forEach((c, i) => { c.lab.y = ly[i]; c.lab.on = true; });
+  const traj = [[REF, total(q, REF)], [2030, cible(q, 2030)], [2050, cible(q, 2050)]].map(([a, v]) => ({ a, v, x: ax(a), y: ay(v) }));
+  const pas = q === 'ges' ? 200000 : 1000, ticks = [];
+  for (let t = 0; t <= max; t += pas) ticks.push({ t, y: ay(t) });
+  const cols = ANS.map((a, i) => ({ a, x: ax(a), y: ay(tot[i]), tip: `<b>${a}</b> · ${QUOI[q].u(tot[i])}<br>` + [...couches].reverse().map(c => `${c.s.court} : ${QUOI[q].u(c.v[i])}`).join('<br>') }));
+  return { q, couches, traj, ticks, cols, max, ay };
+});
+const axeAns = [2010, 2015, 2020, 2025, 2030, 2040, 2050];
+
+// ---------- 3. Secteur par secteur : 2015, aujourd'hui, objectif 2030 ----------
+const PMAX = 160;
+const barres = ['ges', 'conso'].map(q => ({
+  q, rows: SECTEURS.filter(s => objectif(q, s, 2030) != null).map(s => {
+    const ref = secteur(q, s, REF), now = secteur(q, s), c30 = cible(q, 2030, s);
+    const fait = ref - now, afaire = ref - c30;
+    return { s, ref, now, c30, i: (now / ref) * 100, o: 100 + objectif(q, s, 2030), o50: 100 + objectif(q, s, 2050), ev: evo(q, s), chemin: afaire > 0 ? Math.max(-99, (fait / afaire) * 100) : null };
+  }),
+  tot: { ref: total(q, REF), now: total(q), i: (total(q) / total(q, REF)) * 100, o: 100 + objectif(q, null, 2030), o50: 100 + objectif(q, null, 2050), ev: evo(q) },
+}));
+const px = v => (Math.min(v, PMAX) / PMAX) * 100;
+
+// ---------- 4. Énergies renouvelables ----------
+const BW = 1000, BH = 300, BL = 50, BR = 20, BT = 16, BB = 30;
+const prodMax = Math.max(...prodAnnees.map(a => prodTotale(a))) * 1.1;
+const bw = (BW - BL - BR) / prodAnnees.length;
+const by = v => BT + (1 - v / prodMax) * (BH - BT - BB);
+const piles = prodAnnees.map((a, i) => {
+  let cum = 0;
+  const seg = FILIERES.map(f => { const v = prodFiliere(f, a), y0 = by(cum), y1 = by(cum + v); cum += v; return { f, v, y: y1, h: Math.max(0, y0 - y1 - (v > 0 ? 1 : 0)) }; }).filter(s => s.v > 0);
+  return { a, x: BL + i * bw + bw * 0.14, w: bw * 0.72, seg, tot: cum, tip: `<b>${a}</b> · ${gwh(cum)} produits<br>` + [...seg].reverse().map(s => `${s.f.label} : ${gwh(s.v)}`).join('<br>') };
+});
+const prodTicks = []; for (let t = 0; t <= prodMax; t += 200) prodTicks.push({ t, y: by(t) });
+const rowsEnr = FILIERES.map(f => ({ f, now: prodFiliere(f), o30: enrObjectif(f, 2030), o50: enrObjectif(f, 2050), ref: enrObjectif(f, REF) })).filter(r => r.o30 != null);
+const enrMax = Math.max(...rowsEnr.map(r => Math.max(r.now, r.o30))) * 1.05;
+const pvGwh = prodFiliere(FILIERES.find(f => f.id === 'Solaire'));
+const bois = prodFiliere(FILIERES[0]);
+
+// ---------- 5. Parmi les intercommunalités normandes ----------
+const EW = 1000, EH = 230, EL = 30, ER = 30, EAX = 190;
+const essaims = INDIC.map(ind => {
+  const pts = cmp.epci.map(e => ({ ...e, x: ind.v(e) })).sort((a, b) => a.x - b.x);
+  const xs = pts.map(p => p.x);
+  const lo = 0, hi = Math.max(...xs) * 1.04;
+  const ex = x => EL + ((x - lo) / (hi - lo)) * (EW - EL - ER);
+  const r = 7, placés = [];
+  for (const p of pts) {
+    const cx = ex(p.x);
+    const libre = y => placés.every(q => Math.hypot(q.cx - cx, q.cy - y) >= 2 * r + 1);
+    let cy = EAX - r - 3;
+    while (!libre(cy)) cy -= 3;
+    placés.push({ ...p, cx, cy });
+  }
+  const med = mediane(xs), nous = placés.find(p => p.siren === SIREN);
+  const rang = pts.length - pts.findIndex(p => p.siren === SIREN);
+  const pas = [0.5, 1, 2, 5, 10, 20, 25, 50, 100].find(s => (hi - lo) / s <= 7);
+  const ticks = []; for (let t = 0; t <= hi; t += pas) ticks.push({ t, x: ex(t) });
+  const haut = Math.min(...placés.map(p => p.cy)) - 30;
+  return { ...ind, placés, med, xmed: ex(med), nous, rang, n: pts.length, ticks, haut: Math.min(0, haut) };
+});
+const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.unite);
+---
+<Base title="Plan climat · Seine-Eure en données" description={`Énergie consommée, gaz à effet de serre et énergies renouvelables de l'Agglomération Seine-Eure de ${premier} à ${Y}, comparés aux objectifs du plan climat (PCAET) : données de l'observatoire régional ORECAN.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{dec(gesHab, 1)} tonnes de CO2 par habitant</h1>
+    <p class="mut">Ce que le territoire de l'agglo consomme comme énergie, les gaz à effet de serre qu'il émet et l'énergie renouvelable qu'il produit, de {premier} à {Y}, mesurés par l'observatoire régional de l'énergie et du climat (ORECAN). Et le chemin qui reste pour tenir le plan climat adopté par l'agglo en {pcaet.adopte} : {pctTxt(objGes)} d'émissions en 2030 par rapport à {REF}.<Source ids={['orecan', 'pcaet']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="flux"><div class="w">
+    <h2>D'où vient l'énergie, où elle va<Source ids={['orecan']} /></h2>
+    <p class="mut">À gauche les énergies, à droite ceux qui les consomment en {Y}. L'épaisseur de chaque ruban est proportionnelle à la quantité. En mode « gaz à effet de serre », un ruban de plus apparaît : les gaz émis sans rien brûler (élevage, engrais, fuites de climatisation). Survolez un ruban pour le détail.</p>
+    <div class="seg fl-q" role="group" aria-label="Énergie ou émissions">{flux.map((f, i) => <button type="button" data-v={f.q} aria-pressed={String(i === 0)}>{QUOI[f.q].label}</button>)}</div>
+    <div class="fl box-rel">
+      {flux.map((f, i) => (
+        <svg class="fl1" data-q={f.q} viewBox={`0 -10 ${FW} ${FH + 20}`} role="img" aria-label={`${QUOI[f.q].label} en ${Y} par énergie et par secteur, total ${QUOI[f.q].u(f.tot)}`} style={i ? 'display:none' : ''}>
+          {f.liens.map(l => <path class="lien" d={l.d} data-e={l.e.id} data-s={l.s.id} style={`stroke:${l.e.couleur};stroke-width:${l.h.toFixed(1)}`} data-tip={tipLien(f.q, l, f.tot)} />)}
+          {f.gauche.map(n => (
+            <g class="nd" data-e={n.id} data-tip={`<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
+              <rect x={LX} y={n.y} width={NW} height={Math.max(n.h, 1.5)} rx="3" style={`fill:${n.couleur}`} />
+              <text x={LX - 10} y={n.ly} text-anchor="end" dominant-baseline="middle"><tspan class="nm">{n.label}</tspan> <tspan class="vl">{dec((n.tot / f.tot) * 100, 0)} %</tspan></text>
+            </g>
+          ))}
+          {f.droite.map(n => (
+            <g class="nd" data-s={n.id} data-tip={`<b>${n.label}</b><br>${QUOI[f.q].u(n.tot)} · ${dec((n.tot / f.tot) * 100, 0)} % du total<br><small>${n.detail}</small>`}>
+              <rect x={RX} y={n.y} width={NW} height={Math.max(n.h, 1.5)} rx="3" class="nd-s" />
+              <text x={RX + NW + 10} y={n.ly} dominant-baseline="middle"><tspan class="nm">{n.court}</tspan> <tspan class="vl">{dec((n.tot / f.tot) * 100, 0)} %</tspan></text>
+            </g>
+          ))}
+        </svg>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Le pétrole fait {dec((flux[1].gauche.find(n => n.id === 'Produits pétroliers').tot / flux[1].tot) * 100, 0)} % des émissions, presque entièrement sur les routes. L'industrie consomme beaucoup de bois (une chaufferie de cogénération), qui émet peu de CO2. Les émissions de l'électricité sont celles de sa production, faibles en France grâce au nucléaire et à l'hydraulique.</p>
+  </div></section>
+
+  <section id="trajectoire"><div class="w">
+    <h2>Vingt ans d'inventaires, et la trajectoire du plan climat<Source ids={['orecan', 'pcaet']} /></h2>
+    <p class="mut">Chaque couche est un secteur. Les points noirs marquent les objectifs du plan climat pour 2030 et 2050, calculés en appliquant ses pourcentages de baisse à l'inventaire {REF} actuel de l'ORECAN. L'ORECAN ne publie que certaines années : {ANS.join(', ')}. Survolez une année pour le détail.</p>
+    <div class="seg tr-q" role="group" aria-label="Émissions ou énergie">{aires.map((a, i) => <button type="button" data-v={a.q} aria-pressed={String(i === 0)}>{QUOI[a.q].label}</button>)}</div>
+    <div class="tr box-rel">
+      {aires.map((A, i) => (
+        <svg class="tr1" data-q={A.q} viewBox={`0 0 ${AW} ${AH}`} role="img" aria-label={`${QUOI[A.q].label} de ${premier} à ${Y} par secteur, et objectifs ${pcaet.adopte} pour 2030 et 2050`} style={i ? 'display:none' : ''}>
+          {A.ticks.map(t => <g><line class="grid" x1={AL} x2={AW - AR} y1={t.y} y2={t.y} /><text class="xl" x={AL - 8} y={t.y + 4} text-anchor="end">{fmt(t.t / QUOI[A.q].div)}</text></g>)}
+          <text class="xl" x={AL - 8} y={AT - 6} text-anchor="end">{A.q === 'ges' ? 'kt' : 'GWh'}</text>
+          {axeAns.map(a => <text class="xl" x={ax(a)} y={AH - 10} text-anchor="middle">{a}</text>)}
+          <rect class="futur" x={ax(Y)} y={AT} width={ax(A1) - ax(Y)} height={AH - AT - AB} />
+          {A.couches.map(c => <path class="couche" d={c.d} style={`fill:${c.s.couleur}`} />)}
+          <polyline class="trajl" points={A.traj.map(p => `${p.x},${p.y}`).join(' ')} />
+          {A.traj.slice(1).map(p => (
+            <g class="cib" data-tip={`<b>Objectif ${p.a} du plan climat</b><br>${QUOI[A.q].u(p.v)}, soit ${pctTxt(objectif(A.q, null, p.a))} par rapport à ${REF}<br>${A.q === 'ges' ? dec(p.v / pop, 1) + ' t par habitant à population égale' : ''}`}>
+              <circle cx={p.x} cy={p.y} r="7" /><circle class="hit" cx={p.x} cy={p.y} r="16" />
+              <text class="val" x={p.x} y={p.y - 14} text-anchor={p.a === A1 ? 'end' : 'middle'}>{p.a} : {fmt(p.v / QUOI[A.q].div)}</text>
+            </g>
+          ))}
+          <text class="val" x={A.traj[0].x} y={A.traj[0].y - 12} text-anchor="middle">{REF} : {fmt(A.traj[0].v / QUOI[A.q].div)}</text>
+          {A.couches.map(c => c.lab.on && <text class="lab-c" x={c.lab.x} y={c.lab.y + 4}>{c.s.court}</text>)}
+          {A.cols.map((c, k) => <rect class="col" x={c.x - (k === 0 ? 0 : 14)} y={AT} width={k === 0 ? 14 : 28} height={AH - AT - AB} data-tip={c.tip} />)}
+        </svg>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Les émissions baissent lentement depuis {ANS[0]}, sauf en {Y} où celles des routes remontent ({pctTxt((secteur('ges', SECTEURS[0], Y) / secteur('ges', SECTEURS[0], annees.at(-2)) - 1) * 100)} par rapport à {annees.at(-2)}) : à prendre avec prudence, l'ORECAN revoit régulièrement ses méthodes de calcul du trafic. Les inventaires {premier} et {annees[1]} ne sont pas tracés : ils comptent une grande installation industrielle (plus de 500 000 tonnes de CO2 par an, classée par l'ORECAN en « autres énergies renouvelables ») qui disparaît dès {annees[2]} et écraserait le reste du graphique.</p>
+  </div></section>
+
+  <section id="secteurs"><div class="w">
+    <h2>Secteur par secteur : où en est le plan climat ?<Source ids={['orecan', 'pcaet']} /></h2>
+    <p class="mut">Pour chaque secteur, {REF} vaut 100. La barre montre le niveau de {Y}, le drapeau l'objectif 2030 du plan climat, le trait fin celui de 2050. Une barre qui dépasse 100 signifie une hausse depuis {REF}.</p>
+    <div class="seg sc-q" role="group" aria-label="Émissions ou énergie">{barres.map((b, i) => <button type="button" data-v={b.q} aria-pressed={String(i === 0)}>{QUOI[b.q].label}</button>)}</div>
+    <div class="sc box-rel">
+      {barres.map((B, i) => (
+        <div class="sc1" data-q={B.q} hidden={i !== 0}>
+          <div class="sc-row tot" data-tip={`<b>Tout le territoire</b><br>${REF} : ${QUOI[B.q].u(B.tot.ref)}<br>${Y} : ${QUOI[B.q].u(B.tot.now)} (${pctTxt(B.tot.ev)})<br>Objectif 2030 : ${pctTxt(B.tot.o - 100)} · 2050 : ${pctTxt(B.tot.o50 - 100)}`}>
+            <span class="n"><b>Tout le territoire</b><small>{pctTxt(B.tot.ev)} depuis {REF}</small></span>
+            <span class="t">
+              <i class="cent" style={`left:${px(100)}%`}></i>
+              <b style={`width:${px(B.tot.i)}%;background:var(--ink)`}></b>
+              <i class="o50" style={`left:${px(B.tot.o50)}%`}></i>
+              <i class="o30" style={`left:${px(B.tot.o)}%`}><em>2030</em></i>
+            </span>
+            <span class="v">{dec(B.tot.i, 0)}</span>
+          </div>
+          {B.rows.map(r => (
+            <div class="sc-row" data-tip={`<b>${r.s.label}</b><br>${REF} : ${QUOI[B.q].u(r.ref)}<br>${Y} : ${QUOI[B.q].u(r.now)} (${pctTxt(r.ev)})<br>Objectif 2030 : ${QUOI[B.q].u(r.c30)} (${pctTxt(r.o - 100)})<br>${r.chemin == null ? '' : r.chemin >= 100 ? 'Objectif 2030 déjà atteint' : r.chemin <= 0 ? 'Pas de baisse depuis ' + REF : dec(r.chemin, 0) + ' % du chemin parcouru'}<br><small>${r.s.detail}</small>`}>
+              <span class="n">{r.s.label}<small>{r.chemin == null ? '' : r.chemin >= 100 ? 'objectif 2030 atteint' : r.chemin <= 0 ? 'en hausse depuis ' + REF : dec(r.chemin, 0) + ' % du chemin vers 2030'}</small></span>
+              <span class="t">
+                <i class="cent" style={`left:${px(100)}%`}></i>
+                <b style={`width:${px(r.i)}%;background:${r.s.couleur}`}></b>
+                <i class="o50" style={`left:${px(r.o50)}%`}></i>
+                <i class="o30" style={`left:${px(r.o)}%`}></i>
+              </span>
+              <span class="v">{dec(r.i, 0)}</span>
+            </div>
+          ))}
+          <div class="sc-ech"><span></span><span class="t">{[0, 50, 100, 150].map(v => <em style={`left:${px(v)}%`}>{v}</em>)}</span><span></span></div>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut leg-sc"><span class="k o30"></span> objectif 2030 <span class="k o50"></span> objectif 2050 <span class="k cent"></span> niveau {REF}. Le plan climat ne fixe pas d'objectif pour les trains, le fluvial et les déchets.</p>
+  </div></section>
+
+  <section id="enr"><div class="w">
+    <h2>{gwh(prodTotale())} d'énergies renouvelables produites en {prodDernier}<Source ids={['orecan', 'pcaet']} /></h2>
+    <p class="mut">Électricité, chaleur et biogaz produits sur le territoire à partir de sources renouvelables, chaque année depuis {prodAnnees[0]}. Le bois fait {dec((bois / prodTotale()) * 100, 0)} % du total : le chauffage au bois des maisons et une grosse chaufferie de cogénération, dont la production varie beaucoup d'une année à l'autre. Survolez une année pour le détail.</p>
+    <div class="pr box-rel">
+      <svg viewBox={`0 0 ${BW} ${BH}`} role="img" aria-label={`Production d'énergies renouvelables par filière de ${prodAnnees[0]} à ${prodDernier}`}>
+        {prodTicks.map(t => <g><line class="grid" x1={BL} x2={BW - BR} y1={t.y} y2={t.y} /><text class="xl" x={BL - 8} y={t.y + 4} text-anchor="end">{fmt(t.t)}</text></g>)}
+        <text class="xl" x={BL - 8} y={BT - 4} text-anchor="end">GWh</text>
+        {piles.map(p => (
+          <g class="pile" data-tip={p.tip}>
+            <rect class="hit" x={p.x - bw * 0.14} y={BT} width={bw} height={BH - BT - BB} />
+            {p.seg.map(s => <rect x={p.x} y={s.y} width={p.w} height={s.h} rx="2" style={`fill:${s.f.couleur}`} />)}
+            {(p.a % 5 === 0 || p.a === prodDernier) && <text class="xl" x={p.x + p.w / 2} y={BH - 10} text-anchor="middle">{p.a}</text>}
+          </g>
+        ))}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{FILIERES.filter(f => prodFiliere(f) > 0).map(f => <li><i style={`background:${f.couleur}`}></i>{f.label}</li>)}</ul>
+
+    <h3>Les objectifs 2030 du plan climat, filière par filière</h3>
+    <p class="mut">Production {prodDernier} (barre) et objectif 2030 (drapeau). Le plan climat vise {gwh(enrObjectifTotal(2030))} d'énergies renouvelables en 2030 et {gwh(enrObjectifTotal(2050))} en 2050, en misant surtout sur le solaire : {gwh(enrObjectif(FILIERES.find(f => f.id === 'Solaire'), 2030))} en 2030, contre {gwh(pvGwh)} aujourd'hui ({fmt(pv.n.at(-1))} installations photovoltaïques, {dec(pv.mw.at(-1), 0)} MW).</p>
+    <div class="ob box-rel">
+      {rowsEnr.map(r => (
+        <div class="ob-row" data-tip={`<b>${r.f.label}</b><br>${prodDernier} : ${gwh(r.now)}<br>Objectif 2030 : ${gwh(r.o30)} · 2050 : ${gwh(r.o50)}<br><small>${r.f.detail}</small>`}>
+          <span class="n">{r.f.label}</span>
+          <span class="t">
+            <b style={`width:${(Math.min(r.now, enrMax) / enrMax) * 100}%;background:${r.f.couleur}`}></b>
+            <i class="o30" style={`left:${(r.o30 / enrMax) * 100}%`}></i>
+          </span>
+          <span class="v">{r.now >= r.o30 ? 'atteint' : dec((r.now / r.o30) * 100, 0) + ' %'}<small>{fmt(r.now)} / {fmt(r.o30)} GWh</small></span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="normandie"><div class="w">
+    <h2>Parmi les {essaims[0].n} intercommunalités normandes en {cmp.annee}<Source ids={['orecan']} /></h2>
+    <p class="mut">Chaque point est une intercommunalité de Normandie, placée selon sa valeur par habitant. Seine-Eure est en jaune, le trait vertical marque la médiane. Survolez un point pour voir de quelle intercommunalité il s'agit.</p>
+    <div class="seg petit es-indic" role="group" aria-label="Indicateur">{essaims.map((e, i) => <button type="button" data-v={e.id} aria-pressed={String(i === 0)}>{e.label}</button>)}</div>
+    <div class="es box-rel">
+      {essaims.map((e, i) => (
+        <div class="es1" data-i={e.id} hidden={i !== 0}>
+          <p class="es-txt"><b>{e.label} : {vf(e, e.nous.x)} à Seine-Eure</b>, {e.rang === 1 ? 'la valeur la plus élevée' : `${e.rang}ᵉ valeur la plus élevée`} sur {e.n} (médiane : {vf(e, e.med)}). <span class="mut">{e.detail}</span></p>
+          <svg viewBox={`0 ${e.haut} ${EW} ${EH - e.haut}`} role="img" aria-label={`${e.label} des ${e.n} intercommunalités normandes ; Seine-Eure : ${vf(e, e.nous.x)}, médiane ${vf(e, e.med)}`}>
+            <line class="axe" x1={EL} x2={EW - ER} y1={EAX} y2={EAX} />
+            {e.ticks.map(t => <g><line class="tk" x1={t.x} x2={t.x} y1={EAX} y2={EAX + 6} /><text class="xl" x={t.x} y={EAX + 24} text-anchor="middle">{dec(t.t, 1)}</text></g>)}
+            <line class="med" x1={e.xmed} x2={e.xmed} y1={e.haut + 12} y2={EAX} />
+            <text class="xl" x={e.xmed + 6} y={e.haut + 22}>médiane {vf(e, e.med)}</text>
+            {e.placés.map(p => (
+              <g class:list={['ag', { nous: p.siren === SIREN }]} data-tip={`<b>${nomCourt(p.nom)}</b><br>${vf(e, p.x)}<br>${fmt(p.pop)} habitants`}>
+                <circle cx={p.cx.toFixed(1)} cy={p.cy.toFixed(1)} r="7" />
+              </g>
+            ))}
+            <text class="lab" x={e.nous.cx} y={e.nous.cy - 14} text-anchor="middle">Seine-Eure</text>
+          </svg>
+          <p class="sm mut">{e.unite}</p>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Les territoires avec de grandes usines (Le Havre, Port-Jérôme) ou une autoroute très fréquentée émettent beaucoup plus par habitant : la comparaison dit autant la géographie économique que les efforts de chacun. Trois intercommunalités à cheval sur une autre région, dont les données sont partielles, sont écartées.</p>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">L'ORECAN est l'observatoire régional de l'énergie et du climat de Normandie, porté par la Région, l'État et l'ADEME. Atmo Normandie y calcule l'inventaire des consommations et des émissions (version 4.2.1), Biomasse Normandie celui des énergies renouvelables. Les chiffres ont été relevés dans son outil d'export le 14 décembre 2026 (fichier <a href="https://github.com/julienvey/seine-eure-data/blob/main/src/data/climat.json">climat.json</a> du dépôt). Les objectifs viennent de la stratégie du plan climat-air-énergie territorial (PCAET) de l'agglo, adopté en {pcaet.adopte}.</p>
+    <ul class="sm mut notes">
+      <li>Toutes les années sont calculées sur le périmètre actuel de l'agglo (60 communes, y compris le secteur de Gaillon) : l'évolution n'est pas faussée par l'élargissement de 2021. Les valeurs « par habitant » utilisent la population municipale de l'INSEE ({fmt(pop)} habitants).</li>
+      <li>Format PCAET : les émissions de l'électricité et des réseaux de chaleur sont comptées chez celui qui les consomme ; le CO2 du bois et des biocarburants n'est pas compté. Les émissions de l'autoroute et des poids lourds de passage sont comptées sur le territoire qu'ils traversent.</li>
+      <li>Le plan climat a été chiffré en {REF} sur une version plus ancienne de l'inventaire ({fmt(pcaet.diag2015.conso)} GWh et {fmt(pcaet.diag2015.ges)} kt CO2e). L'inventaire actuel recalcule {REF} à {gwh(total('conso', REF))} et {kt(total('ges', REF))} : les objectifs sont donc appliqués en pourcentage, comme le plan les formule.</li>
+      <li>Production renouvelable : quand une filière compte moins de trois installations, l'ORECAN masque les chiffres (secret statistique). C'est le cas du biogaz avant 2023, compté ici pour zéro.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.xl,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.grid{stroke:var(--line)}
+.hit{fill:transparent;cursor:pointer}
+.val{font-size:14px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+/* Flux */
+.lien{fill:none;stroke-opacity:.45;cursor:pointer;transition:stroke-opacity .15s}
+.fl svg.focus .lien{stroke-opacity:.08}
+.fl svg.focus .lien.on{stroke-opacity:.75}
+.lien:hover{stroke-opacity:.75}
+.nd{cursor:pointer}
+.nd-s{fill:var(--ink)}
+.nd text{font-size:15px;fill:var(--ink)}
+.nd .nm{font-weight:700}
+.nd .vl{fill:var(--mut);font-variant-numeric:tabular-nums}
+/* Trajectoire */
+.futur{fill:var(--soft)}
+.couche{stroke:var(--bg);stroke-width:1.5}
+.trajl{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 5}
+.cib circle:first-child{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.lab-c{font-size:13px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.col{fill:transparent;cursor:pointer}
+.col:hover{fill:var(--ink);fill-opacity:.06}
+/* Secteurs */
+.sc{display:grid;gap:8px;max-width:900px;margin-top:12px}
+.sc-row,.sc-ech{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3em;gap:12px;align-items:center}
+.sc-row{padding:4px 0;border-radius:8px}
+.sc-row:hover{background:var(--soft)}
+.sc-row .n{display:flex;flex-direction:column;font-weight:700;line-height:1.25}
+.sc-row .n small{font-weight:500;color:var(--mut);font-size:13px}
+.sc-row .t{position:relative;height:26px;background:var(--soft);border-radius:6px}
+.sc-row .t b{position:absolute;inset:0 auto 0 0;border-radius:6px}
+.sc-row .cent,.leg-sc .k.cent{position:absolute;top:-4px;bottom:-4px;border-left:2px dotted var(--mut)}
+.sc-row .o30{position:absolute;top:-6px;bottom:-6px;border-left:3px solid var(--red)}
+.sc-row .o30::after{content:'';position:absolute;top:0;left:0;border:6px solid transparent;border-left:9px solid var(--red);border-right:0}
+.sc-row .o30 em{position:absolute;bottom:100%;left:4px;font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
+.sc-row .o50{position:absolute;top:2px;bottom:2px;border-left:2px solid var(--ink);opacity:.6}
+.sc-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.sc-row.tot{margin-top:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sc-ech .t{position:relative;height:18px}
+.sc-ech em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--mut)}
+.leg-sc .k{display:inline-block;width:0;height:14px;margin:0 6px -2px 14px;position:relative}
+.leg-sc .k:first-child{margin-left:0}
+.leg-sc .k.o30{border-left:3px solid var(--red)}
+.leg-sc .k.o50{border-left:2px solid var(--ink);opacity:.6}
+.leg-sc .k.cent{position:relative;top:auto;bottom:auto}
+/* Renouvelables */
+.pile{cursor:pointer}
+.pile:hover .hit{fill:var(--ink);fill-opacity:.05}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:10px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+h3{margin-top:36px}
+.ob{display:grid;gap:8px;max-width:900px;margin-top:12px}
+.ob-row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 7.5em;gap:12px;align-items:center;padding:4px 0;border-radius:8px}
+.ob-row:hover{background:var(--soft)}
+.ob-row .n{font-weight:700}
+.ob-row .t{position:relative;height:24px;background:var(--soft);border-radius:6px}
+.ob-row .t b{position:absolute;inset:0 auto 0 0;border-radius:6px}
+.ob-row .o30{position:absolute;top:-5px;bottom:-5px;border-left:3px solid var(--red)}
+.ob-row .o30::after{content:'';position:absolute;top:0;left:0;border:6px solid transparent;border-left:9px solid var(--red);border-right:0}
+.ob-row .v{text-align:right;font-weight:800;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.ob-row .v small{font-weight:500;font-size:12px;color:var(--mut)}
+/* Essaim */
+.es-indic{margin:14px 0 4px}
+.es-txt{margin:12px 0 0}
+.es .axe{stroke:var(--line);stroke-width:2}
+.es .tk{stroke:var(--line)}
+.es text.xl{font-size:15px}
+.es .med{stroke:var(--ink);stroke-dasharray:4 4;stroke-width:1.5}
+.ag circle{fill:#9dc8f7;stroke:var(--bg);stroke-width:1.5;cursor:pointer}
+.ag:hover circle{fill:#1757ac}
+.ag.nous circle{fill:var(--y);stroke:var(--ink);stroke-width:2}
+.es .lab{font-size:16px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.sc-row,.sc-ech{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.6em}.ob-row{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 6.5em}}
+@media(prefers-reduced-motion:reduce){.lien{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// Bascule entre deux graphiques (énergie / émissions) d'une même section.
+const bascule = (sel, cibles, attr = 'q') => segment(document.querySelector(sel), v => {
+  document.querySelectorAll(cibles).forEach(el => {
+    const ok = el.dataset[attr] === v;
+    if (el.tagName === 'svg') el.style.display = ok ? '' : 'none'; else el.hidden = !ok;
+  });
+});
+bascule('.fl-q', '.fl1');
+bascule('.tr-q', '.tr1');
+bascule('.sc-q', '.sc1');
+bascule('.es-indic', '.es1', 'i');
+
+// Flux : survoler une énergie ou un secteur met ses rubans en avant.
+for (const svg of document.querySelectorAll('.fl1')) {
+  svg.addEventListener('pointerover', e => {
+    const n = e.target.closest('.nd, .lien');
+    svg.classList.toggle('focus', !!n);
+    if (!n) return;
+    svg.querySelectorAll('.lien').forEach(l => l.classList.toggle('on', n.classList.contains('lien') ? l === n : (n.dataset.e ? l.dataset.e === n.dataset.e : l.dataset.s === n.dataset.s)));
+  });
+  svg.addEventListener('pointerleave', () => svg.classList.remove('focus'));
+}
+</script>
