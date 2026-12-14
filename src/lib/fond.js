@@ -71,11 +71,26 @@ export function fondDeCarte(root, svg, P) {
         im.setAttribute('x', X0.toFixed(2)); im.setAttribute('y', Y0.toFixed(2));
         im.setAttribute('width', (X1 - X0 + 0.4).toFixed(2)); im.setAttribute('height', (Y1 - Y0 + 0.4).toFixed(2));
         im.setAttribute('preserveAspectRatio', 'none'); im.setAttribute('class', 'fond-tuile');
-        im.setAttribute('href', urlTuile(c, zz, x, y));
         im.dataset.z = zz; im.style.opacity = '0'; im.style.transition = 'opacity .25s';
         attente++;
-        const fini = ok => { im.style.opacity = ok ? '1' : '0'; if (--attente <= 0) nettoyer(); };
-        im.addEventListener('load', () => fini(true)); im.addEventListener('error', () => fini(false));
+        // Certaines requêtes de tuiles restent bloquées sans jamais répondre (ni « load » ni « error ») :
+        // au bout de 2,5 s sans réponse, ou après une erreur, on relance la tuile avec une adresse
+        // légèrement différente, jusqu'à 3 fois.
+        const url = urlTuile(c, zz, x, y);
+        let essais = 0, fait = false, chrono = 0;
+        const fini = ok => { if (fait) return; fait = true; clearTimeout(chrono); im.style.opacity = ok ? '1' : '0'; if (--attente <= 0) nettoyer(); };
+        const relancer = () => {
+          clearTimeout(chrono);
+          if (fait || !im.isConnected) return;
+          if (essais >= 3) return fini(false);
+          essais++;
+          im.setAttribute('href', `${url}&r=${essais}`);
+          chrono = setTimeout(relancer, 2500 * (essais + 1));
+        };
+        im.addEventListener('load', () => { im.style.opacity = '1'; fini(true); });
+        im.addEventListener('error', () => setTimeout(relancer, 300));
+        im.setAttribute('href', url);
+        chrono = setTimeout(relancer, 2500);
         g.append(im); tuiles.set(cle, im);
       }
       return true;
