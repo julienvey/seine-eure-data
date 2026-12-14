@@ -15,7 +15,12 @@ function style() {
   const s = document.createElement('style'); s.id = 'fond-style';
   s.textContent = `
 .fond-on svg path.n{display:none}
-.fond-on svg path:not(.n){fill-opacity:.55!important}
+.fond-on svg path:not(.n){fill-opacity:.8!important}
+.fond-plan svg g.fond-tuiles{filter:grayscale(.65) contrast(.92) brightness(1.06)}
+.fond-plan svg path:not(.n){fill-opacity:.82!important}
+.fond-sat svg g.fond-tuiles{filter:brightness(.78) saturate(.85)}
+.fond-sat svg path:not(.n){fill-opacity:.86!important}
+.fond-on svg g.cm path,.fond-on svg g.cases path,.fond-on svg g.zones path,.fond-on svg g.gr path{stroke:#fff;stroke-opacity:.9}
 .fond-ui{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .fond-ui .btns{display:flex;background:#fff;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.25);overflow:hidden}
 .fond-ui button{font:inherit;font-size:13px;border:0;background:#fff;color:#222;padding:7px 11px;cursor:pointer}
@@ -23,6 +28,7 @@ function style() {
 .fond-ui button[aria-pressed=true]{background:#14171c;color:#fff}
 .fond-ui .attr{font-size:11px;background:rgba(255,255,255,.8);padding:1px 5px;border-radius:4px;color:#333;display:none}
 .fond-on .fond-ui .attr{display:block}
+.fond-sat .zoom-hint{color:#fff;text-shadow:0 0 3px #000}
 .fond-tuile{image-rendering:auto}`;
   document.head.append(s);
 }
@@ -122,6 +128,7 @@ export function fondDeCarte(root, svg, P) {
     try { localStorage.setItem('fond', k); } catch {}
     boutons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === k)));
     root.classList.toggle('fond-on', k !== 'simple');
+    root.classList.toggle('fond-plan', k === 'plan'); root.classList.toggle('fond-sat', k === 'sat');
     for (const im of tuiles.values()) im.remove();
     tuiles = new Map();
     if (k !== 'simple') maj();
