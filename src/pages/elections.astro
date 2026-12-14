@@ -250,6 +250,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px s
 .carte-el path[data-code].survol,.carte-el a:focus path{stroke:#1f6fe5;stroke-width:3.5px}
 @media(max-width:700px){.carte-el{height:auto}.carte-el svg{height:auto}}
 .legende-carte{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+.legende-carte :global(i.grad){width:160px;height:10px;border-radius:5px;margin:0}
 .legende-carte :global(i){display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .carte-ind{margin:10px 0}
 .listes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-top:16px}
@@ -343,6 +344,7 @@ if (ed) {
     return `<div class="ligne"><div class="nom">${nom}</div><div class="gens" role="img" aria-label="${desc}">${html}</div></div>`;
   };
 
+  const tete = c => (c?.blocs ? B.reduce((a, b) => (c.blocs[b.id] > c.blocs[a.id] ? b : a), B[0]) : null);
   const rendre = () => {
     const s = D.scrutins.find(x => x.id === sel.value);
     const blocsOk = s.type !== 'muni';
@@ -364,7 +366,6 @@ if (ed) {
     const cs = s.communes, vals = Object.values(cs).map(c => c.part).filter(v => v != null).sort((a, b) => a - b);
     const lo = vals[0], hi = vals.at(-1);
     const couleurPart = v => SEQ[Math.min(SEQ.length - 1, Math.floor(((v - lo) / (hi - lo || 1)) * SEQ.length))];
-    const tete = c => (c?.blocs ? B.reduce((a, b) => (c.blocs[b.id] > c.blocs[a.id] ? b : a), B[0]) : null);
     const vueT = vue === 'tete';
     svg.querySelectorAll('path[data-code]').forEach(p => {
       const c = cs[p.dataset.code];
@@ -374,7 +375,7 @@ if (ed) {
       const presents = new Set(Object.values(cs).map(c => tete(c).id));
       legC.innerHTML = B.filter(b => presents.has(b.id)).map(b => `<span><i style="background:${b.couleur}"></i>${b.label}</span>`).join('')
         + (blocsOk ? '' : '<span>· Aux municipales, d\'après la nuance des listes ; les listes sans étiquette sont en « Divers et listes locales ».</span>');
-    } else legC.innerHTML = `<span>Participation : ${pc(lo)}</span>${SEQ.map(c => `<i style="background:${c};margin:0"></i>`).join('')}<span>${pc(hi)}</span><span>· Agglo : ${pc(s.agglo.part)}</span>`;
+    } else legC.innerHTML = `<span>Participation</span><span>${pc(lo)}</span><i class="grad" style="background:linear-gradient(90deg,${SEQ.join(',')})"></i><span>${pc(hi)}</span><span>· Agglo : ${pc(s.agglo.part)}</span>`;
     const manque = Object.keys(D.noms).length - Object.keys(cs).length;
     if (manque > 0) legC.innerHTML += `<span><i style="background:var(--nb);border:1px solid var(--line)"></i>Pas de vote à ce scrutin (${manque} communes)</span>`;
     svg._s = s;
