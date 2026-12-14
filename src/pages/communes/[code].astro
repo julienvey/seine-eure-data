@@ -7,6 +7,7 @@ import Source from '../../components/Source.astro';
 import { parCode, periodePoa } from '../../lib/urbanisme.js';
 import { prixCommune, prix as prixEau, ANS_PRIX, serpn } from '../../lib/eau.js';
 import { municipales } from '../../lib/elections.js';
+import { parCode as inondParCode, STATUTS as STATUTS_INOND } from '../../lib/inondation.js';
 import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -32,11 +33,13 @@ const pc = v => dec(v, 0) + ' %';
 const urb = parCode[c.code];
 const eauP = prixCommune(c.code) && !serpn.has(c.code) ? prixEau(c.code, ANS_PRIX.at(-1)) : null;
 const muni = municipales?.communes?.[c.code];
+const ino = inondParCode[c.code];
 // Passerelles vers les pages thématiques, avec la commune mise en avant (?commune=code).
 const themes = [
   urb && { t: 'Urbanisme', u: `/urbanisme/?commune=${c.code}#communes`, d: `${pc(urb.part.urbaine)} de la commune est classée en zone urbaine${urb.g.urbaniser >= 0.5 ? `, ${fmt(Math.round(urb.g.urbaniser))} ha sont à urbaniser` : ''}${urb.log ? `. Le PLUiH prévoit ${fmt(urb.log.n)} logements (${periodePoa}).` : '.'}` },
   eauP != null && { t: 'Eau', u: `/eau/?commune=${c.code}#prix`, d: `${dec(eauP, 2)} € le m³ en ${ANS_PRIX.at(-1)}, ${eauP > 3 ? 'tout-à-l\'égout compris' : 'eau potable seule (pas de tout-à-l\'égout)'}.` },
   muni && { t: 'Élections', u: `/elections/?commune=${c.code}#participation`, d: `Municipales ${municipales.annee} : ${muni.part != null ? dec(muni.part * 100) + ' % de participation, ' : ''}${muni.listes ? muni.listes + ' liste' + (muni.listes > 1 ? 's' : '') : ''}. Sa participation à chaque scrutin depuis 1999.` },
+  ino && { t: 'Risque inondation', u: `/inondation/?commune=${c.code}#communes`, d: `${ino.absent ? 'Aucun risque d\'inondation recensé' : STATUTS_INOND.find(s => s.id === ino.statut).label}${ino.ppr.length ? ' (' + ino.ppr.map(p => p.bassin.nom).join(', ') + ')' : ''}. ${ino.n ? ino.n + ' arrêté' + (ino.n > 1 ? 's' : '') + ' de catastrophe naturelle pour inondation depuis 1983.' : 'Aucun arrêté de catastrophe naturelle pour inondation.'}` },
 ].filter(Boolean);
 const links = [
   ['Dossier complet INSEE', `https://www.insee.fr/fr/statistiques/2011101?geo=COM-${c.code}`],

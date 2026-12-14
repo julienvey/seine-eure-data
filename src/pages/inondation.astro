@@ -1,0 +1,363 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { communes } from '../lib/data.js';
+import { BASSINS, STATUTS, lignes, parCode, nb, popSi, popTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, station } from '../lib/inondation.js';
+
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const quand = d => `${MOIS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const libEv = e => `${quand(e[0])}${e[0].slice(0, 7) === '1999-12' ? ' (tempêtes)' : ''} : ${e[2] === 'N' ? 'remontée de nappe' : 'inondations et coulées de boue'}`;
+const pc = v => dec(v, 0) + ' %';
+const St = Object.fromEntries(STATUTS.map(s => [s.id, s]));
+const nPpri = nb(l => l.statut === 'ppri'), nRisque = nb(l => l.statut === 'risque'), nAucun = nb(l => l.statut === 'aucun');
+const popPpri = popSi(l => l.statut === 'ppri');
+const nTri = nb(l => l.tri);
+const nCat = nb(l => l.n > 0);
+const nCatHors99 = nb(l => l.ev.some(e => !e[0].startsWith('1999-12')));
+const an99 = ANNEES_EV.find(a => a.annee === 1999), an01 = ANNEES_EV.find(a => a.annee === 2001), an18 = ANNEES_EV.find(a => a.annee === 2018);
+const auPpri = lignes.filter(l => l.statut === 'ppri').reduce((s, l) => s + l.auHa, 0);
+const auTotal = lignes.reduce((s, l) => s + l.auHa, 0);
+const kpis = [
+  [`${nPpri} communes`, `sont couvertes par un plan de prévention des risques d'inondation (PPRI), soit ${pc((popPpri / popTotal) * 100)} des habitants de l'agglo`, 'hl'],
+  [`${nCatHors99} sur ${lignes.length}`, `ont été reconnues en catastrophe naturelle pour une inondation depuis ${ANNEES_EV[0].annee}, sans compter les tempêtes de décembre 1999 qui ont touché presque toutes les communes`],
+  [`${nTri}`, `communes sont dans le « territoire à risque important » de Rouen-Louviers-Austreberthe, la zone où l'État a cartographié les crues en priorité`],
+  [`${dec(qMax.q, 0)} m³/s`, `à Louviers lors de la crue de l'Eure en ${qMax.annee}, plus de ${dec(qMax.q / qMed, 1)} fois le débit annuel maximal habituel (${dec(qMed, 0)} m³/s)`],
+];
+
+// ---------- 1. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const tranche = n => (n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4);
+const TRANCHES = [
+  { label: 'aucun arrêté', couleur: 'var(--nb)' },
+  { label: '1 ou 2 arrêtés', couleur: '#d5e6f6' },
+  { label: '3 ou 4', couleur: '#92bde6' },
+  { label: '5 ou 6', couleur: '#4f93d3' },
+  { label: '7 ou plus', couleur: '#1b5ea8' },
+];
+const tipCommune = l => {
+  const b = [];
+  b.push(`<b>${l.nom}</b>`);
+  if (l.absent) b.push('Commune nouvelle : Géorisques n\'y recense aucun risque d\'inondation');
+  else b.push(`${sw(St[l.statut].couleur)}${St[l.statut].label}`);
+  for (const p of l.ppr) b.push(`${sw(p.bassin.couleur)}${p.bassin.nom}`);
+  if (l.tri) b.push('Dans le territoire à risque important de Rouen-Louviers');
+  if (l.nappe) b.push('Remontées de nappe possibles');
+  if (l.ev.length) {
+    const ev = [...l.ev].sort((a, c) => c[0].localeCompare(a[0]));
+    b.push(`<b>${l.n} arrêté${l.n > 1 ? 's' : ''} de catastrophe naturelle</b>`);
+    for (const e of ev.slice(0, 5)) b.push(`<small>${libEv(e)}</small>`);
+    if (ev.length > 5) b.push(`<small>et ${ev.length - 5} autre${ev.length > 6 ? 's' : ''}</small>`);
+  }
+  return b.join('<br>');
+};
+const cmunes = communes.map(c => {
+  const l = parCode[c.code];
+  return { code: c.code, nom: c.nom, d: path(c.geo), statut: l.statut, bassin: l.ppr[0]?.bassin.id || 'aucun', tr: tranche(l.n), tip: tipCommune(l) };
+});
+const MODES = [
+  { id: 'statut', label: 'Plans de prévention' },
+  { id: 'bassin', label: 'Les cours d’eau' },
+  { id: 'histoire', label: 'Catastrophes passées' },
+];
+
+// ---------- 2. Chronologie ----------
+const an0 = ANNEES_EV[0].annee, an1 = new Date().getFullYear();
+const chrono = [];
+for (let a = an0; a <= an1; a++) {
+  const o = ANNEES_EV.find(x => x.annee === a);
+  chrono.push({ a, crue: o ? o.crue.length : 0, nappe: o ? o.nappe.length : 0, o });
+}
+const chMax = Math.max(...chrono.map(c => c.crue + c.nappe));
+const tipAn = c => {
+  if (!c.o) return `<b>${c.a}</b><br>Aucune commune reconnue`;
+  const b = [`<b>${c.a}</b>`];
+  if (c.crue) b.push(`${sw('#1b5ea8')}${c.crue} commune${c.crue > 1 ? 's' : ''} : inondations et coulées de boue`);
+  if (c.nappe) b.push(`${sw('#8fc3c0')}${c.nappe} commune${c.nappe > 1 ? 's' : ''} : remontées de nappe`);
+  const noms = [...new Set([...c.o.crue, ...c.o.nappe])].sort((x, y) => x.localeCompare(y, 'fr'));
+  b.push(`<small>${noms.length > 9 ? noms.slice(0, 9).join(', ') + ' et ' + (noms.length - 9) + ' autres' : noms.join(', ')}</small>`);
+  return b.join('<br>');
+};
+
+// ---------- 3. Eure à Louviers ----------
+const GW = 1000, GH = 300, mg = { l: 46, r: 8, t: 14, b: 26 };
+const bw = (GW - mg.l - mg.r) / SERIE.length;
+const echelle = (cle, pas) => {
+  const max = Math.ceil(Math.max(...SERIE.map(s => s[cle])) / pas) * pas;
+  const y = v => mg.t + (GH - mg.t - mg.b) * (1 - v / max);
+  return { max, y, ticks: Array.from({ length: max / pas + 1 }, (_, i) => i * pas) };
+};
+const ECH = { q: echelle('q', 25), h: echelle('h', 0.5) };
+const tipSerie = (s, cle) => {
+  const m = +s.mois.slice(5, 7);
+  const b = [`<b>${s.annee}</b>`];
+  b.push(cle === 'q' ? `Débit maximal : ${dec(s.q, 0)} m³/s` : `Hauteur maximale : ${dec(s.h, 2)} m`);
+  if (cle === 'q') b.push(`<small>relevé en ${MOIS[m - 1]}</small>`);
+  if (s.catnat) b.push(`<small>${sw('#c8503c')}Louviers reconnue en catastrophe naturelle cette année-là</small>`);
+  return b.join('<br>');
+};
+
+// ---------- 4. Commune par commune ----------
+const TRI = [
+  { id: 'arretes', label: 'Plus d’arrêtés', f: l => -l.n },
+  { id: 'pop', label: 'Plus peuplées', f: l => -l.population },
+  { id: 'nom', label: 'A à Z', f: l => 0 },
+];
+const ordres = Object.fromEntries(TRI.map(t => {
+  const o = [...lignes].sort((a, b) => t.f(a) - t.f(b) || a.nom.localeCompare(b.nom, 'fr'));
+  return [t.id, Object.fromEntries(o.map((l, i) => [l.code, i]))];
+}));
+const nMax = Math.max(...lignes.map(l => l.nCrues + l.nNappes));
+const FILTRES = [{ id: 'tous', label: 'Toutes' }, { id: 'ppri', label: 'Avec un PPRI' }, { id: 'risque', label: 'Sans plan' }, { id: 'aucun', label: 'Sans risque' }];
+
+// ---------- 5. Plans de prévention ----------
+const plans = BASSINS.map(b => ({ ...b, communes: lignes.filter(l => l.ppr.some(p => p.bassin.id === b.id)), maj: lignes.flatMap(l => l.ppr).filter(p => p.bassin.id === b.id).map(p => p.maj).sort().at(-1) }));
+const nRev = nb(l => l.revision);
+const multi = lignes.filter(l => l.ppr.length > 1);
+const decennies = [an0, ...[1990, 2000, 2010, 2020].filter(a => a > an0)];
+const dfr = s => s.split('-').reverse().join('/');
+---
+<Base title="Risque inondation · Seine-Eure en données" description={`Les inondations de la Seine, de l'Eure, de l'Iton et de l'Andelle dans l'agglomération Seine-Eure : plans de prévention, communes touchées depuis ${an0}, crues de l'Eure à Louviers depuis 1971.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{nPpri} communes sur {lignes.length} sont couvertes par un plan de prévention des inondations</h1>
+    <p class="mut">L'agglo est bâtie sur quatre rivières : la Seine, l'Eure, l'Iton et l'Andelle. Les inondations y arrivent surtout par débordement des cours d'eau en hiver, par remontée de nappe quand la craie sature, ou par ruissellement après un orage. L'État dresse pour chaque commune la liste des risques, des plans de prévention qui limitent la construction en zone inondable, et reconnaît les catastrophes naturelles après coup.<Source ids={['georisques', 'hubeau']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Quelles communes sont exposées<Source ids={['georisques']} /></h2>
+    <p class="mut">Trois façons de lire la même carte : le statut réglementaire de chaque commune, le cours d'eau dont elle dépend, et le nombre d'arrêtés de catastrophe naturelle pour inondation qu'elle a déjà obtenus. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
+    <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
+    <div class="ca box-rel" data-mode="statut" data-w={W} data-h={H}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du risque inondation par commune">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} d={c.d} data-tip={c.tip} /></a>)}</g>
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+      <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg" data-m="statut">{STATUTS.map(s => <li><i style={`background:${s.couleur}`}></i>{s.label} · {nb(l => l.statut === s.id)}</li>)}</ul>
+    <ul class="leg" data-m="bassin" hidden>{BASSINS.filter(b => nb(l => l.ppr[0]?.bassin.id === b.id)).map(b => <li><i style={`background:${b.couleur}`}></i>{b.nom} · {nb(l => l.ppr[0]?.bassin.id === b.id)}</li>)}<li><i style="background:var(--nb);box-shadow:inset 0 0 0 1px var(--line)"></i>Sans PPRI</li></ul>
+    <ul class="leg" data-m="histoire" hidden>{TRANCHES.map((t, i) => <li><i style={`background:${t.couleur};box-shadow:inset 0 0 0 1px var(--line)`}></i>{t.label} · {nb(l => (l.n === 0 ? 0 : l.n <= 2 ? 1 : l.n <= 4 ? 2 : l.n <= 6 ? 3 : 4) === i)}</li>)}</ul>
+    <p class="sm mut">Les communes sont colorées en entier : la carte ne dit pas quelle partie de la commune est inondable. {multi.length} communes sont dans deux plans ({multi.map(l => l.nom).join(', ')}) : la carte montre le premier. {nAucun} communes n'ont aucun risque d'inondation recensé. Données Géorisques relevées le {dfr(releve)}.</p>
+  </div></section>
+
+  <section id="chronologie"><div class="w">
+    <h2>Les années où l'eau est montée<Source ids={['georisques']} /></h2>
+    <p class="mut">Chaque barre compte les communes de l'agglo reconnues en catastrophe naturelle pour une inondation dont l'événement commence cette année-là. Le pic de {an99.annee} correspond aux tempêtes de fin décembre, qui ont touché presque toutes les communes d'un coup ; {an01.annee} est la grande crue de la Seine et de l'Eure ({an01.crue.length} communes), suivie en {an18.annee} d'une crue de la Seine ({an18.crue.length} communes).</p>
+    <div class="ch box-rel" role="img" aria-label="Communes reconnues en catastrophe naturelle pour inondation, par année">
+      <div class="ch-b">
+        {chrono.map(c => (
+          <div class="ch-c" data-tip={tipAn(c)}>
+            <span class="ch-t" style={`height:${((c.crue + c.nappe) / chMax) * 100}%`}>
+              {c.nappe > 0 && <b class="n" style={`height:${(c.nappe / (c.crue + c.nappe)) * 100}%`}></b>}
+              {c.crue > 0 && <b class="c" style={`height:${(c.crue / (c.crue + c.nappe)) * 100}%`}></b>}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div class="ch-x">{decennies.map(a => <span style={`left:${((a - an0) / chrono.length) * 100}%`}>{a}</span>)}</div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style="background:#1b5ea8"></i>Inondations et coulées de boue</li><li><i style="background:#8fc3c0"></i>Remontées de nappe</li><li class="mut">· maximum : {chMax} communes en une année</li></ul>
+    <p class="sm mut">Un arrêté de catastrophe naturelle ne mesure pas la gravité des dégâts : il dit seulement qu'un événement a été reconnu dans la commune. Les arrêtés d'été (juillet, août) correspondent en général à des orages et du ruissellement, pas à des crues de rivière. Avant {an0}, les arrêtés ne sont pas dans la base.</p>
+  </div></section>
+
+  <section id="eure"><div class="w">
+    <h2>L'Eure à Louviers : la plus forte crue de chaque année depuis 1971<Source ids={['hubeau']} /></h2>
+    <p class="mut">La station de mesure de Louviers (Eure) relève le niveau et le débit depuis plus de cinquante ans. Chaque barre est le maximum de l'année. Les barres rouges sont les années où Louviers a obtenu un arrêté de catastrophe naturelle. La crue de {qMax.annee} reste la plus forte ({dec(qMax.q, 0)} m³/s, {dec(hMax.h, 2)} m à l'échelle de la station), devant celles de 1995 et de 2000 ; la plus forte depuis est celle de février 2025 ({dec(SERIE.find(s => s.annee === 2025).q, 0)} m³/s).</p>
+    <div class="seg petit eu-mode" role="group" aria-label="Grandeur affichée">
+      <button type="button" data-v="q" aria-pressed="true">Débit (m³/s)</button>
+      <button type="button" data-v="h" aria-pressed="false">Hauteur d'eau (m)</button>
+    </div>
+    <div class="eu box-rel" data-mode="q">
+      <svg viewBox={`0 0 ${GW} ${GH}`} role="img" aria-label="Débit et hauteur maximaux annuels de l'Eure à Louviers depuis 1971" style="width:100%;height:auto;aspect-ratio:1000/300;display:block">
+        {['q', 'h'].map(cle => (
+          <g class={`g-${cle}`}>
+            {ECH[cle].ticks.map(t => (
+              <g><line x1={mg.l} x2={GW - mg.r} y1={ECH[cle].y(t)} y2={ECH[cle].y(t)} class="grid" /><text x={mg.l - 6} y={ECH[cle].y(t) + 4} text-anchor="end" class="ax">{cle === 'q' ? t : dec(t, 1)}</text></g>
+            ))}
+            {SERIE.map((s, i) => (
+              <rect x={mg.l + i * bw + 1} y={ECH[cle].y(s[cle])} width={Math.max(1, bw - 2)} height={ECH[cle].y(0) - ECH[cle].y(s[cle])} class={s.catnat ? 'cat' : ''} data-tip={tipSerie(s, cle)} />
+            ))}
+          </g>
+        ))}
+        {SERIE.filter(s => s.annee % 10 === 0).map(s => <text x={mg.l + (s.annee - SERIE[0].annee) * bw + bw / 2} y={GH - 8} text-anchor="middle" class="ax">{s.annee}</text>)}
+        <line x1={mg.l} x2={GW - mg.r} y1={ECH.q.y(0)} y2={ECH.q.y(0)} class="base" />
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style="background:#6e9fcf"></i>Plus forte crue de l'année</li><li><i style="background:#c8503c"></i>Année avec arrêté de catastrophe naturelle à Louviers</li></ul>
+    <p class="sm mut">Chiffres de la station {station}, maxima mensuels du réseau Hydroportail agrégés par année : les valeurs de 2026 vont jusqu'à {dfr(releve)}. La hauteur est celle lue sur l'échelle de la station, pas une altitude. Les débits récents sont des données brutes, non encore validées.</p>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Commune par commune<Source ids={['georisques']} /></h2>
+    <p class="mut">Pour chaque commune, le nombre d'arrêtés de catastrophe naturelle pour inondation depuis {an0} : en bleu foncé les inondations et coulées de boue, en bleu-vert les remontées de nappe. L'ordre peut changer, et le filtre isole les communes selon leur statut.</p>
+    <div class="seg petit co-tri" role="group" aria-label="Ordre des communes">{TRI.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
+    <div class="seg petit co-f" role="group" aria-label="Statut des communes">{FILTRES.map((f, i) => <button type="button" data-v={f.id} aria-pressed={String(i === 0)}>{f.label}</button>)}</div>
+    <div class="co box-rel">
+      <div class="co-liste">
+        {lignes.map(l => (
+          <div class="co-row" data-cible={l.code} data-statut={l.statut} style={`order:${ordres.arretes[l.code]}`} data-ordres={JSON.stringify(Object.fromEntries(TRI.map(t => [t.id, ordres[t.id][l.code]])))} data-tip={tipCommune(l)}>
+            <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
+            <span class="t"><b class="c" style={`width:${(l.nCrues / nMax) * 100}%`}></b><b class="n" style={`width:${(l.nNappes / nMax) * 100}%`}></b></span>
+            <span class="v"><i style={`background:${St[l.statut].couleur}`} title={St[l.statut].label}></i>{l.n}</span>
+          </div>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style="background:#1b5ea8"></i>Inondations et coulées de boue</li><li><i style="background:#8fc3c0"></i>Remontées de nappe</li>{STATUTS.map(s => <li><i class="pt" style={`background:${s.couleur}`}></i>{s.label}</li>)}</ul>
+  </div></section>
+
+  <section id="plans"><div class="w">
+    <h2>Six plans de prévention, un par vallée<Source ids={['georisques']} /></h2>
+    <p class="mut">Un PPRI découpe le territoire en zones. Dans la zone d'interdiction (verte ou rouge selon le plan), on ne construit plus. En zone bleue, on peut construire à condition de respecter des prescriptions (planchers surélevés, pas de sous-sol…). La zone jaune est hors de l'aléa mais encadrée. {nRev > 0 ? `Deux plans, l'Eure aval et la boucle de Poses, sont en cours de révision (révisions enregistrées en août 2026 dans la base nationale).` : ''}</p>
+    <div class="plans">
+      {plans.map(p => (
+        <article style={`--c:${p.couleur}`}>
+          <h3>{p.nom}</h3>
+          <p class="sm mut">{p.cours}</p>
+          <p class="big">{p.communes.length} <small>commune{p.communes.length > 1 ? 's' : ''} · {fmt(p.communes.reduce((s, l) => s + l.population, 0))} habitants</small></p>
+          <p class="sm">{p.communes.map((l, i) => <><a href={href(`/communes/${l.code}/`)}>{l.nom}</a>{i < p.communes.length - 1 ? ', ' : ''}</>)}</p>
+          <p class="sm mut">Interdiction : {p.interdit}. Mis à jour au registre national le {dfr(p.maj)}{p.communes.some(l => l.revision) ? ' ; révision en cours' : ''}.</p>
+        </article>
+      ))}
+    </div>
+    <Voir>Les plans de prévention pèsent sur ce qui peut être construit : voir <a href={href('/urbanisme/#urbaniser')}>les terres à urbaniser</a>. {fmt(auPpri)} des {fmt(auTotal)} hectares classés à urbaniser se trouvent dans une commune couverte par un PPRI, mais pas forcément en zone inondable : la carte du plan commune par commune ne permet pas de les croiser plus finement. Pour les habitants, <a href={href('/population/#classement')}>la population de chaque commune</a> et <a href={href('/immobilier/#classement')}>les prix de l'immobilier</a>.</Voir>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>Statut, plans de prévention, atlas et territoire à risque important : base GASPAR du ministère de la Transition écologique, via l'API Géorisques, relevée le {dfr(releve)}. « Risque reconnu sans plan » veut dire que la commune figure dans la liste officielle des communes à risque d'inondation (arrêté du préfet) sans PPRI approuvé ; ce n'est pas une absence de protection, certaines n'ont qu'un atlas des zones inondables ou une cartographie d'information.</li>
+      <li>Les arrêtés de catastrophe naturelle sont ceux publiés au Journal officiel pour « inondations et/ou coulées de boue » ou « inondations, remontée de nappe ». Les arrêtés de fin décembre 1999 sont ceux des grandes tempêtes, qui ont touché presque tout le pays. Une même catastrophe peut donner plusieurs arrêtés pour une commune : le nombre ne mesure donc pas le nombre d'inondations différentes. Les arrêtés « mouvement de terrain » ne sont pas comptés.</li>
+      <li>Débits et hauteurs : Hub'Eau (API Hydrométrie), station de Louviers sur l'Eure, maximum des relevés mensuels de chaque année. Les stations de la Seine à Pont-de-l'Arche et à Poses sont récentes (depuis 2013 et 2018) : trop courtes pour cette comparaison.</li>
+      <li>Ce que la page ne dit pas : le nombre d'habitants ou de bâtiments réellement en zone inondable. Les cartes de zones (zones d'aléa des PPRI, enveloppes du territoire à risque important) existent sur Géorisques mais ne sont pas encore reprises ici. Les chiffres « habitants » et « hectares » ci-dessus comptent des communes entières.</li>
+      <li>Les Trois Lacs (commune nouvelle de 2016) n'a pas d'entrée dans la base GASPAR : elle est classée « aucun risque recensé », ce qui peut ne pas refléter les risques de ses anciennes communes.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:10px 0 0;font-size:14px}
+.leg[hidden]{display:none}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.leg i.pt{border-radius:50%}
+/* Carte */
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.cm-g .cm:hover{stroke:var(--ink);stroke-width:2.5px}
+.ca[data-mode=statut] .cm.s-ppri{fill:#1d6fa5}
+.ca[data-mode=statut] .cm.s-risque{fill:#9cc4e8}
+.ca[data-mode=statut] .cm.s-aucun{fill:#d7dce1}
+.ca[data-mode=bassin] .cm{fill:var(--nb)}
+.ca[data-mode=bassin] .cm.b-eure-aval{fill:#1d6fa5}
+.ca[data-mode=bassin] .cm.b-eure-moy{fill:#3aa6a0}
+.ca[data-mode=bassin] .cm.b-iton{fill:#7a5fb0}
+.ca[data-mode=bassin] .cm.b-poses{fill:#d9822b}
+.ca[data-mode=bassin] .cm.b-seine-eure{fill:#c8503c}
+.ca[data-mode=bassin] .cm.b-andelle{fill:#7d9a2e}
+.ca[data-mode=histoire] .cm.t-0{fill:var(--nb)}
+.ca[data-mode=histoire] .cm.t-1{fill:#d5e6f6}
+.ca[data-mode=histoire] .cm.t-2{fill:#92bde6}
+.ca[data-mode=histoire] .cm.t-3{fill:#4f93d3}
+.ca[data-mode=histoire] .cm.t-4{fill:#1b5ea8}
+/* Chronologie */
+.ch{max-width:1000px;margin-top:16px}
+.ch-b{display:flex;gap:2px;height:200px;align-items:flex-end;border-bottom:1px solid var(--line)}
+.ch-c{flex:1;height:100%;display:flex;align-items:flex-end;cursor:pointer;border-radius:3px}
+.ch-c:hover{background:var(--soft)}
+.ch-t{display:flex;flex-direction:column;width:100%;border-radius:3px 3px 0 0;overflow:hidden;min-height:0}
+.ch-t b{display:block}
+.ch-t b.c{background:#1b5ea8}
+.ch-t b.n{background:#8fc3c0}
+.ch-x{position:relative;height:20px;font-size:13px;color:var(--mut);margin-top:4px}
+.ch-x span{position:absolute;top:0}
+/* Eure */
+.eu{max-width:1000px;margin-top:12px}
+.eu .grid{stroke:var(--line);stroke-width:1}
+.eu .base{stroke:var(--mut);stroke-width:1}
+.eu .ax{fill:var(--mut);font-size:12px;font-family:inherit}
+.eu rect{fill:#6e9fcf}
+.eu rect.cat{fill:#c8503c}
+.eu rect:hover{fill:var(--ink)}
+.eu[data-mode=q] .g-h{display:none}
+.eu[data-mode=h] .g-q{display:none}
+/* Communes */
+.co-liste{display:flex;flex-direction:column;max-width:900px;margin-top:12px}
+.co-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:pointer}
+.co-row[hidden]{display:none}
+.co-row:hover{background:var(--soft)}
+.co-row .n{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2}
+.co-row .n:hover{text-decoration:underline}
+.co-row .t{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.co-row .t b{display:block;height:100%}
+.co-row .t b.c{background:#1b5ea8}
+.co-row .t b.n{background:#8fc3c0}
+.co-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.co-row .v i{display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line)}
+/* Plans */
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.plans article{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:16px 18px}
+.plans h3{margin:0 0 2px;font-size:18px}
+.plans .big{font-size:26px;font-weight:800;margin:6px 0}
+.plans .big small{font-size:14px;font-weight:500;color:var(--mut)}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.co-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.4em}}
+@media(prefers-reduced-motion:reduce){.cm-g .cm{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+const ca = document.querySelector('.ca');
+zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+segment(document.querySelector('.ca-mode'), v => {
+  ca.dataset.mode = v;
+  document.querySelectorAll('.leg[data-m]').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+
+const eu = document.querySelector('.eu');
+segment(document.querySelector('.eu-mode'), v => { eu.dataset.mode = v; });
+
+segment(document.querySelector('.co-tri'), v => {
+  for (const r of document.querySelectorAll('.co-row')) r.style.order = JSON.parse(r.dataset.ordres)[v];
+});
+segment(document.querySelector('.co-f'), v => {
+  for (const r of document.querySelectorAll('.co-row')) r.hidden = v !== 'tous' && r.dataset.statut !== v;
+});
+</script>
