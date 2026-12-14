@@ -365,17 +365,18 @@ if (ed) {
     const lo = vals[0], hi = vals.at(-1);
     const couleurPart = v => SEQ[Math.min(SEQ.length - 1, Math.floor(((v - lo) / (hi - lo || 1)) * SEQ.length))];
     const tete = c => (c?.blocs ? B.reduce((a, b) => (c.blocs[b.id] > c.blocs[a.id] ? b : a), B[0]) : null);
-    const vueT = vue === 'tete' && blocsOk;
-    document.querySelector('.carte-ind [data-v="tete"]').disabled = !blocsOk;
-    if (!blocsOk && vue === 'tete') { vue = 'part'; document.querySelectorAll('.carte-ind button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === 'part'))); }
+    const vueT = vue === 'tete';
     svg.querySelectorAll('path[data-code]').forEach(p => {
       const c = cs[p.dataset.code];
       p.setAttribute('fill', !c ? 'var(--nb)' : vueT ? tete(c).couleur : couleurPart(c.part));
     });
     if (vueT) {
       const presents = new Set(Object.values(cs).map(c => tete(c).id));
-      legC.innerHTML = B.filter(b => presents.has(b.id)).map(b => `<span><i style="background:${b.couleur}"></i>${b.label}</span>`).join('');
+      legC.innerHTML = B.filter(b => presents.has(b.id)).map(b => `<span><i style="background:${b.couleur}"></i>${b.label}</span>`).join('')
+        + (blocsOk ? '' : '<span>· Aux municipales, d\'après la nuance des listes ; les listes sans étiquette sont en « Divers et listes locales ».</span>');
     } else legC.innerHTML = `<span>Participation : ${pc(lo)}</span>${SEQ.map(c => `<i style="background:${c};margin:0"></i>`).join('')}<span>${pc(hi)}</span><span>· Agglo : ${pc(s.agglo.part)}</span>`;
+    const manque = Object.keys(D.noms).length - Object.keys(cs).length;
+    if (manque > 0) legC.innerHTML += `<span><i style="background:var(--nb);border:1px solid var(--line)"></i>Pas de vote à ce scrutin (${manque} communes)</span>`;
     svg._s = s;
   };
   svg.addEventListener('mousemove', e => {
@@ -387,7 +388,7 @@ if (ed) {
     else {
       h += `Participation : ${pc(c.part)} (${c.inscrits.toLocaleString('fr-FR')} inscrits, ${c.bureaux} bureau${c.bureaux > 1 ? 'x' : ''})`;
       if (s.type !== 'muni' && c.exprimes) h += '<br>' + B.filter(b => c.blocs[b.id]).sort((a, b) => c.blocs[b.id] - c.blocs[a.id]).map(b => `${b.label} : ${pc(c.blocs[b.id] / c.exprimes)}`).join('<br>');
-      else if (s.type === 'muni') h += `<br>${c.listes} liste${c.listes > 1 ? 's' : ''}`;
+      else if (s.type === 'muni') { const t = tete(c); h += `<br>${c.listes} liste${c.listes > 1 ? 's' : ''}${t ? `<br>En tête : ${t.label.toLowerCase()}` : ''}`; }
     }
     tip.innerHTML = h; place(tip, carte, e);
   });
