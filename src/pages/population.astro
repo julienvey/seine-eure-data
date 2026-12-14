@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Carte from '../components/Carte.astro';
 import Classement from '../components/Classement.astro';
 import Cent from '../components/Cent.astro';
@@ -7,7 +8,7 @@ import Essaim from '../components/Essaim.astro';
 import CarteCarreaux from '../components/CarteCarreaux.astro';
 import CarteIris from '../components/CarteIris.astro';
 import Source from '../components/Source.astro';
-import { communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux, quartiers } from '../lib/data.js';
+import { href, communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux, quartiers } from '../lib/data.js';
 const deux = cent.grands.slice(0, 2);
 const ev = [...communes].sort((a, b) => b.evo - a.evo);
 const gagne = ev[0], perd = ev.at(-1);
@@ -58,12 +59,13 @@ const kpis = [
     <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
     <Cent />
   </div></section>
-  <section><div class="w">
+  <section id="evolution"><div class="w">
     <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
     <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
     <Essaim />
+  <Voir>Les communes ont des objectifs de construction très inégaux pour les prochaines années : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a> et <a href={href('/urbanisme/#urbaniser')}>les terres à urbaniser</a>.</Voir>
   </div></section>
-  <section><div class="w">
+  <section id="classement"><div class="w">
     <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo']} /></h2>
     <Classement only={METRIQUES_POP} />
   </div></section>

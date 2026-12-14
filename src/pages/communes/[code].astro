@@ -4,6 +4,9 @@ import Carte from '../../components/Carte.astro';
 import Essaim from '../../components/Essaim.astro';
 import Maisons from '../../components/Maisons.astro';
 import Source from '../../components/Source.astro';
+import { parCode, periodePoa } from '../../lib/urbanisme.js';
+import { prixCommune, prix as prixEau, ANS_PRIX, serpn } from '../../lib/eau.js';
+import { municipales } from '../../lib/elections.js';
 import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -25,6 +28,16 @@ const stats = [
   [rank + (rank === 1 ? 're' : 'e'), 'commune par population'],
   [dec((c.population / total) * 100) + ' %', "de la population de l'agglo"],
 ];
+const pc = v => dec(v, 0) + ' %';
+const urb = parCode[c.code];
+const eauP = prixCommune(c.code) && !serpn.has(c.code) ? prixEau(c.code, ANS_PRIX.at(-1)) : null;
+const muni = municipales?.communes?.[c.code];
+// Passerelles vers les pages thématiques, avec la commune mise en avant (?commune=code).
+const themes = [
+  urb && { t: 'Urbanisme', u: `/urbanisme/?commune=${c.code}#communes`, d: `${pc(urb.part.urbaine)} de la commune est classée en zone urbaine${urb.g.urbaniser >= 0.5 ? `, ${fmt(Math.round(urb.g.urbaniser))} ha sont à urbaniser` : ''}${urb.log ? `. Le PLUiH prévoit ${fmt(urb.log.n)} logements (${periodePoa}).` : '.'}` },
+  eauP != null && { t: 'Eau', u: `/eau/?commune=${c.code}#prix`, d: `${dec(eauP, 2)} € le m³ en ${ANS_PRIX.at(-1)}, ${eauP > 3 ? 'tout-à-l\'égout compris' : 'eau potable seule (pas de tout-à-l\'égout)'}.` },
+  muni && { t: 'Élections', u: `/elections/?commune=${c.code}#participation`, d: `Municipales ${municipales.annee} : ${muni.part != null ? dec(muni.part * 100) + ' % de participation, ' : ''}${muni.listes ? muni.listes + ' liste' + (muni.listes > 1 ? 's' : '') : ''}. Sa participation à chaque scrutin depuis 1999.` },
+].filter(Boolean);
 const links = [
   ['Dossier complet INSEE', `https://www.insee.fr/fr/statistiques/2011101?geo=COM-${c.code}`],
   ['Ventes immobilières (DVF)', 'https://explore.data.gouv.fr/fr/immobilier'],
@@ -41,6 +54,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
       <p class="mut">Code INSEE {c.code} · code{c.cp.length > 1 ? 's' : ''} postal{c.cp.length > 1 ? 'aux' : ''} {c.cp.join(', ')}<Source ids={['pop', 'geo']} /></p>
       <div class="kpis">{stats.map(([a, b], j) => <div class={j === 0 ? 'hl' : ''}><strong>{a}</strong><span>{b}</span></div>)}</div>
       <h3>Population municipale, {A0} à {A1}<Source ids={['pop']} /></h3>
+      <p class="sm"><a href={href(`/population/?commune=${c.code}#classement`)}>Sa place dans le classement des communes</a></p>
       <p class="mut sm">{d >= 0 ? '+' : ''}{fmt(d)} habitants. Barres tronquées pour lire l'écart : l'axe ne part pas de zéro.</p>
       <div class="bars">{annees.map(a => (
         <div class="row"><span>{a}</span><span class="t"><b style={`width:${(8 + (92 * (c.pop[a] - lo)) / (mx - lo || 1)).toFixed(1)}%`}></b></span><span class="v">{fmt(c.pop[a])}</span></div>
@@ -70,6 +84,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
         <div><strong>{euro(dvf.med_prix_m2_maison)}</strong><span>par m², maisons ({fmt(dvf.nb_ventes_maison || 0)} ventes)</span></div>
         <div><strong>{euro(dvf.med_prix_m2_appartement)}</strong><span>par m², appartements ({fmt(dvf.nb_ventes_appartement || 0)} ventes)</span></div>
       </div>
+      <p class="sm"><a href={href(`/immobilier/?commune=${c.code}#classement`)}>Sa place dans le classement des prix</a></p>
     </div></section>
   )}
 
@@ -95,6 +110,13 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     </div></section>
   )}
 
+  {themes.length > 0 && (
+    <section><div class="w">
+      <h2>{c.nom} dans les autres thèmes</h2>
+      <div class="themes">{themes.map(x => <a href={href(x.u)}><b>{x.t}</b><span>{x.d}</span></a>)}</div>
+    </div></section>
+  )}
+
   <section><div class="w">
     <h2>Aller plus loin</h2>
     <div class="links">{links.map(([t, u]) => <a href={u} target="_blank" rel="noopener">{t}</a>)}</div>
@@ -108,6 +130,11 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
 <style>
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;padding:28px 20px 40px;align-items:start}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
+.themes a{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--ink);text-decoration:none}
+.themes a:hover{border-color:var(--blue)}
+.themes b{color:var(--blue)}
+.themes span{font-size:15px}
 .bars{display:grid;gap:8px;margin-top:10px}
 .lignes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .badge{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:99px;font-weight:800}

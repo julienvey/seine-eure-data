@@ -45,6 +45,8 @@ for (const box of document.querySelectorAll('.cherche')) {
     else if (e.key === 'Escape') { ouvrir(false); }
   });
   ul.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); choisir(li); } });
+  // Arrivée depuis une fiche commune (?commune=27375) : la commune est déjà choisie.
+  addEventListener('DOMContentLoaded', () => { const li = items.find(x => x.dataset.v === new URLSearchParams(location.search).get('commune')); if (li) choisir(li); });
   input.addEventListener('blur', () => { ouvrir(false); const li = items.find(x => x.dataset.v === code); input.value = li ? li.textContent : ''; });
 }
 </script>

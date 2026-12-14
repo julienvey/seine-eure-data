@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
-import { fmt, dec } from '../lib/data.js';
+import { fmt, dec, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { annees, dernier as Y, premier, pop, m, h, hs, nStrate, strate, desendettement, desendettementStrate, SEUIL_DETTE, DEPENSES, RECETTES, postes, total, budgets, anneeCmp, SIREN, parHab, mediane, nomCourt } from '../lib/budget.js';
 
@@ -237,6 +238,7 @@ const totAnnexes = annexes.reduce((s, b) => s + (b.dep.at(-1) || 0), 0);
       ))}
       <div class="tip" aria-hidden="true"></div>
     </div>
+  <Voir>L'eau potable et l'assainissement ont leur budget annexe, payé par la facture : voir <a href={href('/eau/#prix')}>le prix de l'eau</a>. Le réseau de bus a le sien : <a href={href('/transports/')}>Transports</a>. Le service des déchets, lui, n'en a pas : voir <a href={href('/dechets/#couts')}>ce qu'il coûte</a>.</Voir>
   </div></section>
 
   <section id="methode"><div class="w">

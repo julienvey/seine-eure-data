@@ -1,8 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
 import { sw } from '../lib/tip.js';
-import { communes, path, fmt, dec, W as MW, H as MH, NONE } from '../lib/data.js';
+import { communes, path, fmt, dec, href, W as MW, H as MH, NONE } from '../lib/data.js';
 import { annees, dernier, premier, france, noteMethode, captages, qualite, stations, anc, serpn, ANS_PRIX, notePrix, rapportPrix, prix, prixCommune, couleurPrix, DEGRADE, PMIN, PMAX, groupes, groupeDe, facture, anneesRenouv } from '../lib/eau.js';
 
 const A = dernier, Y = A.annee;
@@ -119,7 +120,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
               const p = prixCommune(c.code), v = prix(c.code, a), na = p.non_assaini?.[ANS_PRIX.indexOf(a)];
               return ['data-t' + a, v == null ? `<b>${c.nom}</b><br>Prix ${a} absent du rapport.` : `${sw(couleurPrix(v) ?? NONE)}<b>${c.nom}, ${a}</b><br>${euros(v)} le m³, soit ${fmt(facture(v))} € pour 120 m³<br>${v > 3 ? 'Eau potable et tout-à-l’égout' : 'Eau potable seule (pas de tout-à-l’égout)'}${na != null ? `<br>Quartiers non raccordés : ${euros(na)} le m³` : ''}<br><small>rapport ${rapportPrix(String(a))[0]}, p. ${rapportPrix(String(a))[1]} et suivantes</small>`];
             }));
-            return <path class="c" d={path(c.geo)} fill={fills['data-y' + AP]} data-g={groupeDe(c.code)} data-tip={tips['data-t' + AP]} {...fills} {...tips} />;
+            return <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="c" data-cible={c.code} d={path(c.geo)} fill={fills['data-y' + AP]} data-g={groupeDe(c.code)} data-tip={tips['data-t' + AP]} {...fills} {...tips} /></a>;
           })}
         </svg>
         <div class="leg-row">
@@ -150,6 +151,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
       <div class="tip" aria-hidden="true"></div>
     </div>
     <p class="sm mut">{notePrix} L'agglo reste moins chère que la moyenne française ({euros(france.prix_total)} le m³ au 1er janvier {AP}, {euros(france.prix_eau)} pour l'eau seule). {gGaillon && `À Gaillon, le m³ est passé de ${euros(gGaillon.v[0])} en ${AP0} à ${euros(gGaillon.v.at(-1))} en ${AP} pour rejoindre le tarif commun.`}</p>
+  <Voir>Les services de l'eau potable et de l'assainissement de l'agglo ont chacun un budget annexe, financé par ces factures : voir <a href={href('/budget/#budgets')}>le budget</a>.</Voir>
   </div></section>
 
   <section id="fuites"><div class="w">
@@ -403,7 +405,7 @@ choixPrix(document.querySelector('.pr-annee [aria-pressed=true]').dataset.v);
 let actif = null;
 const lie = (g, commune) => {
   carte.querySelectorAll('path.c').forEach(p => p.classList.toggle('survol', commune ? p === commune : !!g && p.dataset.g === g));
-  if (commune) commune.parentNode.append(commune);
+  if (commune) { const a = commune.closest('a') ?? commune; a.parentNode.append(a); }
   graph.querySelectorAll('.ln').forEach(l => l.classList.toggle('on', !!g && l.dataset.g === g));
   graph.classList.toggle('focus', !!g);
   carte.classList.toggle('focus', !!g && !commune);

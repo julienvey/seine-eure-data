@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
-import { fmt, dec, communes, data, path, W, H } from '../lib/data.js';
+import { fmt, dec, communes, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { CLASSES, GROUPES, DOCS, lignes, parCode, horsZonage, haTotal, haZone, partGroupe, carte, CATEGORIES, logements, logTotal, llsTotal, logCat, periodePoa, releve, docDe } from '../lib/urbanisme.js';
 
@@ -74,7 +75,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du zonage des plans locaux d'urbanisme de l'agglomération">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
         <g class="cases">{carte.map((c, k) => <path class={`k-${c.id}`} d={c.d} style={`--c:${c.couleur}`} />)}</g>
-        <g class="cm-g">{cmunes.map(c => <path class="cm" data-doc={c.doc} d={c.d} data-tip={c.tip} />)}</g>
+        <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-cible={c.code} data-doc={c.doc} d={c.d} data-tip={c.tip} /></a>)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
         <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
@@ -105,8 +106,8 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
     <div class="co box-rel">
       <div class="co-liste">
         {lignes.map(l => (
-          <div class="co-row" style={`order:${ordres.urbaine[l.code]}`} data-code={l.code} data-ordres={JSON.stringify(Object.fromEntries(TRI.map(t => [t.id, ordres[t.id][l.code]])))} data-tip={barTip(l)}>
-            <span class="n">{l.nom}</span>
+          <div class="co-row" data-cible={l.code} style={`order:${ordres.urbaine[l.code]}`} data-code={l.code} data-ordres={JSON.stringify(Object.fromEntries(TRI.map(t => [t.id, ordres[t.id][l.code]])))} data-tip={barTip(l)}>
+            <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
             <span class="t">{GROUPES.map(g => l.part[g.id] > 0.15 && <b style={`width:${l.part[g.id].toFixed(2)}%;background:${g.couleur}`}></b>)}</span>
             <span class="v">{pc(l.part.urbaine)}</span>
           </div>
@@ -123,7 +124,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
     <div class="au box-rel">
       {top.map(({ l, tot }) => (
         <div class="au-row" data-tip={`<b>${l.nom}</b> · ${ha(tot)} à urbaniser<br>` + AU.filter(k => l.zones[k] >= 0.5).map(k => `${sw(auDe(k).couleur)}${auDe(k).label} : ${ha(l.zones[k])}`).join('<br>')}>
-          <span class="n">{l.nom}</span>
+          <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
           <span class="t">{AU.map(k => <b style={`width:${(l.zones[k] / auMax) * 100}%;background:${auDe(k).couleur}`}></b>)}</span>
           <span class="v">{fmt(tot)}<small> ha</small></span>
         </div>
@@ -146,7 +147,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
         const cat = CATEGORIES.find(c => c.id === l.log.cat);
         return (
           <div class="lg-row" data-cat={l.log.cat} data-tip={`<b>${l.nom}</b> · ${sw(cat.couleur)}${cat.label}<br>${l.log.n} logements prévus, dont ${l.log.lls} sociaux<br>${dec((l.log.n / l.population) * 1000, 0)} logements pour 1 000 habitants<br>${ha(l.zones.auhab)} classés à urbaniser pour l'habitat`}>
-            <span class="n">{l.nom}</span>
+            <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
             <span class="t"><b style={`width:${((l.log.n - l.log.lls) / logMax) * 100}%;background:${cat.couleur}`}></b><b class="s" style={`width:${(l.log.lls / logMax) * 100}%;background:${cat.couleur}`}></b></span>
             <span class="v">{l.log.n}<small>{l.log.lls ? ` dont ${l.log.lls} sociaux` : ''}</small></span>
           </div>
@@ -155,6 +156,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
       <div class="tip" aria-hidden="true"></div>
     </div>
     <p class="sm mut leg-lg"><span class="k"></span> partie hachurée : logements locatifs sociaux. Louviers à elle seule doit accueillir {dec((logements[0].log.n / logTotal) * 100, 0)} % de l'objectif.</p>
+  <Voir>Ces logements arriveront dans des communes qui n'évoluent pas toutes de la même façon : voir <a href={href('/population/#evolution')}>la population commune par commune</a>, et <a href={href('/immobilier/#classement')}>les prix actuels de l'immobilier</a>.</Voir>
   </div></section>
 
   <section id="documents"><div class="w">
@@ -233,6 +235,8 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 .co-liste{display:flex;flex-direction:column;max-width:900px;margin-top:12px}
 .co-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:pointer}
 .co-row:hover{background:var(--soft)}
+.n{color:var(--ink);text-decoration:none}
+.n:hover{text-decoration:underline}
 .co-row .n{font-weight:600;line-height:1.2}
 .co-row .t{display:flex;height:18px;border-radius:5px;overflow:hidden;background:var(--soft)}
 .co-row .t b{display:block;height:100%}

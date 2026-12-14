@@ -1,8 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Voir from '../../components/Voir.astro';
 import CarteTransports from '../../components/CarteTransports.astro';
 import Source from '../../components/Source.astro';
 import { communes, data, reseau, aBus, dessertes, desservies, sansBus, departs, fmt, href, dec } from '../../lib/data.js';
+import { secteur, total, SECTEURS } from '../../lib/climat.js';
+const partRoutes = (secteur('ges', SECTEURS.find(s => s.id === 'Transport routier')) / total('ges')) * 100;
 const pts = id => data.points?.[id]?.items?.length || 0;
 const places = id => (data.points?.[id]?.items || []).reduce((s, p) => s + (p.places || 0), 0);
 const classement = [...desservies].sort((a, b) => b.par1000 - a.par1000);
@@ -47,7 +50,8 @@ const kpis = [
     <section><div class="w">
       <h2>{fmt(places('velo') + places('consignes'))} places pour garer un vélo<Source ids={['points']} /></h2>
       <p class="mut">Arceaux et consignes recensés dans les données ouvertes de l'agglo : {pts('velo')} stationnements et {pts('consignes')} consignes. Cochez les cases sous la carte pour les voir.</p>
-    </div></section>
+    <Voir>Le transport routier est à l'origine de {dec(partRoutes, 0)} % des gaz à effet de serre du territoire : voir <a href={href('/climat/#secteurs')}>le plan climat</a>.</Voir>
+  </div></section>
   )}
 </Base>
 <style>

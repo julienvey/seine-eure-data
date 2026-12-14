@@ -53,6 +53,16 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       </div></footer>
     </div>
   </div>
+  <script>
+    // Lien venu d'une fiche commune (?commune=27375) : la ligne ou la zone de cette commune est mise en avant et amenée à l'écran.
+    const code = new URLSearchParams(location.search).get('commune');
+    if (code) {
+      const cibles = [...document.querySelectorAll('[data-cible]')].filter(el => el.dataset.cible === code);
+      cibles.forEach(el => { el.classList.add('cible'); if (el instanceof SVGElement) { const a = el.closest('a') ?? el; a.parentNode.append(a); } });
+      const vu = cibles.filter(el => el.getClientRects().length).sort((a, b) => (a instanceof SVGElement) - (b instanceof SVGElement))[0];
+      if (vu) addEventListener('load', () => vu.scrollIntoView({ block: 'center' }), { once: true });
+    }
+  </script>
 </body>
 </html>
 <style is:global>
@@ -110,6 +120,8 @@ a.row:hover{background:var(--soft)}
 .row .t b{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:0 4px 4px 0}
 .row .t b.neg{background:var(--red)}
 .row .v{text-align:end;font-variant-numeric:tabular-nums}
+.cible{background:color-mix(in srgb,var(--y) 45%,transparent);box-shadow:0 0 0 2px var(--blue);border-radius:6px}
+path.cible{background:none;box-shadow:none;stroke:var(--blue)!important;stroke-width:3px!important;stroke-opacity:1!important;vector-effect:non-scaling-stroke}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .links a{border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-decoration:none;font-weight:600;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
 .links a:hover{border-color:var(--blue)}

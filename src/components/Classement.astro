@@ -19,7 +19,7 @@ const lists = keys.map(k => {
   {lists.map(({ k, m, l, mx }, i) => (
     <div class="list" data-m={k} hidden={i !== 0}>
       {l.map(c => { const v = m.get(c); return (
-        <a class="row" href={href(`/communes/${c.code}/`)} data-nom={c.nom.toLowerCase()}>
+        <a class="row" href={href(`/communes/${c.code}/`)} data-nom={c.nom.toLowerCase()} data-cible={c.code}>
           <span>{c.nom}</span>
           <span class="t"><b class:list={{ neg: v < 0 }} style={`width:${Math.max(1, (Math.abs(v) / mx) * 100).toFixed(1)}%`}></b></span>
           <span class="v">{m.show(v)}</span>

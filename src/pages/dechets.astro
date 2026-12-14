@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
-import { fmt, dec } from '../lib/data.js';
+import { fmt, dec, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { FAMILLES, NOMS_FLUX, annees, dernier, premier, france, familles, totalKg, totalT, kgFlux, traitement, MODES, decheteries, ELARGI, noteMethode } from '../lib/dechets.js';
 
@@ -240,6 +241,7 @@ const maxC = Math.max(...compare.map(c => c[1]));
       <div class="row"><span>{t.l}</span><span class="t"><b style={`width:${(t.v / maxT) * 100}%`}></b></span><span class="v">{fmt(t.v)} €/t</span></div>
     ))}</div>
     <p class="sm mut" style="margin-top:16px">La taxe d'enlèvement des ordures ménagères (TEOM), payée avec la taxe foncière, a rapporté {dec(A.teom.v / 1e6)} millions d'euros en {Y}, soit {fmt(teomHab)} € par habitant ({page(A.teom.p)}). Son taux est de 13,45 % de la valeur locative depuis 2021.</p>
+  <Voir>Le service des déchets n'a pas de budget annexe : il est financé par le budget principal de l'agglo, où la taxe d'ordures ménagères compte parmi <a href={href('/budget/#cent')}>les recettes d'impôts</a>.</Voir>
   </div></section>
 
   <section id="methode"><div class="w">

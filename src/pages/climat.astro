@@ -1,9 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
-import { fmt, dec } from '../lib/data.js';
+import { fmt, dec, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { annees, dernier as Y, premier, REF, pcaet, pop, SIREN, SECTEURS, secteur, total, serie, matrice, objectif, cible, evo, FILIERES, prodAnnees, prodDernier, prodFiliere, prodTotale, enrObjectif, enrObjectifTotal, pv, cmp, INDIC, nomCourt, mediane } from '../lib/climat.js';
+const partRoutes = (secteur('ges', SECTEURS.find(s => s.id === 'Transport routier')) / total('ges')) * 100;
 
 const kt = t => fmt(t / 1000) + ' kt';
 const gwh = v => fmt(v) + ' GWh';
@@ -231,6 +233,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
       <div class="tip" aria-hidden="true"></div>
     </div>
     <p class="sm mut leg-sc"><span class="k o30"></span> objectif 2030 <span class="k o50"></span> objectif 2050 <span class="k cent"></span> niveau {REF}. Le plan climat ne fixe pas d'objectif pour les trains, le fluvial et les déchets.</p>
+  <Voir>Le transport routier émet {dec(partRoutes, 0)} % des gaz à effet de serre du territoire, en partie à cause de l'autoroute A13 : voir <a href={href('/transports/')}>le réseau de bus, les vélos et les arrêts</a>. Le traitement des déchets est compté avec les trains et le fleuve : voir <a href={href('/dechets/')}>Déchets</a>.</Voir>
   </div></section>
 
   <section id="enr"><div class="w">
