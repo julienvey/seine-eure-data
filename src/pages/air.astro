@@ -1,0 +1,313 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { POLL, COULEURS, classe, libClasse, ANS, AN, AN0, lignes, moyenne, partAuDessus, nbAuDessus, extreme, stations, EMIS, EMIS_ANS, emis, emisEvo, releve, popTotal } from '../lib/air.js';
+
+const ia = a => ANS.indexOf(a);
+const P = Object.fromEntries(POLL.map(p => [p.id, p]));
+const evo = (p, a0, a1) => (moyenne(p, a1) / moyenne(p, a0) - 1) * 100;
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + dec(Math.abs(v), 0) + ' %';
+const MOIS_FR = d => { const [y, m, j] = d.split('-'); return `${+j}/${+m}/${y}`; };
+
+const partPm25 = partAuDessus('pm25', P.pm25.oms);
+const partNo2 = partAuDessus('no2', P.no2.oms);
+const nPm25 = nbAuDessus('pm25', P.pm25.oms);
+const nbCommunes = lignes.length;
+const kpis = [
+  [`${dec(partPm25, 0)} %`, `des habitants vivent dans une commune où les particules fines PM2,5 dépassent la recommandation de l'OMS (${P.pm25.oms} µg/m³ par an). Moyenne de l'agglo en ${AN} : ${dec(moyenne('pm25'), 1)}`, 'hl'],
+  [`${dec(moyenne('no2'), 1)} µg/m³`, `de dioxyde d'azote en moyenne dans l'agglo en ${AN}, contre ${P.no2.limite} de limite légale actuelle et ${P.no2.oms} recommandés par l'OMS. ${dec(partNo2, 0)} % des habitants sont dans une commune au-dessus de la recommandation`],
+  [sgn(evo('no2', AN0, AN)), `de dioxyde d'azote entre ${AN0} et ${AN} (${dec(moyenne('no2', AN0), 1)} puis ${dec(moyenne('no2'), 1)} µg/m³). Les particules fines : ${sgn(evo('pm25', AN0, AN))}`],
+  [sgn(emisEvo('nox')), `d'émissions d'oxydes d'azote entre ${EMIS_ANS[0]} et ${EMIS_ANS.at(-1)}. L'ammoniac, lui, n'a presque pas bougé (${sgn(emisEvo('nh3'))})`],
+];
+
+// ---------- 1. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const tipCommune = (l, p, a) => {
+  const v = l.v[p.id][ia(a)], c = classe(p, v);
+  return `<b>${l.nom}</b><br>${sw(COULEURS[c])}${dec(v, 1)} µg/m³ de ${p.label.toLowerCase()} en ${a}<br><small>${v > p.oms ? 'Au-dessus' : 'Sous'} la recommandation de l'OMS (${p.oms}) : ${v > p.oms ? '+' : '−'}${dec(Math.abs((v / p.oms - 1) * 100), 0)} % · limite légale actuelle : ${p.limite}</small>`;
+};
+const cmunes = lignes.map(l => ({ code: l.code, nom: l.nom, d: path(l.geo), fill: COULEURS[classe(P.no2, l.v.no2[ia(AN)])], tip: tipCommune(l, P.no2, AN) }));
+const donneesJs = { ans: ANS, poll: POLL.map(p => ({ id: p.id, label: p.label, oms: p.oms, limite: p.limite, seuils: p.seuils })), couleurs: COULEURS, communes: Object.fromEntries(lignes.map(l => [l.code, { nom: l.nom, v: l.v }])) };
+
+// ---------- 2. Évolution depuis 2018 ----------
+const GW = 360, GHt = 270, GL = 34, GR = 12, GT = 18, GB = 28;
+const COUL_ST = { EVT: '#1d6fa5', POS: '#d9822b' };
+const evol = POLL.map(p => {
+  const ymax = Math.ceil(p.l2030 * 1.12);
+  const x = a => GL + ((ia(a) + 0.5) / ANS.length) * (GW - GL - GR);
+  const y = v => GT + (1 - v / ymax) * (GHt - GT - GB);
+  const pts = ANS.map(a => ({ a, v: moyenne(p.id, a), x: x(a), y: y(moyenne(p.id, a)) }));
+  const sts = stations.map(s => ({ ...s, serie: ANS.filter(a => s[p.court === 'PM2,5' ? 'PM2.5' : p.court]?.[a] != null).map(a => ({ a, v: s[p.court === 'PM2,5' ? 'PM2.5' : p.court][a], x: x(a), y: y(s[p.court === 'PM2,5' ? 'PM2.5' : p.court][a]) })) })).filter(s => s.serie.length);
+  const pas = ymax <= 12 ? 2 : 5;
+  const ticks = []; for (let t = 0; t <= ymax; t += pas) ticks.push({ t, y: y(t) });
+  const cols = ANS.map(a => {
+    const m = moyenne(p.id, a);
+    const lignesTip = sts.filter(s => s.serie.some(q => q.a === a)).map(s => `${sw(COUL_ST[s.id])}Station ${s.nom} : ${dec(s.serie.find(q => q.a === a).v, 0)} µg/m³ (mesure)`);
+    return { a, x: x(a), tip: `<b>${a}</b><br>${sw('var(--bg)')}Agglo (carte, moyenne par habitant) : ${dec(m, 1)} µg/m³<br>${lignesTip.join('<br>')}` };
+  });
+  return { p, ymax, pts, sts, ticks, cols, yoms: y(p.oms), y30: y(p.l2030), x, bw: (GW - GL - GR) / ANS.length };
+});
+
+// ---------- 3. Émissions ----------
+const EW = 1000, EH = 440, EL = 46, ER = 190, ET = 20, EB = 34;
+const ex = a => EL + ((a - EMIS_ANS[0]) / (EMIS_ANS.at(-1) - EMIS_ANS[0])) * (EW - EL - ER);
+const EMAX = 140;
+const ey = v => ET + (1 - v / EMAX) * (EH - ET - EB);
+const idx = (id, a) => (emis(id, a) / emis(id, EMIS_ANS[0])) * 100;
+const ecarte = (ys, ecart = 17) => {
+  const o = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < o.length; k++) o[k].y = Math.max(o[k].y, o[k - 1].y + ecart);
+  const r = []; o.forEach(z => { r[z.i] = z.y; }); return r;
+};
+const courbes = EMIS.map(e => ({ e, pts: EMIS_ANS.map(a => [ex(a), ey(idx(e.id, a))]) }));
+const lab = ecarte(courbes.map(c => c.pts.at(-1)[1]));
+courbes.forEach((c, i) => { c.ly = lab[i]; c.evo = emisEvo(c.e.id); c.d = 'M' + c.pts.map(p => p.map(n => n.toFixed(1)).join(',')).join('L'); });
+const colsEm = EMIS_ANS.map((a, k) => ({
+  a, x: ex(a),
+  w: k === 0 ? (ex(EMIS_ANS[1]) - ex(a)) / 2 : k === EMIS_ANS.length - 1 ? (ex(a) - ex(EMIS_ANS[k - 1])) / 2 : (ex(EMIS_ANS[k + 1]) - ex(EMIS_ANS[k - 1])) / 2,
+  tip: `<b>${a}</b> (base 100 en ${EMIS_ANS[0]})<br>` + EMIS.map(e => `${sw(e.couleur)}${e.court} : ${dec(idx(e.id, a), 0)} · ${fmt(emis(e.id, a))} t`).join('<br>'),
+}));
+const emisAn = EMIS_ANS.at(-1);
+
+// ---------- 4. Commune par commune ----------
+const classements = POLL.map(p => {
+  const max = p.l2030 * 1.25;
+  const rows = [...lignes].sort((a, b) => b.v[p.id][ia(AN)] - a.v[p.id][ia(AN)] || a.nom.localeCompare(b.nom, 'fr')).map(l => {
+    const v = l.v[p.id][ia(AN)];
+    return { l, v, w: (v / max) * 100, c: COULEURS[classe(p, v)], tip: tipCommune(l, p, AN) };
+  });
+  return { p, rows, xo: (p.oms / max) * 100, x30: (p.l2030 / max) * 100 };
+});
+const hi = extreme('no2'), lo = extreme('no2', AN, false);
+const hiPm = extreme('pm25'), loPm = extreme('pm25', AN, false);
+const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id === 'POS');
+---
+<Base title="Qualité de l'air · Seine-Eure en données" description={`Dioxyde d'azote, particules PM10 et PM2,5 dans les ${nbCommunes} communes de l'Agglomération Seine-Eure de ${AN0} à ${AN}, comparés aux limites légales et aux recommandations de l'OMS, et émissions de polluants depuis ${EMIS_ANS[0]} : données d'Atmo Normandie.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{dec(partPm25, 0)} % des habitants respirent un air au-dessus de la recommandation de l'OMS pour les particules fines</h1>
+    <p class="mut">Les polluants de l'air de l'agglo, commune par commune, mesurés par Atmo Normandie, l'association agréée qui surveille la qualité de l'air en Normandie. La bonne nouvelle : les limites fixées par la loi sont respectées partout. Les recommandations de l'Organisation mondiale de la santé, beaucoup plus sévères, ne le sont pas, surtout pour les particules fines.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Un air plus chargé autour de Pont-de-l'Arche, de Louviers et de Val-de-Reuil<Source ids={['atmo']} /></h2>
+    <p class="mut">Concentration annuelle moyenne dans chaque commune, en microgrammes par mètre cube d'air. Choisissez le polluant et l'année. Le dioxyde d'azote vient surtout de la circulation et se concentre le long des grands axes et dans les villes ; les particules se répartissent plus uniformément. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
+    <div class="seg ca-p" role="group" aria-label="Polluant">{POLL.map((p, i) => <button type="button" data-v={p.id} aria-pressed={String(i === 0)}>{p.label}</button>)}</div>
+    <div class="seg petit ca-a" role="group" aria-label="Année">{ANS.map(a => <button type="button" data-v={String(a)} aria-pressed={String(a === AN)}>{a}</button>)}</div>
+    <div class="ca box-rel" data-w={W} data-h={H}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de la concentration de polluants par commune">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-cible={c.code} d={c.d} style={`fill:${c.fill}`} data-tip={c.tip} /></a>)}</g>
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+      <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    {POLL.map((p, k) => (
+      <div class="leg-bloc" data-m={p.id} hidden={k !== 0}>
+        <ul class="leg">{COULEURS.slice(0, p.seuils.length + 1).map((c, i) => <li><i style={`background:${c}`}></i>{libClasse(p, i)}</li>)}<li class="mut">µg/m³</li></ul>
+        <p class="sm mut"><b>{p.label}</b> : recommandation de l'OMS {p.oms} µg/m³ · limite légale actuelle {p.limite} · limite européenne de 2030 : {p.l2030}. {p.origine}</p>
+      </div>
+    ))}
+    <p class="sm mut">En {AN}, le dioxyde d'azote va de {dec(lo.v.no2[ia(AN)], 1)} µg/m³ à {lo.nom} à {dec(hi.v.no2[ia(AN)], 1)} à {hi.nom}. Pour les particules fines : de {dec(loPm.v.pm25[ia(AN)], 1)} à {loPm.nom} à {dec(hiPm.v.pm25[ia(AN)], 1)} à {hiPm.nom}. Valeur moyenne de chaque commune, pondérée par la position de ses habitants : ce ne sont pas des mesures sur place (voir « D'où viennent ces chiffres »).</p>
+  </div></section>
+
+  <section id="evolution"><div class="w">
+    <h2>Une baisse depuis {AN0}, loin des limites, au-dessus de l'OMS<Source ids={['atmo']} /></h2>
+    <p class="mut">Moyenne de l'agglo (chaque commune comptée selon sa population) de {AN0} à {AN}. Le trait vert pointillé est la recommandation de l'OMS, le trait rouge la limite européenne qui s'appliquera en 2030 ; la limite légale actuelle ({P.no2.limite}, {P.pm10.limite} et {P.pm25.limite} µg/m³) est hors du graphique. Les points de couleur sont les mesures des stations d'Atmo Normandie. Survolez une année pour le détail.</p>
+    <div class="ev box-rel">
+      <div class="ev-grille">
+        {evol.map(E => (
+          <figure class="ev1">
+            <figcaption><b>{E.p.label}</b> <span class="mut">µg/m³</span></figcaption>
+            <svg viewBox={`0 0 ${GW} ${GHt}`} role="img" aria-label={`${E.p.label} dans l'agglo de ${AN0} à ${AN} : de ${dec(E.pts[0].v, 1)} à ${dec(E.pts.at(-1).v, 1)} µg/m³`}>
+              {E.ticks.map(t => <g><line class="grid" x1={GL} x2={GW - GR} y1={t.y} y2={t.y} /><text class="xl" x={GL - 6} y={t.y + 4} text-anchor="end">{t.t}</text></g>)}
+              <line class="oms" x1={GL} x2={GW - GR} y1={E.yoms} y2={E.yoms} />
+              <text class="rep oms-t" x={GW - GR} y={E.yoms - 5} text-anchor="end">OMS {E.p.oms}</text>
+              <line class="l30" x1={GL} x2={GW - GR} y1={E.y30} y2={E.y30} />
+              <text class="rep l30-t" x={GW - GR} y={E.y30 - 5} text-anchor="end">limite 2030 : {E.p.l2030}</text>
+              {ANS.map(a => <text class="xl" x={E.x(a)} y={GHt - 8} text-anchor="middle">{String(a).slice(2)}</text>)}
+              <polyline class="moy" points={E.pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} />
+              {E.pts.map(q => <circle class="moy-p" cx={q.x} cy={q.y} r="4" />)}
+              {E.sts.map(s => <g>
+                <polyline class="st" style={`stroke:${COUL_ST[s.id]}`} points={s.serie.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} />
+                {s.serie.map(q => <rect class="st-p" x={q.x - 4} y={q.y - 4} width="8" height="8" rx="2" style={`fill:${COUL_ST[s.id]}`} />)}
+              </g>)}
+              {E.cols.map(c => <rect class="col" x={c.x - E.bw / 2} y={GT} width={E.bw} height={GHt - GT - GB} data-tip={c.tip} />)}
+            </svg>
+          </figure>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i class="rd" style="background:var(--ink)"></i>Agglo, carte modélisée</li>{stations.filter(s => s.id in COUL_ST).map(s => <li><i style={`background:${COUL_ST[s.id]}`}></i>Station {s.nom} (mesure{s.id === 'EVT' ? ', hors agglo' : ''})</li>)}</ul>
+    <p class="sm mut">Les années {ANS.filter(a => a >= 2024).join(' et ')} sont lues sur des cartes qui tombent 1 à 2 µg/m³ au-dessus des stations (à Évreux en {AN}, la carte donne 11 µg/m³ de dioxyde d'azote contre {evt.NO2[AN]} mesurés) : la hausse de {AN} est en partie réelle (les stations d'Évreux et de Val-de-Reuil mesurent plus de particules qu'en {AN - 1}), en partie un effet de la carte. À Val-de-Reuil, la station mesure {pos.PM10[AN]} µg/m³ de PM10 et {pos['PM2.5'][AN]} de PM2,5 en {AN}.</p>
+    <Voir>Les polluants de l'air et les gaz à effet de serre ont les mêmes sources, en particulier les routes et le chauffage : voir <a href={href('/climat/')}>le plan climat</a> pour les émissions de CO2 et <a href={href('/transports/')}>les transports</a> pour ce qui peut les réduire.</Voir>
+  </div></section>
+
+  <section id="emissions"><div class="w">
+    <h2>Ce que l'agglo émet : moins d'oxydes d'azote et de soufre, autant d'ammoniac<Source ids={['atmoEmis']} /></h2>
+    <p class="mut">Émissions annuelles de huit polluants sur le territoire de l'agglo, tous secteurs confondus, rapportées à {EMIS_ANS[0]} (indice 100). Une ligne qui descend vers 0 veut dire que le polluant a presque disparu. Survolez une année pour les tonnes.</p>
+    <div class="em box-rel">
+      <svg viewBox={`0 0 ${EW} ${EH}`} role="img" aria-label={`Émissions de huit polluants de ${EMIS_ANS[0]} à ${emisAn}, indice 100 en ${EMIS_ANS[0]}`}>
+        {[0, 25, 50, 75, 100, 125].map(t => <g><line class="grid" x1={EL} x2={EW - ER} y1={ey(t)} y2={ey(t)} /><text class="xl" x={EL - 8} y={ey(t) + 4} text-anchor="end">{t}</text></g>)}
+        {EMIS_ANS.map(a => <text class="xl" x={ex(a)} y={EH - 10} text-anchor="middle">{a}</text>)}
+        {courbes.map(c => <path class="cb" d={c.d} style={`stroke:${c.e.couleur}`} />)}
+        {courbes.map(c => <circle class="cb-p" cx={c.pts.at(-1)[0]} cy={c.pts.at(-1)[1]} r="4.5" style={`fill:${c.e.couleur}`} />)}
+        {courbes.map(c => <text class="cb-l" x={EW - ER + 14} y={c.ly + 4} style={`fill:${c.e.couleur}`}><tspan class="nm">{c.e.court}</tspan> <tspan class="vl">{sgn(c.evo)}</tspan></text>)}
+        {colsEm.map(c => <rect class="col" x={c.x - c.w / 2} y={ET} width={c.w} height={EH - ET - EB} data-tip={c.tip} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="em-notes">
+      {EMIS.slice(0, 4).concat(EMIS.slice(7)).map(e => <li><i class="sw" style={`background:${e.couleur}`}></i><b>{e.court}</b> : {fmt(emis(e.id, emisAn))} tonnes en {emisAn}. <span class="mut">{e.origine}</span></li>)}
+    </ul>
+    <p class="sm mut">Le dioxyde de soufre s'effondre entre 2008 et 2010 ({fmt(emis('so2', 2008))} puis {fmt(emis('so2', 2010))} tonnes). L'ammoniac vient presque entièrement de l'agriculture et ne baisse quasiment pas. Les particules et les oxydes d'azote, qui comptent le plus pour la santé, ont baissé de {dec(-emisEvo('pm10'), 0)} % (PM10) et {dec(-emisEvo('nox'), 0)} % (NOx) depuis {EMIS_ANS[0]}. Les chiffres ouverts ne détaillent pas les émissions par secteur d'activité.</p>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Commune par commune en {AN}<Source ids={['atmo']} /></h2>
+    <p class="mut">Chaque barre va de 0 à {dec(P.no2.l2030 * 1.25, 0)} µg/m³ pour le dioxyde d'azote et les PM10, {dec(P.pm25.l2030 * 1.25, 1)} pour les PM2,5. Le trait vert marque la recommandation de l'OMS, le trait rouge la limite européenne de 2030. Les communes sont classées de la plus chargée à la moins chargée ; cliquez sur une commune pour sa fiche.</p>
+    <div class="seg co-p" role="group" aria-label="Polluant">{POLL.map((p, i) => <button type="button" data-v={p.id} aria-pressed={String(i === 0)}>{p.label}</button>)}</div>
+    <div class="co box-rel">
+      {classements.map((C, k) => (
+        <div class="co-liste" data-m={C.p.id} hidden={k !== 0}>
+          {C.rows.map(r => (
+            <div class="co-row" data-cible={r.l.code} data-tip={r.tip}>
+              <a class="n" href={href(`/communes/${r.l.code}/`)}>{r.l.nom}</a>
+              <span class="t"><b style={`width:${r.w}%;background:${r.c}`}></b><i class="o" style={`left:${C.xo}%`}></i><i class="o30" style={`left:${C.x30}%`}></i></span>
+              <span class="v">{dec(r.v, 1)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Atmo Normandie publie ses données sur un portail ouvert (api.atmonormandie.fr), relevé le {MOIS_FR(releve)}. Les cartes de concentrations annuelles sont le résultat d'un modèle de dispersion calé sur les stations de mesure. Aucune de ces cartes n'est une mesure à l'endroit où l'on habite.</p>
+    <ul class="sm mut notes">
+      <li>Concentration d'une commune : moyenne des valeurs de la carte régionale lues en {fmt(818)} points répartis dans les {nbCommunes} communes, chaque point pesant autant que les habitants des carreaux de 600 m qu'il représente (population carroyée INSEE, Filosofi 2021). Les quartiers proches des routes sont donc plus visibles que les champs.</li>
+      <li>Les cartes de {AN0} à {AN} suivent une méthode comparable. Celles de 2016 et 2017 affichent des niveaux nettement plus élevés (jusqu'à 20 µg/m³ de dioxyde d'azote dans l'agglo, contre 12 à 14 en {AN0}), probablement un changement de méthode : elles sont écartées. Pour 2022 et 2023, la carte est arrondie au microgramme près, ce qui explique les paliers.</li>
+      <li>La carte régionale est assez lisse : elle repère bien les villes et les axes, mais ne distingue pas finement un côté de rue de l'autre. Les particules varient peu d'une commune à l'autre (1 à 2 µg/m³) : ces écarts sont à lire avec prudence.</li>
+      <li>Seule la station de Val-de-Reuil se trouve dans l'agglo ; elle mesure les particules et l'ozone. Celle d'Évreux Centre, à une trentaine de kilomètres, mesure aussi le dioxyde d'azote. L'ozone, polluant de l'été, a une moyenne annuelle d'environ {evt.O3[AN]} µg/m³ à Évreux et {pos.O3[AN]} à Val-de-Reuil, mais ses seuils portent sur les jours chauds, pas sur la moyenne : il n'est pas comparé ici.</li>
+      <li>Repères : recommandations de l'OMS de 2021 ; limites annuelles de la directive européenne 2008/50/CE ; limites de 2030 de la directive (UE) 2024/2881, que la France doit transposer.</li>
+      <li>L'indice ATMO quotidien (bon, moyen, dégradé) n'est publié que pour la veille, le jour et le lendemain : le flux ouvert ne garde pas l'historique, la page ne compte donc pas de jours de pollution. Les émissions viennent de l'inventaire d'Atmo Normandie (version 4.2.1), le même que celui de la page Plan climat.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<script is:inline type="application/json" id="air-data" set:html={JSON.stringify(donneesJs)}></script>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:340px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;padding:0;margin:10px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.leg i.rd{border-radius:50%}
+.leg-bloc[hidden]{display:none}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.xl,text.xl{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.grid{stroke:var(--line)}
+/* Carte */
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab;overflow:hidden}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s}
+.cm-g .cm:hover{stroke:var(--ink);stroke-width:2.5px}
+/* Évolution */
+.ev-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 24px;margin-top:14px}
+.ev1{margin:0}
+.ev1 figcaption{margin-bottom:2px}
+.oms{stroke:#3c8d4f;stroke-width:2;stroke-dasharray:5 4}
+.l30{stroke:var(--red);stroke-width:2;stroke-dasharray:5 4}
+.rep{font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.oms-t{fill:#2f7a42}
+.l30-t{fill:var(--red)}
+.moy{fill:none;stroke:var(--ink);stroke-width:2.5}
+.moy-p{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}
+.st{fill:none;stroke-width:2;stroke-opacity:.55}
+.st-p{stroke:var(--bg);stroke-width:1.5}
+.col{fill:transparent;cursor:pointer}
+.col:hover{fill:var(--ink);fill-opacity:.06}
+/* Émissions */
+.em{max-width:1000px;margin-top:12px}
+.cb{fill:none;stroke-width:2.5;stroke-linejoin:round}
+.cb-p{stroke:var(--bg);stroke-width:2}
+.cb-l{font-size:15px}
+.cb-l .nm{font-weight:800}
+.cb-l .vl{font-variant-numeric:tabular-nums}
+.em-notes{list-style:none;padding:0;margin:14px 0 8px;display:grid;gap:6px;max-width:80ch;font-size:15px}
+/* Communes */
+.co-liste{display:flex;flex-direction:column;max-width:900px;margin-top:12px}
+.co-liste[hidden]{display:none}
+.co-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:pointer}
+.co-row:hover{background:var(--soft)}
+.co-row .n{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2}
+.co-row .n:hover{text-decoration:underline}
+.co-row .t{position:relative;height:16px;border-radius:5px;background:var(--soft)}
+.co-row .t b{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.co-row .t i{position:absolute;top:-3px;bottom:-3px;border-left:2px solid}
+.co-row .t i.o{border-color:#2f7a42}
+.co-row .t i.o30{border-color:var(--red)}
+.co-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.co-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.4em}}
+@media(prefers-reduced-motion:reduce){.cm-g .cm{transition:none}}
+</style>
+<script>
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// Carte : polluant et année.
+const D = JSON.parse(document.getElementById('air-data').textContent);
+const ca = document.querySelector('.ca');
+zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+const sel = { p: D.poll[0].id, a: D.ans.at(-1) };
+const classe = (p, v) => p.seuils.filter(s => v >= s).length;
+const dessine = () => {
+  const p = D.poll.find(x => x.id === sel.p), i = D.ans.indexOf(sel.a);
+  for (const el of ca.querySelectorAll('.cm')) {
+    const c = D.communes[el.dataset.cible], v = c.v[p.id][i], col = D.couleurs[classe(p, v)];
+    el.style.fill = col;
+    el.dataset.tip = `<b>${c.nom}</b><br><i class="sw" style="background:${col}"></i>${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} µg/m³ de ${p.label.toLowerCase()} en ${sel.a}<br><small>${v > p.oms ? 'Au-dessus' : 'Sous'} la recommandation de l'OMS (${p.oms}) : ${v > p.oms ? '+' : '−'}${Math.round(Math.abs((v / p.oms - 1) * 100))} % · limite légale actuelle : ${p.limite}</small>`;
+  }
+  document.querySelectorAll('.leg-bloc').forEach(l => { l.hidden = l.dataset.m !== sel.p; });
+};
+segment(document.querySelector('.ca-p'), v => { sel.p = v; dessine(); });
+segment(document.querySelector('.ca-a'), v => { sel.a = +v; dessine(); });
+
+// Classement par commune.
+segment(document.querySelector('.co-p'), v => {
+  document.querySelectorAll('.co-liste').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
+</script>

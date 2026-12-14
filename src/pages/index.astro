@@ -4,6 +4,7 @@ import Carte from '../components/Carte.astro';
 import Source from '../components/Source.astro';
 import { totalKg, dernier as dechDernier } from '../lib/dechets.js';
 import { total as budTotal, DEPENSES as budDep, pop as budPop, dernier as budAn } from '../lib/budget.js';
+import { moyenne as airMoy, AN as airAn } from '../lib/air.js';
 import { total as clTotal, pop as clPop, dernier as clAn, evo as clEvo, REF as clRef } from '../lib/climat.js';
 import { haTotal as urbHa, partGroupe as urbPart } from '../lib/urbanisme.js';
 import { nb as inNb, lignes as inLignes } from '../lib/inondation.js';
@@ -28,6 +29,7 @@ const themes = [
   { u: '/eau/', t: 'Eau', n: dec(eauPrix, 2) + ' €/m³', d: `Prix de l'eau tout-à-l'égout compris en ${eauAns.at(-1)}. Le prix commune par commune, les fuites du réseau, les captages, la qualité et les stations d'épuration.` },
   { u: '/budget/', t: 'Budget', n: fmt(budTotal(budDep) / budPop(budAn)) + ' €/hab.', d: `Dépensés par l'agglo en ${budAn}. Où va l'argent, d'où il vient, la dette et la comparaison avec les agglos de même taille.` },
   { u: '/climat/', t: 'Plan climat', n: dec(clTotal('ges') / clPop, 1) + ' t CO2e/hab.', d: `Gaz à effet de serre émis par habitant en ${clAn} (${Math.round(clEvo('ges'))} % depuis ${clRef}). Énergie consommée, renouvelables produites et objectifs du plan climat.` },
+  { u: '/air/', t: 'Qualité de l\'air', n: dec(airMoy('no2'), 1) + ' µg/m³ de NO2', d: `Dioxyde d'azote et particules fines commune par commune en ${airAn}, face aux limites légales et aux recommandations de l'OMS ; émissions de polluants depuis 2005.` },
   { u: '/urbanisme/', t: 'Urbanisme', n: fmt(urbHa('urbaniser')) + ' ha à urbaniser', d: `Zones urbaines, à urbaniser, agricoles et naturelles commune par commune (${dec(urbPart('urbaine'), 0)} % du territoire est urbain), et logements prévus par le PLUiH.` },
   { u: '/inondation/', t: 'Risque inondation', n: inNb(l => l.statut === 'ppri') + ' communes en PPRI', d: `Plans de prévention des inondations de la Seine, de l'Eure, de l'Iton et de l'Andelle, ${inNb(l => l.n > 0)} communes reconnues en catastrophe naturelle depuis 1983, crues de l'Eure à Louviers depuis 1971.` },
   { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
