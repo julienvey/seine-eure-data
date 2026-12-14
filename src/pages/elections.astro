@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
-import { communes, path, W, H, href, fmt, dec } from '../lib/data.js';
+import { communes, data, path, W, H, href, fmt, dec } from '../lib/data.js';
 import { BLOCS, scrutins, premiersTours, nationaux, dernier, municipales, aElections, TYPES } from '../lib/elections.js';
 
 const P = v => (v == null ? '–' : dec(v * 100) + ' %');
@@ -163,6 +163,7 @@ const kpis = dernier ? [
     </div>
     <div class="carte-el box-rel">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des communes selon le scrutin choisi">
+        {data.voisins.map(g => <path class="n" d={path(g)} />)}
         {communes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path d={path(c.geo)} data-code={c.code} /></a>)}
       </svg>
       <div class="tip" aria-hidden="true"></div>
@@ -239,9 +240,12 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px s
 .ecart :global(.t)::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
 .ecart :global(.t b){position:absolute;top:0;bottom:0;border-radius:4px}
 .ecart :global(.v){text-align:end;font-variant-numeric:tabular-nums}
-.carte-el svg{width:100%;height:auto;display:block}
-.carte-el path{stroke:var(--bg);stroke-width:1.5;cursor:pointer}
-.carte-el path:hover{stroke:var(--ink);stroke-width:3}
+.carte-el{background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
+.carte-el svg{width:100%;height:100%;display:block}
+.carte-el path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.carte-el path[data-code]{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.carte-el path[data-code].survol,.carte-el a:focus path{stroke:#1f6fe5;stroke-width:3.5px}
+@media(max-width:700px){.carte-el{height:auto}.carte-el svg{height:auto}}
 .legende-carte{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
 .legende-carte :global(i){display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .carte-ind{margin:10px 0}
