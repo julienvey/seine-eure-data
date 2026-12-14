@@ -10,8 +10,12 @@ const P = v => (v == null ? '–' : dec(v * 100) + ' %');
 const FW = 1000, FH = 380, ML = 44, MR = 16, MT = 16, MB = 56;
 const fy = v => MT + ((1 - v) / 0.8) * (FH - MT - MB); // axe de 20 % à 100 %
 const ligne = (vals, fx) => vals.map((v, i) => (v == null ? null : [fx(i), fy(v)])).reduce((s, p, i, a) => (p ? s + (i && a[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1) : s), '');
-// Seconds tours : sans les municipales, où seules quelques communes en ont un.
-const secondsTours = scrutins.filter(s => s.tour === 2 && s.type !== 'muni');
+// Tous les tours dans l'ordre chronologique, sauf les scrutins où seule une partie des communes a voté
+// (seconds tours des municipales, municipales 2008 limitées aux communes de plus de 3 500 habitants).
+const MOIS = { pres: 4, legi: 6, euro: 5.9, regi: 3, dpmt: 3, muni: 3 };
+const mois = s => (s.annee === 2015 && s.type === 'regi' ? 12 : s.annee === 2021 && ['regi', 'dpmt'].includes(s.type) ? 6 : MOIS[s.type] ?? 6);
+const tousTours = scrutins.filter(s => s.complet >= communes.length * 0.8)
+  .sort((a, b) => a.annee - b.annee || mois(a) - mois(b) || a.type.localeCompare(b.type) || a.tour - b.tour);
 const fil = list => {
   const fx = i => ML + (i * (FW - ML - MR)) / Math.max(1, list.length - 1);
   const coms = communes.map(c => { const vals = list.map(s => s.communes[c.code]?.part ?? null); return { c, vals, d: ligne(vals, fx) }; });
@@ -20,9 +24,8 @@ const fil = list => {
     json: { x: list.map((s, i) => [fx(i), s.nom, s.agglo.part, s.france?.part ?? null]), c: Object.fromEntries(coms.map(f => [f.c.code, f.vals])), d: Object.fromEntries(coms.map(f => [f.c.code, f.d])) },
   };
 };
-const fils = [['1', '1ers tours', fil(premiersTours)], ['2', '2ds tours', fil(secondsTours)]].filter(([, , f]) => f.list.length);
+const F1 = fil(tousTours);
 const grilleY = [0.2, 0.4, 0.6, 0.8, 1];
-const tousTours = [...premiersTours, ...secondsTours];
 const plusBas = [...tousTours].sort((a, b) => a.agglo.part - b.agglo.part)[0];
 const plusHaut = [...tousTours].sort((a, b) => b.agglo.part - a.agglo.part)[0];
 const lettre = t => ({ pres: 'P', legi: 'L', euro: 'E', muni: 'M', regi: 'R', dpmt: 'D' })[t] || '?';
@@ -83,35 +86,32 @@ const kpis = dernier ? [
 
   <section id="participation"><div class="w">
     <h2>Le fil de la participation : de {P(plusBas.agglo.part)} à {P(plusHaut.agglo.part)}<Source ids={['elections']} /></h2>
-    <p class="mut">Part des inscrits qui ont voté, à chaque scrutin. La ligne foncée est l'agglo, les pointillés la France, chaque ligne grise une commune. On vote beaucoup plus aux présidentielles qu'aux européennes ou aux régionales. Les municipales n'ont de second tour que dans quelques communes : elles ne figurent qu'avec les premiers tours.</p>
+    <p class="mut">Part des inscrits qui ont voté, à chaque tour de chaque scrutin, dans l'ordre chronologique. Les points pleins sont les premiers tours, les points vides les seconds. La ligne foncée est l'agglo, les pointillés la France, chaque ligne grise une commune. On vote beaucoup plus aux présidentielles qu'aux européennes ou aux régionales.</p>
     <div class="fil-ctl">
-      <div class="seg tours" role="group" aria-label="Tour">{fils.map(([t, l], k) => <button type="button" data-t={t} aria-pressed={k === 0 ? 'true' : 'false'}>{l}</button>)}</div>
       <label for="fil-c" class="sm">Mettre en avant une commune</label>
       <select id="fil-c"><option value="">Aucune</option>{communes.map(c => <option value={c.code}>{c.nom}</option>)}</select>
     </div>
-    {fils.map(([t, l, f], k) => (
-      <div class="fil box-rel" data-t={t} hidden={k > 0}>
-        <svg viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={`Participation aux ${l} de chaque scrutin depuis ${f.list[0].annee}, agglo, France et communes`}>
-          {grilleY.map(v => <g class="gr"><line x1={ML} x2={FW - MR} y1={fy(v)} y2={fy(v)} /><text x={ML - 6} y={fy(v) + 4} text-anchor="end">{v * 100} %</text></g>)}
-          {f.list.map((s, i) => (
-            <g class="xl">
-              <text x={f.fx(i)} y={FH - MB + 18} text-anchor="middle">{String(s.annee).slice(2)}</text>
-              <text x={f.fx(i)} y={FH - MB + 34} text-anchor="middle" class="ty">{lettre(s.type)}</text>
-            </g>
-          ))}
-          <g class="com">{f.coms.map(c => <path d={c.d} data-code={c.c.code} data-nom={c.c.nom} />)}</g>
-          <path class="fr" d={f.france} />
-          <path class="ag" d={f.agglo} />
-          <path class="hl" d="" />
-          <line class="cross" y1={MT} y2={FH - MB} x1="0" x2="0" />
-          <g class="pts">{f.list.map((s, i) => <circle cx={f.fx(i)} cy={fy(s.agglo.part)} r="4" />)}</g>
-          <rect class="hit" x={ML} y={MT} width={FW - ML - MR} height={FH - MT - MB} />
-        </svg>
-        <div class="tip" aria-hidden="true"></div>
-        <script is:inline type="application/json" class="fil-data" set:html={JSON.stringify(f.json)} />
-      </div>
-    ))}
-    <p class="sm mut leg-fil"><span class="k ag"></span> Agglo <span class="k fr"></span> France <span class="k com"></span> Une commune <span class="k hl"></span> Commune mise en avant · P présidentielle, L législatives, E européennes, M municipales, R régionales, D départementales</p>
+    <div class="fil box-rel">
+      <svg viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={`Participation à chaque tour de scrutin depuis ${F1.list[0].annee}, agglo, France et communes`}>
+        {grilleY.map(v => <g class="gr"><line x1={ML} x2={FW - MR} y1={fy(v)} y2={fy(v)} /><text x={ML - 6} y={fy(v) + 4} text-anchor="end">{v * 100} %</text></g>)}
+        {F1.list.map((s, i) => (
+          <g class="xl">
+            {s.tour === 1 && <text x={F1.fx(i)} y={FH - MB + 18} text-anchor="middle">{String(s.annee).slice(2)}</text>}
+            {s.tour === 1 && <text x={F1.fx(i)} y={FH - MB + 34} text-anchor="middle" class="ty">{lettre(s.type)}</text>}
+          </g>
+        ))}
+        <g class="com">{F1.coms.map(c => <path d={c.d} data-code={c.c.code} data-nom={c.c.nom} />)}</g>
+        <path class="fr" d={F1.france} />
+        <path class="ag" d={F1.agglo} />
+        <path class="hl" d="" />
+        <line class="cross" y1={MT} y2={FH - MB} x1="0" x2="0" />
+        <g class="pts">{F1.list.map((s, i) => <circle class:list={[{ t2: s.tour === 2 }]} cx={F1.fx(i)} cy={fy(s.agglo.part)} r="4" />)}</g>
+        <rect class="hit" x={ML} y={MT} width={FW - ML - MR} height={FH - MT - MB} />
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+      <script is:inline type="application/json" class="fil-data" set:html={JSON.stringify(F1.json)} />
+    </div>
+    <p class="sm mut leg-fil"><span class="k ag"></span> Agglo <span class="k fr"></span> France <span class="k com"></span> Une commune <span class="k hl"></span> Commune mise en avant <span class="pt"></span> 1er tour <span class="pt t2"></span> 2d tour · P présidentielle, L législatives, E européennes, M municipales, R régionales, D départementales</p>
   </div></section>
 
   <section id="paysage"><div class="w">
@@ -211,6 +211,9 @@ const kpis = dernier ? [
 .fil .ag{fill:none;stroke:var(--ink);stroke-width:3}
 .fil .hl{fill:none;stroke:var(--blue);stroke-width:3}
 .fil .pts circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.fil .pts circle.t2{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.leg-fil .pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink);margin-left:6px}
+.leg-fil .pt.t2{background:var(--bg);border:2px solid var(--ink)}
 .fil .cross{stroke:var(--mut);stroke-width:1;opacity:0}
 .fil .hit{fill:transparent;cursor:crosshair}
 .fil-ctl,.loupe-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
@@ -289,10 +292,7 @@ const fils = [...document.querySelectorAll('.fil')].map(box => {
   return { box, setC: c => hl.setAttribute('d', c ? F.d[c] : '') };
 });
 sel?.addEventListener('change', () => fils.forEach(f => f.setC(sel.value)));
-document.querySelectorAll('.tours button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.tours button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  fils.forEach(f => f.box.toggleAttribute('hidden', f.box.dataset.t !== b.dataset.t));
-}));
+
 
 // ---------- Paysage politique ----------
 const pay = document.querySelector('.paysage');
