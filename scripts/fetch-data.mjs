@@ -115,6 +115,48 @@ async function communes(prev) {
   return { communes: list, voisins, annees };
 }
 
+// Prix au m² par zone d'environ 500 m : ventes géolocalisées (« DVF géolocalisé » d'Etalab), regroupées en grille.
+const OUT_GRILLE = new URL('../src/data/dvf-grille.json', import.meta.url);
+const GRILLE = { dx: 0.0075, dy: 0.005 };
+async function dvfGrille(communes) {
+  const annees = [], vus = { 'Maison': new Map(), 'Appartement': new Map() };
+  const mediane = a => { const t = [...a].sort((x, y) => x - y), n = t.length; return n % 2 ? t[(n - 1) / 2] : (t[n / 2 - 1] + t[n / 2]) / 2; };
+  const cases = new Map(); let ventes = 0;
+  for (const annee of [2025, 2024, 2023, 2022, 2021]) {
+    let nb = 0;
+    for (const c of communes) {
+      const url = `https://files.data.gouv.fr/geo-dvf/latest/csv/${annee}/communes/${c.code.slice(0, 2)}/${c.code}.csv`;
+      let txt; try { txt = await get(url, 'text'); } catch { continue; }
+      const par = new Map();
+      for (const r of parseCSV(txt)) { if (!par.has(r.id_mutation)) par.set(r.id_mutation, []); par.get(r.id_mutation).push(r); }
+      for (const l of par.values()) {
+        if (l[0].nature_mutation !== 'Vente') continue;
+        const biens = l.filter(r => r.type_local === 'Maison' || r.type_local === 'Appartement');
+        if (biens.length !== 1) continue;
+        const b = biens[0], surf = +b.surface_reelle_bati, val = +(l[0].valeur_fonciere || '').replace(',', '.');
+        const x = +b.longitude, y = +b.latitude;
+        if (!(surf > 8) || !(val > 0) || !isFinite(x) || !isFinite(y)) continue;
+        const prix = val / surf;
+        if (prix < 300 || prix > 15000) continue;
+        const k = Math.floor(x / GRILLE.dx) + ',' + Math.floor(y / GRILLE.dy);
+        if (!cases.has(k)) cases.set(k, { Maison: [], Appartement: [] });
+        cases.get(k)[b.type_local].push(prix); nb++; ventes++;
+      }
+    }
+    if (nb) annees.push(annee);
+    log(`DVF géolocalisé ${annee} : ${nb} ventes retenues`);
+  }
+  const cells = [];
+  for (const [k, v] of cases) {
+    if (v.Maison.length + v.Appartement.length < 3) continue;
+    const [ix, iy] = k.split(',').map(Number);
+    cells.push([ix, iy, v.Maison.length, v.Maison.length ? Math.round(mediane(v.Maison)) : null, v.Appartement.length, v.Appartement.length ? Math.round(mediane(v.Appartement)) : null]);
+  }
+  log(`DVF géolocalisé : ${ventes} ventes, ${cells.length} zones`);
+  if (cells.length < 20) throw new Error('trop peu de zones');
+  return { ...GRILLE, annees, maj: new Date().toISOString().slice(0, 10), champs: ['ix', 'iy', 'nMaison', 'prixMaison', 'nApt', 'prixApt'], cells };
+}
+
 async function dvf(codes) {
   // « Statistiques DVF » publiées par data.gouv.fr : prix médian au m² par commune.
   const ds = await get('https://www.data.gouv.fr/api/1/datasets/statistiques-dvf/');
@@ -519,6 +561,12 @@ try {
   if (process.env.REFRESH_IRIS || !existant.iris?.length) await writeFile(OUT_IRIS, JSON.stringify(await iris(data.communes)));
   else log(`Quartiers IRIS : ${existant.iris.length} déjà présents`);
 } catch (e) { warn('Quartiers IRIS : on garde la version précédente.', e.message); }
+
+try {
+  const existant = JSON.parse(await readFile(OUT_GRILLE, 'utf8').catch(() => '{}'));
+  if (process.env.REFRESH_DVF || !existant.cells?.length) await writeFile(OUT_GRILLE, JSON.stringify(await dvfGrille(data.communes)));
+  else log(`DVF géolocalisé : ${existant.cells.length} zones déjà présentes`);
+} catch (e) { warn('DVF géolocalisé : on garde la version précédente.', e.message); }
 
 await writeFile(OUT, JSON.stringify(data));
 log('écrit', OUT.pathname);

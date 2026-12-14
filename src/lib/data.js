@@ -2,6 +2,7 @@ import raw from '../data/territoire.json';
 import bus from '../data/transports.json';
 import car from '../data/carreaux.json';
 import irisData from '../data/iris.json';
+import grilleData from '../data/dvf-grille.json';
 import { laeaInverse } from './laea.js';
 
 export const data = raw;
@@ -251,4 +252,14 @@ export function classesParRang(valeurs) {
 export const quartiers = (() => {
   const liste = (irisData.iris || []).map(i => ({ ...i, d: path(i.geo), commune: communes.find(c => c.code === i.com)?.nom || '' }));
   return { liste, habitants: liste.reduce((s, i) => s + (i.pop || 0), 0), millesime: irisData.millesime, ok: liste.length > 10 };
+})();
+
+// ---------- Prix au m² par zone d'environ 500 m (ventes géolocalisées DVF) ----------
+export const grillePrix = (() => {
+  const { dx, dy } = grilleData;
+  const cells = (grilleData.cells || []).map(([ix, iy, nM, pM, nA, pA]) => ({
+    d: 'M' + [[ix * dx, iy * dy], [(ix + 1) * dx, iy * dy], [(ix + 1) * dx, (iy + 1) * dy], [ix * dx, (iy + 1) * dy]].map(([x, y]) => project(x, y).join(',')).join('L') + 'Z',
+    nM, pM, nA, pA,
+  }));
+  return { cells, annees: grilleData.annees || [], ok: cells.length > 20 };
 })();
