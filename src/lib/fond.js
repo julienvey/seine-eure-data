@@ -41,7 +41,8 @@ export function fondDeCarte(root, svg, P) {
   ui.append(attr, btns); box.append(ui);
 
   const xDeLon = lon => (lon * P.k - P.x0 + P.pad) * P.sc, yDeLat = lat => (P.y1 + P.pad - lat) * P.sc;
-  let actuel = 'simple', tuiles = new Map(), minuteur = 0;
+  let actuel = 'simple', tuiles = new Map(), minuteur = 0, voulu = new Set();
+  const nettoyer = () => { for (const [cle, im] of tuiles) if (!voulu.has(cle)) { im.remove(); tuiles.delete(cle); } };
 
   const vue = () => {
     const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
@@ -57,9 +58,16 @@ export function fondDeCarte(root, svg, P) {
     const n = 2 ** z;
     const tx = lon => Math.floor(((lon + 180) / 360) * n);
     const ty = lat => { const s = Math.sin((lat * Math.PI) / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
+    if (z > 10 && ((tx(v.lon1) - tx(v.lon0) + 1) * (ty(v.lat0) - ty(v.lat1) + 1) > 30)) return maj2(z - 1, c, v);
+    return maj2(z, c, v);
+  };
+  const maj2 = (z, c, v) => {
+    const n = 2 ** z;
+    const tx = lon => Math.floor(((lon + 180) / 360) * n);
+    const ty = lat => { const s = Math.sin((lat * Math.PI) / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
     const xa = tx(v.lon0), xb = tx(v.lon1), ya = ty(v.lat1), yb = ty(v.lat0);
     if ((xb - xa + 1) * (yb - ya + 1) > 80) return;
-    const voulu = new Set();
+    voulu = new Set(); let attente = 0;
     for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
       const cle = `${actuel}/${z}/${x}/${y}`; voulu.add(cle);
       if (tuiles.has(cle)) continue;
@@ -69,12 +77,16 @@ export function fondDeCarte(root, svg, P) {
       im.setAttribute('width', (X1 - X0 + 0.4).toFixed(2)); im.setAttribute('height', (Y1 - Y0 + 0.4).toFixed(2));
       im.setAttribute('preserveAspectRatio', 'none'); im.setAttribute('class', 'fond-tuile');
       im.setAttribute('href', urlTuile(c, z, x, y));
-      im.dataset.z = z;
+      im.dataset.z = z; im.style.opacity = '0'; im.style.transition = 'opacity .25s';
+      attente++;
+      const fini = ok => { im.style.opacity = ok ? '1' : '0'; if (--attente <= 0) nettoyer(); };
+      im.addEventListener('load', () => fini(true)); im.addEventListener('error', () => fini(false));
       g.append(im); tuiles.set(cle, im);
     }
     // On garde les anciennes tuiles un instant (pas de trou pendant le zoom), puis on les retire
     clearTimeout(minuteur);
-    minuteur = setTimeout(() => { for (const [cle, im] of tuiles) if (!voulu.has(cle)) { im.remove(); tuiles.delete(cle); } }, 700);
+    if (!attente) nettoyer();
+    minuteur = setTimeout(nettoyer, 4000);
   };
   const planifier = () => { clearTimeout(planifier.t); planifier.t = setTimeout(maj, 120); };
   new MutationObserver(planifier).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
