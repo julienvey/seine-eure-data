@@ -219,7 +219,6 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
     <p class="mut">{captages.liste.length} captages pompent l'eau dans la nappe de la craie, sous les vallées de la Seine et de l'Eure. La taille de chaque goutte suit le volume prélevé en {captages.annee}. Le champ captant des Hauts-Prés, à Val-de-Reuil, fournit à lui seul {dec(partHP * 100, 0)} % de l'eau. Certains captages sont hors de l'agglo (Port-Mort, Douville-sur-Andelle).</p>
     <div class="capt box-rel">
       <svg viewBox={`-4 -4 ${rangCapt.W + 8} ${rangCapt.H + 8}`} role="img" aria-label="Volume prélevé par captage, en gouttes proportionnelles">
-        <line class="sol" x1="-4" x2={rangCapt.W + 4} y1={rangCapt.base} y2={rangCapt.base} />
         {rangCapt.pos.map(i => (
           <g class="cp" data-tip={i.tip}>
             <path class="dr" d={GOUTTE_CAPT} transform={`translate(${(i.cx - i.w / 2).toFixed(1)},${(rangCapt.base - i.h).toFixed(1)}) scale(${(i.w / 24).toFixed(3)})`} />
@@ -259,7 +258,6 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
     <p class="mut">Après usage, l'eau des {fmt(stations.abonnes.v)} abonnés raccordés au tout-à-l'égout parcourt {fmt(stations.reseau_km)} km d'égouts et {stations.postes} postes de pompage jusqu'à une station d'épuration, puis rejoint la Seine ou l'Eure. La taille de chaque rond suit la capacité de la station, en « équivalents-habitants » : la pollution produite par une personne en une journée. Trois grandes stations font {dec(((stations.liste[0][1] + stations.liste[1][1] + stations.liste[2][1]) / totEH) * 100, 0)} % de la capacité.</p>
     <div class="capt step box-rel">
       <svg viewBox={`-4 -4 ${rangStep.W + 8} ${rangStep.H + 8}`} role="img" aria-label="Capacité des stations d'épuration, en ronds proportionnels">
-        <line class="sol" x1="-4" x2={rangStep.W + 4} y1={rangStep.base} y2={rangStep.base} />
         {rangStep.pos.map(i => (
           <g class="cp" data-tip={i.tip}>
             <circle class="dr" cx={i.cx} cy={rangStep.base - i.w / 2} r={i.w / 2} />
@@ -343,7 +341,6 @@ text.an.on{fill:var(--ink);font-weight:800}
 .val{font-size:13px;font-weight:700;fill:var(--ink)}
 .capt{margin-top:18px}
 .capt svg{width:100%;height:auto;display:block;overflow:visible}
-.capt .sol{stroke:var(--line)}
 .capt .cp{cursor:pointer}
 .capt .dr{fill:#338ced;stroke:transparent;stroke-width:3px;vector-effect:non-scaling-stroke}
 .capt.step .dr{fill:#5d6b7e}
