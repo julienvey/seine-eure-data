@@ -77,6 +77,7 @@ const pad = 0.012;
 export const W = 1000;
 const sc = W / (x1 - x0 + 2 * pad);
 export const H = Math.round((y1 - y0 + 2 * pad) * sc);
+export const PROJ = { k, x0, y1, pad, sc, W, H };
 export const project = (x, y) => [+((x * k - x0 + pad) * sc).toFixed(1), +((y1 + pad - y) * sc).toFixed(1)];
 export const path = g => g.map(p => p.map(r => 'M' + r.map(([x, y]) => project(x, y).join(',')).join('L') + 'Z').join('')).join('');
 
