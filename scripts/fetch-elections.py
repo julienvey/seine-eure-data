@@ -26,6 +26,8 @@ ANCIENNES = {
     '27687': '27022',  # Vieux-Villez -> Le Val d'Hazey
     '27648': '27412',  # Tostes -> Terres de Bord
     '27651': '27471',  # Tournedos-sur-Seine -> Porte-de-Seine
+    '27058': '27676',  # Bernières-sur-Seine -> Les Trois Lacs
+    '27646': '27676',  # Tosny -> Les Trois Lacs
 }
 
 
@@ -145,8 +147,14 @@ def main():
         if c is not None:
             c['voix'][k] = v or 0
 
-    # On ne garde que les scrutins où l'agglo a des résultats.
-    garde = sorted((e for e in elections.values() if e['communes']), key=lambda e: e['id'])
+    # On ne garde que les scrutins où toute l'agglo a voté (les cantonales ne concernaient qu'une partie des communes).
+    garde = sorted((e for e in elections.values() if e['communes'] and '_cant_' not in e['id']), key=lambda e: e['id'])
+    # Aux municipales, les voix nationales par liste n'ont pas de sens (listes locales, souvent sans nuance).
+    for e in garde:
+        if '_muni_' in e['id']:
+            for t in (e['france'], e['eure']):
+                if t:
+                    t['voix'] = {}
     for e in garde:
         log(f"{e['id']}: {len(e['communes'])} communes, {sum(c['bureaux'] for c in e['communes'].values())} bureaux,"
             f" {len(e['france']['voix'])} nuances/candidats en France")
