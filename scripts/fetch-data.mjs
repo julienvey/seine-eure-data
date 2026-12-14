@@ -263,10 +263,13 @@ async function gtfs(communes) {
   const parLigne = new Map();
   for (const t of actifs) {
     const l = parCourse.get(t.trip_id) || [];
-    for (const r of l) {
-      const g = versGroupe.get(r.stop_id); if (!g) continue;
+    const dir = t.direction_id === '1' ? 1 : 0;
+    l.forEach((r, k) => {
+      const g = versGroupe.get(r.stop_id); if (!g) return;
       g.passages++; g.lignes.add(t.route_id);
-    }
+      const m = hms(r.departure_time || r.arrival_time);
+      if (k < l.length - 1 && m != null) { ((g.horaires ||= {})[t.route_id] ||= []).push([m, dir]); }
+    });
     if (!parLigne.has(t.route_id)) parLigne.set(t.route_id, []);
     parLigne.get(t.route_id).push(t);
   }
@@ -284,6 +287,8 @@ async function gtfs(communes) {
     }
     return (parCourse.get(t.trip_id) || []).map(r => parId.get(r.stop_id)).filter(Boolean).map(s => [+s.stop_lon, +s.stop_lat]);
   };
+  const nomDe = new Map([...groupe.values()].map(g => [g.id, g.nom]));
+  const groupeNom = id => nomDe.get(id) || '';
   const palette = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c7cfa'];
   const lignes = [];
   routes.forEach((r, ri) => {
@@ -300,6 +305,19 @@ async function gtfs(communes) {
     const dep = ts.map(t => hms(parCourse.get(t.trip_id)?.[0]?.departure_time)).filter(v => v != null).sort((a, b) => a - b);
     const vers = {};
     for (const t of ts) if (t.trip_headsign) vers[t.trip_headsign.trim()] = (vers[t.trip_headsign.trim()] || 0) + 1;
+    const sens = [0, 1].map(dir => {
+      const tr = ts.filter(t => (t.direction_id === '1' ? 1 : 0) === dir && (parCourse.get(t.trip_id) || []).length > 1);
+      if (!tr.length) return null;
+      const cles = new Map();
+      for (const t of tr) { const k = (parCourse.get(t.trip_id)).map(x => versGroupe.get(x.stop_id)?.id).join('>'); cles.set(k, (cles.get(k) || { t, n: 0 })); cles.get(k).n++; }
+      const best = [...cles.values()].sort((a, b) => b.n - a.n || (parCourse.get(b.t.trip_id).length - parCourse.get(a.t.trip_id).length))[0].t;
+      const st = parCourse.get(best.trip_id), t0 = hms(st[0].departure_time || st[0].arrival_time);
+      const arretsSens = st.map(x => ({ id: versGroupe.get(x.stop_id)?.id, dt: Math.max(0, (hms(x.arrival_time || x.departure_time) ?? t0) - t0) })).filter(x => x.id);
+      const heads = {};
+      for (const t of tr) if (t.trip_headsign) heads[t.trip_headsign.trim()] = (heads[t.trip_headsign.trim()] || 0) + 1;
+      const departs = tr.map(t => hms(parCourse.get(t.trip_id)[0].departure_time || parCourse.get(t.trip_id)[0].arrival_time)).filter(v => v != null).sort((a, b) => a - b);
+      return { vers: Object.entries(heads).sort((a, b) => b[1] - a[1])[0]?.[0] || (arretsSens.at(-1) ? groupeNom(arretsSens.at(-1).id) : ''), arrets: arretsSens, departs };
+    }).filter(Boolean);
     const col = c => (/^[0-9a-f]{6}$/i.test(c || '') ? '#' + c.toLowerCase() : null);
     lignes.push({
       id: r.route_id,
@@ -311,6 +329,7 @@ async function gtfs(communes) {
       premier: dep.length ? Math.min(...dep) : null,
       dernier: dep.length ? Math.max(...dep) : null,
       vers: Object.entries(vers).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]),
+      sens,
       traces,
     });
   });
@@ -321,6 +340,7 @@ async function gtfs(communes) {
     x: +(g.pts.reduce((s, p) => s + p[0], 0) / g.pts.length).toFixed(5),
     y: +(g.pts.reduce((s, p) => s + p[1], 0) / g.pts.length).toFixed(5),
     passages: g.passages, lignes: [...g.lignes],
+    horaires: Object.fromEntries(Object.entries(g.horaires || {}).map(([k, v]) => [k, v.sort((a, b) => a[0] - b[0])])),
   })).sort((a, b) => b.passages - a.passages);
   log(`${lignes.length} lignes, ${arrets.length} arrêts`);
   return { maj: new Date().toISOString().slice(0, 10), url, jourRef: ref.date.toISOString().slice(0, 10), validite: { debut: debuts[0] || null, fin: fins.at(-1) || null }, lignes, arrets };

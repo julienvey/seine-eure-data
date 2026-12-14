@@ -5,8 +5,6 @@ import { carreaux, communes, data, path, project, centroid, W, H, SEQ, classesPa
 const cls0 = classesParRang(carreaux.cells.map(c => c.v[0]));
 const grosses = communes.filter(c => c.population > 4000);
 const valeurs = carreaux.cells.map(c => c.v);
-const noms = communes.map(c => c.nom);
-const DEF_PAUVRES = "Ménages dont le niveau de vie est sous le seuil de pauvreté : 60 % du niveau de vie médian en France, soit environ 1 160 € par mois pour une personne seule en 2021 (un peu plus de 2 400 € pour un couple avec deux jeunes enfants). Le niveau de vie, c'est le revenu disponible du ménage, après impôts et prestations, divisé par le nombre d'unités de consommation.";
 ---
 <div class="cc" data-w={W} data-h={H}>
   <div class="seg" role="group" aria-label="Indicateur du carroyage">
@@ -14,8 +12,9 @@ const DEF_PAUVRES = "Ménages dont le niveau de vie est sous le seuil de pauvret
     <button type="button" data-m="2" aria-pressed="false">Niveau de vie</button>
     <button type="button" data-m="3" aria-pressed="false">Moins de 18 ans</button>
     <button type="button" data-m="4" aria-pressed="false">65 ans et plus</button>
-    <button type="button" data-m="5" aria-pressed="false" class="def" aria-describedby="def-pauvres">Ménages pauvres<span class="bul" role="tooltip" id="def-pauvres">{DEF_PAUVRES}</span></button>
+    <button type="button" data-m="5" aria-pressed="false" title="Ménages dont le niveau de vie est sous le seuil de pauvreté (60 % du niveau de vie médian en France)">Ménages pauvres</button>
   </div>
+  <p class="def sm mut" aria-live="polite"></p>
   <div class="box">
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de l'agglomération découpée en carreaux de 200 mètres">
       {data.voisins.map(g => <path class="n" d={path(g)} />)}
@@ -38,9 +37,7 @@ const DEF_PAUVRES = "Ménages dont le niveau de vie est sous le seuil de pauvret
     <Source ids={['carreaux', 'geo']} droite />
   </div>
   <p class="sm mut">Chaque carré fait 200 m de côté. Les carreaux pâles contiennent moins de 11 ménages : leurs valeurs sont estimées par l'INSEE pour protéger la vie privée. {fmt(carreaux.habitants)} habitants dans {fmt(carreaux.cells.length)} carreaux (millésime {carreaux.millesime}, population des ménages fiscaux).</p>
-  <p class="sm mut def-txt" hidden>{DEF_PAUVRES}</p>
   <script type="application/json" class="cc-data" set:html={JSON.stringify(valeurs)}></script>
-  <script type="application/json" class="cc-noms" set:html={JSON.stringify(noms)}></script>
 </div>
 <style>
 .box{position:relative;background:var(--soft);border-radius:14px;padding:8px;height:clamp(440px,76vh,800px)}
@@ -48,57 +45,60 @@ svg{width:100%;height:100%;display:block;cursor:grab}
 @media(max-width:700px){.box{height:auto}svg{height:auto}}
 path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .cases path{stroke:var(--bg);stroke-width:.35px;vector-effect:non-scaling-stroke}
-.cases path.imp{opacity:.5}
+.cases path.imp{opacity:.72}
 .cases path:hover{stroke:var(--ink);stroke-width:2px}
 .limites path{fill:none;stroke:var(--ink);stroke-opacity:.35;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
 text{font:700 calc(20px / var(--z, 1)) Manrope,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:calc(5px / var(--z, 1));pointer-events:none}
 .seg{margin-bottom:10px}
-.seg .def{position:relative}
-.seg .def::after{content:'?';display:inline-grid;place-items:center;width:17px;height:17px;margin-left:6px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;font-weight:700;opacity:.7;vertical-align:1px}
-.bul{position:absolute;z-index:20;top:calc(100% + 8px);right:0;width:min(300px,80vw);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:400;line-height:1.4;text-align:start;box-shadow:0 8px 24px rgba(0,0,0,.18);display:none;pointer-events:none}
-.seg .def:hover .bul,.seg .def:focus-visible .bul{display:block}
+.def{margin:0 0 10px;min-height:1.4em}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
 .leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
-.legend :global(i){display:inline-block;height:10px;width:160px;border-radius:5px;background:linear-gradient(90deg,#cce3fd,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e)}
+.legend :global(i){display:inline-block;height:10px;width:160px;border-radius:5px;background:linear-gradient(90deg,#d6e8fd,#a9cdf8,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e,#071f45)}
 </style>
 <script>
 import { zoomable } from '../lib/zoom.js';
-const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+const SEQ = ['#d6e8fd', '#a9cdf8', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e', '#071f45'];
 const nf = n => Math.round(n).toLocaleString('fr-FR');
 const DEF = {
-  0: { l: 'Habitants', f: v => nf(v) + ' habitants' },
-  2: { l: 'Niveau de vie moyen', f: v => nf(v) + ' € par an et par personne' },
-  3: { l: 'Part des moins de 18 ans', f: v => v.toLocaleString('fr-FR') + ' %' },
-  4: { l: 'Part des 65 ans et plus', f: v => v.toLocaleString('fr-FR') + ' %' },
-  5: { l: 'Part des ménages pauvres', f: v => v.toLocaleString('fr-FR') + ' %' },
+  0: { d: '', l: 'Habitants', f: v => nf(v) + ' habitants' },
+  2: { d: 'Niveau de vie : revenu disponible du ménage après impôts et aides, ramené au nombre de personnes (« unités de consommation »). Ici la moyenne du carreau.', l: 'Niveau de vie moyen', f: v => nf(v) + ' € par an et par personne' },
+  3: { d: '', l: 'Part des moins de 18 ans', f: v => v.toLocaleString('fr-FR') + ' %' },
+  4: { d: '', l: 'Part des 65 ans et plus', f: v => v.toLocaleString('fr-FR') + ' %' },
+  5: { d: 'Un ménage est dit pauvre quand son niveau de vie est inférieur à 60 % du niveau de vie médian en France (environ 1 150 € par mois et par personne en 2021). Ici : la part de ces ménages dans le carreau.', l: 'Part des ménages pauvres', f: v => v.toLocaleString('fr-FR') + ' %' },
 };
 for (const root of document.querySelectorAll('.cc')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
   const V = JSON.parse(root.querySelector('.cc-data').textContent);
-  const NOMS = JSON.parse(root.querySelector('.cc-noms').textContent);
-  const defTxt = root.querySelector('.def-txt');
   const cases = [...svg.querySelectorAll('.cases path')];
   zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   let m = 0;
+  // Couleur continue selon le rang (0 = plus bas, 1 = plus haut) : on garde les nuances même en haut de l'échelle.
+  const RGB = SEQ.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const teinte = t => {
+    const x = Math.min(0.9999, Math.max(0, t)) * (RGB.length - 1), i = Math.floor(x), f = x - i;
+    return 'rgb(' + RGB[i].map((c, j) => Math.round(c + (RGB[i + 1][j] - c) * f)).join(',') + ')';
+  };
   const classes = k => {
+    if (k === 0) { const mx = Math.max(...V.map(v => v[0] || 0)); return V.map(v => (v[0] == null ? null : Math.sqrt(v[0] / mx))); }
     const tri = V.map(v => v[k]).filter(x => x != null).sort((a, b) => a - b), n = tri.length;
     return V.map(v => {
-      const x = v[k]; if (x == null) return -1;
+      const x = v[k]; if (x == null) return null;
       let lo = 0, hi = n; while (lo < hi) { const mid = (lo + hi) >> 1; if (tri[mid] < x) lo = mid + 1; else hi = mid; }
-      return Math.min(6, Math.floor((lo / Math.max(1, n - 1)) * 7));
+      let up = lo; while (up < n && tri[up] === x) up++;
+      return ((lo + up - 1) / 2) / Math.max(1, n - 1);
     });
   };
   const peindre = k => {
     m = k;
     const c = classes(k);
-    cases.forEach((p, i) => p.setAttribute('fill', c[i] >= 0 ? SEQ[c[i]] : '#d5d8dc'));
+    cases.forEach((p, i) => p.setAttribute('fill', c[i] != null ? teinte(c[i]) : '#d5d8dc'));
     const vals = V.map(v => v[k]).filter(x => x != null);
     leg.replaceChildren();
     const s = t => Object.assign(document.createElement('span'), { textContent: t });
-    leg.append(s(DEF[k].f(Math.min(...vals))), document.createElement('i'), s(DEF[k].f(Math.max(...vals))), s('· couleurs par rang'));
+    leg.append(s(DEF[k].f(Math.min(...vals))), document.createElement('i'), s(DEF[k].f(Math.max(...vals))), s(k === 0 ? '· échelle en racine carrée' : '· couleurs par rang'));
+    root.querySelector('.def').textContent = DEF[k].d;
     root.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === k)));
-    defTxt.hidden = k !== 5;
   };
   root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => peindre(+b.dataset.m)));
   peindre(0);
@@ -107,8 +107,8 @@ for (const root of document.querySelectorAll('.cc')) {
     if (!p) { tip.style.opacity = 0; return; }
     const v = V[+p.dataset.i], box = tip.parentNode.getBoundingClientRect();
     tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: v[0] != null ? nf(v[0]) + ' habitants' : 'Carreau de 200 m' }));
+    tip.append(document.createElement('br'), v[7] || 'En limite de l\u2019agglo');
     const l = [];
-    if (v[7] >= 0 && v[7] != null) l.push(NOMS[v[7]]);
     if (v[1] != null) l.push(nf(v[1]) + ' ménages');
     if (v[2] != null) l.push('niveau de vie ' + nf(v[2]) + ' €/an');
     if (v[3] != null) l.push(v[3].toLocaleString('fr-FR') + ' % de moins de 18 ans');
