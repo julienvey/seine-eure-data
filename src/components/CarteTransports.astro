@@ -90,7 +90,7 @@ const donnees = {
 ---
 <div class="ct" data-w={W} data-h={H} data-init={JSON.stringify(bb)}>
   {aBus && joursDispo.length > 1 && (
-    <div class="jours" role="group" aria-label="Jour de la semaine">
+    <div class="seg jours" role="group" aria-label="Jour de la semaine">
       {JOURS.filter(([k]) => joursDispo.some(([j]) => j === k)).map(([k, nom], i) => <button type="button" data-j={k} aria-pressed={i === 0 ? 'true' : 'false'}>{nom}</button>)}
       <span class="jour-info sm mut" aria-live="polite"></span>
     </div>
@@ -241,9 +241,7 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 .ech span{position:absolute;transform:translateX(-50%)}
 .prochains{margin:2px 0 6px;font-size:14px}
 .tous{margin-top:6px}.tous summary{font-size:14px;color:var(--mut);cursor:pointer}
-.jours{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
-.jours button{font:inherit;min-height:40px;padding:4px 16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer}
-.jours button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.jours{margin-bottom:12px}
 .jour-info{margin-left:8px}
 .ct .off,.chip[hidden]{display:none}
 .arret.actif{stroke:var(--ink);stroke-width:3px;fill:#ffd43b}

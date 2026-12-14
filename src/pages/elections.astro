@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
+import ChercheCommune from '../components/ChercheCommune.astro';
 import { communes, data, path, W, H, href, fmt, dec } from '../lib/data.js';
 import { BLOCS, scrutins, premiersTours, nationaux, dernier, municipales, aElections, TYPES } from '../lib/elections.js';
 
@@ -57,7 +58,11 @@ const client = {
   noms: Object.fromEntries(communes.map(c => [c.code, c.nom])),
 };
 const defaut = dernier?.id;
-const groupes = Object.entries(TYPES).map(([t, l]) => [l, scrutins.filter(s => s.type === t).reverse()]).filter(([, l]) => l.length);
+// Sélecteur de scrutin : type d'élection, puis année, puis tour.
+const types = Object.entries(TYPES).filter(([t]) => scrutins.some(s => s.type === t));
+const annees = t => [...new Set(scrutins.filter(s => s.type === t).map(s => s.annee))].sort((a, b) => b - a);
+const def = scrutins.find(s => s.id === defaut);
+const tours = Object.fromEntries(scrutins.map(s => [s.id, s.complet]));
 
 // ---------- Municipales ----------
 const muni = municipales;
@@ -87,10 +92,7 @@ const kpis = dernier ? [
   <section id="participation"><div class="w">
     <h2>Le fil de la participation : de {P(plusBas.agglo.part)} à {P(plusHaut.agglo.part)}<Source ids={['elections']} /></h2>
     <p class="mut">Part des inscrits qui ont voté, à chaque tour de chaque scrutin, dans l'ordre chronologique. Les points pleins sont les premiers tours, les points vides les seconds. La ligne foncée est l'agglo, les pointillés la France, chaque ligne grise une commune. On vote beaucoup plus aux présidentielles qu'aux européennes ou aux régionales.</p>
-    <div class="fil-ctl">
-      <label for="fil-c" class="sm">Mettre en avant une commune</label>
-      <select id="fil-c"><option value="">Aucune</option>{communes.map(c => <option value={c.code}>{c.nom}</option>)}</select>
-    </div>
+    <div class="fil-ctl"><ChercheCommune id="fil-c" label="Mettre en avant une commune" /></div>
     <div class="fil box-rel">
       <svg viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label={`Participation à chaque tour de scrutin depuis ${F1.list[0].annee}, agglo, France et communes`}>
         {grilleY.map(v => <g class="gr"><line x1={ML} x2={FW - MR} y1={fy(v)} y2={fy(v)} /><text x={ML - 6} y={fy(v) + 4} text-anchor="end">{v * 100} %</text></g>)}
@@ -141,9 +143,12 @@ const kpis = dernier ? [
 
   <section id="loupe"><div class="w">
     <h2>Un scrutin à la loupe<Source ids={['elections']} /></h2>
-    <div class="loupe-ctl">
-      <label for="sc" class="sm">Scrutin</label>
-      <select id="sc">{groupes.map(([l, list]) => <optgroup label={l}>{list.map(s => <option value={s.id} selected={s.id === defaut}>{s.nom}</option>)}</optgroup>)}</select>
+    <div class="picker" data-tours={JSON.stringify(tours)} data-n={communes.length}>
+      <div class="seg sc-type" role="group" aria-label="Type d'élection">{types.map(([t, l]) => <button type="button" data-v={t} aria-pressed={String(t === def.type)}>{l}</button>)}</div>
+      <div class="sc-ligne">
+        {types.map(([t]) => <div class="seg petit sc-annee" data-type={t} role="group" aria-label="Année" hidden={t !== def.type}>{annees(t).map(a => <button type="button" data-v={String(a)} aria-pressed={String(t === def.type && a === def.annee)}>{a}</button>)}</div>)}
+        <div class="seg petit sc-tour" role="group" aria-label="Tour"><button type="button" data-v="1" aria-pressed={String(def.tour === 1)}>1er tour</button><button type="button" data-v="2" aria-pressed={String(def.tour === 2)}>2d tour</button></div>
+      </div>
     </div>
     <h3 class="t100">Sur 100 électeurs inscrits</h3>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -216,7 +221,9 @@ const kpis = dernier ? [
 .leg-fil .pt.t2{background:var(--bg);border:2px solid var(--ink)}
 .fil .cross{stroke:var(--mut);stroke-width:1;opacity:0}
 .fil .hit{fill:transparent;cursor:crosshair}
-.fil-ctl,.loupe-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.fil-ctl{margin:12px 0}
+.picker{display:grid;gap:8px;margin:14px 0 6px}
+.sc-ligne{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
 select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
 .leg-fil{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .leg-fil .k{display:inline-block;width:22px;height:0;border-top:3px solid var(--ink);margin-left:6px}
@@ -265,6 +272,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px s
 
 <script>
 import { survol } from '../lib/survol.js';
+import { segment } from '../lib/segments.js';
 const pc = v => (v == null ? '–' : (v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
 const place = (tip, box, e) => {
   const r = box.getBoundingClientRect();
@@ -274,7 +282,9 @@ const place = (tip, box, e) => {
 };
 
 // ---------- Fil de la participation ----------
-const sel = document.getElementById('fil-c');
+const cherche = document.querySelector('.cherche[data-id="fil-c"]');
+const NOMS = Object.fromEntries([...(cherche?.querySelectorAll('li') || [])].map(li => [li.dataset.v, li.textContent]));
+let codeFil = '';
 const fils = [...document.querySelectorAll('.fil')].map(box => {
   const F = JSON.parse(box.querySelector('.fil-data').textContent);
   const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
@@ -285,14 +295,14 @@ const fils = [...document.querySelectorAll('.fil')].map(box => {
     let i = 0; F.x.forEach(([x], k) => { if (Math.abs(x - p.x) < Math.abs(F.x[i][0] - p.x)) i = k; });
     const [x, nom, ag, fr] = F.x[i];
     cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.style.opacity = 1;
-    const code = sel.value, nc = code && sel.options[sel.selectedIndex].text;
+    const code = codeFil, nc = NOMS[code];
     tip.innerHTML = `<b>${nom}</b>Agglo : ${pc(ag)}<br>France : ${pc(fr)}${code ? `<br>${nc} : ${pc(F.c[code][i])}` : ''}`;
     place(tip, box, e);
   });
   svg.addEventListener('mouseleave', () => { tip.style.opacity = 0; cross.style.opacity = 0; });
   return { box, setC: c => hl.setAttribute('d', c ? F.d[c] : '') };
 });
-sel?.addEventListener('change', () => fils.forEach(f => f.setC(sel.value)));
+cherche?.addEventListener('commune', e => { codeFil = e.detail; fils.forEach(f => f.setC(codeFil)); });
 
 
 // ---------- Paysage politique ----------
@@ -316,7 +326,31 @@ if (pay) {
 const ed = document.getElementById('el-data');
 if (ed) {
   const D = JSON.parse(ed.textContent);
-  const B = D.blocs, sel = document.getElementById('sc');
+  const B = D.blocs;
+  const pk = document.querySelector('.picker'), TOURS = JSON.parse(pk.dataset.tours), NC = +pk.dataset.n;
+  const sel = { value: '' };
+  const segType = segment(pk.querySelector('.sc-type'), () => choisir());
+  const segAnnee = Object.fromEntries([...pk.querySelectorAll('.sc-annee')].map(el => [el.dataset.type, segment(el, () => choisir())]));
+  const segTour = segment(pk.querySelector('.sc-tour'), () => choisir());
+  // Met à jour l'année et le tour disponibles pour le type choisi, puis affiche le scrutin.
+  const choisir = () => {
+    const t = segType.value;
+    pk.querySelectorAll('.sc-annee').forEach(el => (el.hidden = el.dataset.type !== t));
+    const sa = segAnnee[t], ans = sa.options();
+    const an = sel.value.split('_')[0];
+    if (sel.value && !sel.value.includes(`_${t}_`)) sa.value = ans.includes(an) ? an : ans.find(a => +a <= +an) || ans.at(-1);
+    else if (!ans.includes(sa.value)) sa.value = ans[0];
+    const base = `${sa.value}_${t}_t`;
+    for (const n of ['1', '2']) {
+      const b = pk.querySelector(`.sc-tour [data-v="${n}"]`), c = TOURS[base + n];
+      b.hidden = c == null;
+      b.innerHTML = (n === '1' ? '1er tour' : '2d tour') + (c != null && c < NC ? `<small>${c} commune${c > 1 ? 's' : ''}</small>` : '');
+    }
+    if (TOURS[base + segTour.value] == null) segTour.value = '1';
+    pk.querySelector('.sc-tour').hidden = TOURS[base + '2'] == null;
+    sel.value = base + segTour.value;
+    rendre();
+  };
   const cent = document.querySelector('.cent100'), l100 = document.querySelector('.l100');
   const ecW = document.querySelector('.ecart-wrap'), ec = document.querySelector('.ecart');
   const carte = document.querySelector('.carte-el'), svg = carte.querySelector('svg'), tip = carte.querySelector('.tip'), legC = document.querySelector('.legende-carte');
@@ -400,7 +434,7 @@ if (ed) {
     document.querySelectorAll('.carte-ind button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     rendre();
   }));
-  sel.addEventListener('change', rendre);
-  rendre();
+  sel.value = `${segAnnee[segType.value].value}_${segType.value}_t${segTour.value}`;
+  choisir();
 }
 </script>

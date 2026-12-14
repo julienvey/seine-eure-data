@@ -92,6 +92,11 @@ section{padding:44px 0;border-top:1px solid var(--line)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button:hover:not([aria-pressed=true]):not(:disabled){border-color:var(--blue)}
+.seg[hidden],.seg button[hidden]{display:none}
+.seg button:disabled{opacity:.4;cursor:default}
+.seg.petit button{min-height:36px;font-size:14px;padding:5px 11px}
+.seg button small{font-weight:500;opacity:.75;margin-left:4px}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px;color:var(--ink);text-decoration:none;padding:3px 4px;border-radius:6px}
 a.row:hover{background:var(--soft)}

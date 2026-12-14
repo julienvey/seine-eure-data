@@ -1,0 +1,50 @@
+---
+// Champ « chercher une commune » avec suggestions, à la place d'un long menu déroulant.
+// Émet un événement « commune » (detail = code INSEE, ou '' quand le champ est vidé) sur l'élément .cherche.
+import { communes } from '../lib/data.js';
+const { id, label = 'Chercher une commune' } = Astro.props;
+const norm = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+---
+<div class="cherche" data-id={id}>
+  <input type="search" id={id} placeholder={label} aria-label={label} autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls={`${id}-liste`}>
+  <ul id={`${id}-liste`} role="listbox" hidden>
+    {communes.map(c => <li role="option" data-v={c.code} data-n={norm(c.nom)}>{c.nom}</li>)}
+  </ul>
+</div>
+<style>
+.cherche{position:relative;width:min(100%,320px)}
+.cherche input{width:100%}
+ul{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:280px;overflow-y:auto}
+li{padding:9px 10px;border-radius:6px;cursor:pointer;font-size:15px}
+li[hidden]{display:none}
+li:hover,li.actif{background:var(--soft)}
+li[aria-selected=true]{font-weight:700}
+</style>
+<script>
+const norm = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+for (const box of document.querySelectorAll('.cherche')) {
+  const input = box.querySelector('input'), ul = box.querySelector('ul'), items = [...ul.querySelectorAll('li')];
+  let code = '', actif = -1;
+  const visibles = () => items.filter(li => !li.hidden);
+  const ouvrir = ok => { ul.hidden = !ok; input.setAttribute('aria-expanded', String(ok)); };
+  const marquer = i => { const v = visibles(); actif = Math.max(-1, Math.min(v.length - 1, i)); items.forEach(li => li.classList.remove('actif')); v[actif]?.classList.add('actif'); v[actif]?.scrollIntoView({ block: 'nearest' }); };
+  const filtrer = () => { const q = norm(input.value); items.forEach(li => (li.hidden = !!q && !li.dataset.n.includes(q))); marquer(q ? 0 : -1); };
+  const choisir = li => {
+    code = li ? li.dataset.v : '';
+    input.value = li ? li.textContent : '';
+    items.forEach(x => x.setAttribute('aria-selected', String(x === li)));
+    ouvrir(false);
+    box.dispatchEvent(new CustomEvent('commune', { detail: code }));
+  };
+  input.addEventListener('focus', () => { filtrer(); ouvrir(true); });
+  input.addEventListener('input', () => { filtrer(); ouvrir(true); if (!input.value && code) choisir(null); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); ouvrir(true); marquer(actif + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); marquer(actif - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); const li = visibles()[Math.max(0, actif)]; if (li && input.value) choisir(li); else if (!input.value) choisir(null); }
+    else if (e.key === 'Escape') { ouvrir(false); }
+  });
+  ul.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); choisir(li); } });
+  input.addEventListener('blur', () => { ouvrir(false); const li = items.find(x => x.dataset.v === code); input.value = li ? li.textContent : ''; });
+}
+</script>

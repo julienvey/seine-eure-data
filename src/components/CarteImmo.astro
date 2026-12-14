@@ -27,6 +27,10 @@ const infos = communes.map(c => ({ nom: c.nom, pop: c.population, maison: metric
 const grosses = new Set(communes.filter(c => c.population > 4000).map(c => c.code));
 ---
 <div class="ci" data-w={W} data-h={H}>
+  <div class="ctl">
+    <div class="seg choix" role="group" aria-label="Indicateur">{keys.map((k, i) => <button type="button" data-v={k} aria-pressed={i === 0 ? 'true' : 'false'}>{metrics[k].label}</button>)}</div>
+    {grillePrix.ok && <div class="seg decoup" role="group" aria-label="Découpage"><button type="button" data-v="communes" aria-pressed="true">Par commune</button><button type="button" data-v="zones" aria-pressed="false">Par zone de 500 m</button></div>}
+  </div>
   <div class="box">
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des prix de l'immobilier par commune">
       <defs><pattern id="sansdv" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#eef0f2" /><line x1="0" y1="0" x2="0" y2="10" stroke="#cfd4d9" stroke-width="2" /></pattern></defs>
@@ -45,8 +49,6 @@ const grosses = new Set(communes.filter(c => c.population > 4000).map(c => c.cod
       </g>
     </svg>
     <div class="panneau">
-      {grillePrix.ok && <select class="decoup" aria-label="Découpage"><option value="communes">Par commune</option><option value="zones">Par zone de 500 m</option></select>}
-      <select class="choix" aria-label="Indicateur">{keys.map(k => <option value={k}>{metrics[k].label}</option>)}</select>
       <div class="leg"><span class="lo"></span><i></i><span class="hi"></span></div>
     </div>
     <div class="zoom" role="group" aria-label="Zoom de la carte">
@@ -75,13 +77,12 @@ path.n{fill:#e9ecef;stroke:#fff;stroke-width:.8px;vector-effect:non-scaling-stro
 .noms text.gros{display:block}
 .ci.z2 .noms text{display:block}
 .panneau{position:absolute;left:12px;top:12px;display:flex;align-items:stretch;background:#fff;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.22);z-index:2;max-width:calc(100% - 90px);flex-wrap:wrap}
-.decoup{font:inherit;font-size:15px;border:0;border-right:1px solid var(--line);padding:12px 14px;cursor:pointer;color:var(--ink);appearance:none;-webkit-appearance:none;padding-right:38px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
-.choix{font:inherit;font-size:15px;border:0;border-right:1px solid var(--line);background:none;padding:12px 14px;border-radius:8px 0 0 8px;cursor:pointer;color:var(--ink);appearance:none;-webkit-appearance:none;padding-right:38px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
 .gr path{stroke:#fff;stroke-width:.6px;vector-effect:non-scaling-stroke;fill-opacity:.9}
 .gr path.vide{display:none}
 .gr path.survol{stroke:#1f6fe5;stroke-width:3px;fill-opacity:1}
 .limites path{fill:none;stroke:#fff;stroke-opacity:.9;stroke-width:1.4px;vector-effect:non-scaling-stroke;pointer-events:none}
-.leg{display:flex;align-items:center;gap:10px;padding:0 14px;font-size:15px;white-space:nowrap}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:10px}
+.leg{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:15px;white-space:nowrap}
 .leg i{display:inline-block;width:190px;max-width:30vw;height:12px;border-radius:6px}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:280px;z-index:3}
 .leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
@@ -89,13 +90,14 @@ path.n{fill:#e9ecef;stroke:#fff;stroke-width:.8px;vector-effect:non-scaling-stro
 </style>
 <script>
 import { zoomable } from '../lib/zoom.js';
+import { segment } from '../lib/segments.js';
 for (const root of document.querySelectorAll('.ci')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
   const { calc, infos, rampe, zones, echellesZones, min, annees } = JSON.parse(root.querySelector('.ci-data').textContent);
   const paths = [...svg.querySelectorAll('.cm path')];
   zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   new MutationObserver(() => root.classList.toggle('z2', parseFloat(root.style.getPropertyValue('--z')) > 2.2)).observe(root, { attributes: true, attributeFilter: ['style'] });
-  const dec = root.querySelector('.decoup'), gr = svg.querySelector('.gr'), lim = svg.querySelector('.limites'), note = root.querySelector('.note');
+  const decEl = root.querySelector('.decoup'), gr = svg.querySelector('.gr'), lim = svg.querySelector('.limites'), note = root.querySelector('.note');
   // Sur un fond de plan ou de photo, on prend des couleurs plus vives pour qu'elles ne se perdent pas
   const VIVE = ['#2f8f5b', '#5cc23c', '#a6e04a', '#e6f45a', '#fbe45b', '#f8bf48', '#f4923a', '#ec5a2b', '#bd241a'];
   const ramp = () => (root.classList.contains('fond-on') ? VIVE : rampe);
@@ -105,7 +107,7 @@ for (const root of document.querySelectorAll('.ci')) {
     const x = Math.min(0.9999, Math.max(0, t)) * (ramp().length - 1), i = Math.floor(x), f = x - i, a = hex(ramp()[i]), b = hex(ramp()[i + 1]);
     return 'rgb(' + a.map((c, j) => Math.round(c + (b[j] - c) * f)).join(',') + ')';
   };
-  const sel = root.querySelector('.choix'), lo = root.querySelector('.lo'), hi = root.querySelector('.hi'), bar = root.querySelector('.leg i');
+  const sel = segment(root.querySelector('.choix'), () => maj()), lo = root.querySelector('.lo'), hi = root.querySelector('.hi'), bar = root.querySelector('.leg i');
   const barre = () => (bar.style.background = `linear-gradient(90deg, ${ramp().join(',')})`);
   const nf = n => Math.round(n).toLocaleString('fr-FR');
   const peindre = k => {
@@ -125,20 +127,17 @@ for (const root of document.querySelectorAll('.ci')) {
     });
     lo.textContent = `< ${nf(lo2)} €`; hi.textContent = `> ${nf(hi2)} €`;
   };
-  const toutes = [...sel.options].map(o => [o.value, o.textContent]);
+  const dec = decEl && segment(decEl, () => majMode());
   const mode = () => (dec?.value === 'zones' ? 'zones' : 'communes');
   const majMode = () => {
     const z = mode() === 'zones';
     svg.querySelector('.cm').toggleAttribute('hidden', z); gr?.toggleAttribute('hidden', !z); lim?.toggleAttribute('hidden', !z);
-    const garde = sel.value;
-    sel.replaceChildren(...toutes.filter(([v]) => !z || v !== 'ventes').map(([v, t]) => Object.assign(document.createElement('option'), { value: v, textContent: t })));
-    sel.value = [...sel.options].some(o => o.value === garde) ? garde : sel.options[0].value;
+    sel.montrer('ventes', !z);
+    if (!sel.options().includes(sel.value)) sel.value = sel.options()[0];
     if (note) note.textContent = z ? `Prix médian au m² des ventes de ${annees.length > 1 ? Math.min(...annees) + ' à ' + Math.max(...annees) : annees[0] ?? ''} regroupées en carrés d'environ 500 m, quand il y a au moins ${min} ventes du même type. Carré sans couleur : pas assez de ventes.` : "Couleurs : du 5ᵉ au 95ᵉ centile des communes de l'agglo. Hachures : pas assez de ventes pour calculer un prix.";
     maj();
   };
   const maj = () => (mode() === 'zones' ? peindreZones(sel.value) : peindre(sel.value));
-  sel.addEventListener('change', maj);
-  dec?.addEventListener('change', majMode);
   peindre(sel.value); barre();
   window.addEventListener('fond-change', () => setTimeout(() => { barre(); maj(); }, 0));
   svg.addEventListener('mousemove', e => {
