@@ -172,9 +172,11 @@ g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;
 .ligne-bloc>summary{display:flex;align-items:center;gap:8px;list-style-position:inside}
 .mini{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:99px;font-weight:800}
 .frise{margin:6px 0 10px}
-.rail{position:relative;height:30px;background:var(--soft);border-radius:6px;overflow:hidden}
+.rail{position:relative;height:30px;background:var(--soft);border-radius:6px;cursor:default}
 .rail .gr{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
 .rail .gr.maj{background:#b8bec6}
+.rail .bulle{display:none;position:absolute;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:4}
+.rail .tk.on{background:var(--ink);width:5px;margin-left:-2px;top:0;bottom:0}
 .rail .tk{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--c,var(--blue))}
 .ech{position:relative;height:16px;font-size:12px;color:var(--mut)}
 .ech span{position:absolute;transform:translateX(-50%)}
@@ -222,7 +224,22 @@ for (const root of document.querySelectorAll('.ct')) {
     const box = el('div', null, 'frise'), a = 4 * 60, z = 24 * 60, span = z - a;
     const rail = el('div', null, 'rail');
     for (let h = 5; h < 24; h += 1) { const g = el('i', null, 'gr' + (h % 2 ? '' : ' maj')); g.style.left = ((h * 60 - a) / span) * 100 + '%'; rail.append(g); }
-    for (const m of mins) { const t = el('b', null, 'tk'); t.style.left = ((Math.min(Math.max(m, a), z - 1) - a) / span) * 100 + '%'; t.title = fmtH(m); rail.append(t); }
+    const ticks = [];
+    for (const m of mins) { const t = el('b', null, 'tk'); t.style.left = ((Math.min(Math.max(m, a), z - 1) - a) / span) * 100 + '%'; ticks.push([t, m]); rail.append(t); }
+    const bulle = el('span', null, 'bulle'); rail.append(bulle);
+    let on = null;
+    const hors = () => { on?.classList.remove('on'); on = null; bulle.style.display = 'none'; };
+    rail.addEventListener('mousemove', e => {
+      const r = rail.getBoundingClientRect(), px = e.clientX - r.left;
+      let best = null, d = 1e9;
+      for (const [t, m] of ticks) { const x = ((Math.min(Math.max(m, a), z - 1) - a) / span) * r.width, dd = Math.abs(x - px); if (dd < d) { d = dd; best = [t, m, x]; } }
+      if (!best || d > 9) return hors();
+      if (on !== best[0]) { on?.classList.remove('on'); on = best[0]; on.classList.add('on'); }
+      bulle.textContent = fmtH(best[1]);
+      bulle.style.display = 'block';
+      bulle.style.left = Math.min(Math.max(best[2], 24), r.width - 24) + 'px';
+    });
+    rail.addEventListener('mouseleave', hors);
     const ech = el('div', null, 'ech');
     for (let h = 6; h <= 22; h += 4) { const l = el('span', `${h} h`); l.style.left = ((h * 60 - a) / span) * 100 + '%'; ech.append(l); }
     box.append(rail, ech);
