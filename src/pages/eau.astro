@@ -1,0 +1,394 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { communes, path, fmt, dec, W as MW, H as MH, NONE } from '../lib/data.js';
+import { annees, dernier, premier, france, noteMethode, captages, qualite, stations, anc, serpn, ANS_PRIX, notePrix, rapportPrix, prix, prixCommune, couleurPrix, DEGRADE, PMIN, PMAX, groupes, groupeDe, facture, anneesRenouv } from '../lib/eau.js';
+
+const A = dernier, Y = A.annee;
+const AP = ANS_PRIX.at(-1), AP0 = ANS_PRIX[0];
+const page = (p, a = A, r) => `rapport ${r ?? a.rapport ?? a.annee}, p. ${p}`;
+const pv = (o, a) => page(o.p, a, o.rapport);
+const euros = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const gGaillon = groupes.find(g => g.communes.some(c => c.code === '27275'));
+const prixAss = Math.min(...groupes.filter(g => g.assaini).map(g => g.v.at(-1)));
+const prixSeul = Math.min(...groupes.filter(g => !g.assaini).map(g => g.v.at(-1)));
+const kpis = [
+  [euros(prixAss), `le m³ d'eau, tout-à-l'égout compris, au 1er janvier ${AP} : ${fmt(facture(prixAss))} € pour une famille qui consomme 120 m³ par an`, 'hl'],
+  [dec(A.rendement.v) + ' %', `de l'eau mise dans les tuyaux arrive chez un abonné en ${Y}`],
+  [fmt(A.litres.v) + ' litres', `d'eau consommés par habitant et par jour en ${Y}`],
+  [fmt(qualite.microbio) + ' %', `des analyses bactériologiques conformes en ${qualite.annee}`],
+];
+
+// ---------- 1. Prix : carte + groupes tarifaires ----------
+const COUL = { ass: '#2370cd', seul: '#b0602a' };
+const tipCommune = c => {
+  if (serpn.has(c.code)) return `<b>${c.nom}</b><br>Eau distribuée par le syndicat SERPN : prix absent des rapports de l'agglo.`;
+  const p = prixCommune(c.code);
+  if (!p) return `<b>${c.nom}</b><br>Prix non renseigné.`;
+  return null;
+};
+const PW = 560, PH = 400, PL = 52, PR = 118, PT = 20, PB = 34;
+const px = i => PL + (i * (PW - PL - PR)) / (ANS_PRIX.length - 1);
+const YMIN = 1, YMAX = 5.2;
+const py = v => PT + (1 - (v - YMIN) / (YMAX - YMIN)) * (PH - PT - PB);
+const epaisseur = pop => 1.5 + Math.sqrt(pop) / 28;
+const lignes = groupes.map(g => ({ ...g, d: 'M' + g.v.map((v, i) => `${px(i).toFixed(1)},${py(v).toFixed(1)}`).join('L'), c: g.assaini ? COUL.ass : COUL.seul, w: epaisseur(g.pop) }));
+const listeNoms = g => g.communes.length <= 8 ? g.communes.map(c => c.nom).join(', ') : g.communes.slice(0, 7).map(c => c.nom).join(', ') + ` et ${g.communes.length - 7} autres`;
+const tipGroupe = g => `<b>${g.communes.length} commune${g.communes.length > 1 ? 's' : ''}, ${fmt(g.pop)} habitants</b><br>${euros(g.v[0])} le m³ en ${AP0}, ${euros(g.v.at(-1))} en ${AP}<br><small>${listeNoms(g)}</small>`;
+const yTicks = [1, 2, 3, 4, 5];
+const ecart = (y) => { const v = groupes.map(g => g.v[ANS_PRIX.indexOf(y)]); const a = v.filter(x => x > 3), s = v.filter(x => x <= 3); return [Math.max(...a) - Math.min(...a), Math.max(...s) - Math.min(...s)]; };
+const [ecAss0] = ecart(AP0), [ecAss1] = ecart(AP);
+
+// ---------- 2. 100 litres ----------
+const GC = 10, GP = 30;
+const goutte = 'M0,-11 C4,-5 8,-1 8,4 A8,8 0 0 1 -8,4 C-8,-1 -4,-5 0,-11Z';
+const pertesM3 = a => a.produit.v + a.achete.v - a.vendu.v - a.exporte.v;
+
+// petits multiples réseau
+const SW = 300, SH = 160, SL = 10, SR = 10, ST = 26, SB = 26;
+const sx = i => SL + 26 + (i * (SW - SL - SR - 52)) / (annees.length - 1);
+const multi = [
+  { id: 'rendement', titre: 'Rendement du réseau', unite: ' %', get: a => a.rendement, ref: france.rendement, refTxt: `France ${france.rendement_annee}`, min: 70, max: 90, nd: 1, aide: 'Part de l’eau produite qui arrive au robinet ou chez un autre distributeur. Le reste se perd dans les fuites.' },
+  { id: 'renouv', titre: 'Conduites renouvelées par an', unite: ' %', get: a => a.renouv, ref: france.renouv, refTxt: 'France', min: 0, max: 1, nd: 2, aide: 'Part du réseau remplacée dans l’année.' },
+  { id: 'interruptions', titre: 'Coupures d’eau imprévues', unite: '', get: a => a.interruptions, ref: null, min: 0, max: 280, nd: 0, aide: 'Nombre d’interruptions de service non programmées dans l’année.' },
+].map(m => {
+  const sy = v => ST + (1 - (v - m.min) / (m.max - m.min)) * (SH - ST - SB);
+  const pts = annees.map((a, i) => [sx(i), sy(m.get(a).v)]);
+  return { ...m, sy, pts, d: 'M' + pts.map(p => p.map(x => x.toFixed(1)).join(',')).join('L') };
+});
+const renouvMoy = annees.reduce((s, a) => s + a.renouv.v, 0) / annees.length;
+
+// ---------- 3. Captages ----------
+const totCapt = captages.liste.reduce((s, c) => s + c[2], 0);
+const maxCapt = captages.liste[0][2];
+const diam = v => Math.max(12, Math.sqrt(v / maxCapt) * 190);
+const GOUTTE_CAPT = 'M12,0 C17,7 24,13 24,20.5 A12,12 0 0 1 0,20.5 C0,13 7,7 12,0Z';
+const partHP = captages.liste[0][2] / totCapt;
+
+// ---------- 4. Qualité ----------
+const nonConf = qualite.liste.filter(q => q[1] < 100);
+const conf = qualite.liste.filter(q => q[1] >= 100);
+
+// ---------- 5. Assainissement ----------
+const maxEH = stations.liste[0][1];
+const diamS = v => Math.max(10, Math.sqrt(v / maxEH) * 180);
+const totEH = stations.liste.reduce((s, x) => s + x[1], 0);
+---
+<Base title="Eau · Seine-Eure en données" description="Le prix de l'eau commune par commune, les fuites du réseau, d'où vient l'eau du robinet, sa qualité et les stations d'épuration de l'Agglomération Seine-Eure, d'après les rapports annuels 2019 à 2024.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>L'eau du robinet : {euros(prixAss)} le m³, tout-à-l'égout compris</h1>
+    <p class="mut">Ce que paient les habitants pour l'eau potable et l'assainissement, d'où vient l'eau, combien s'en perd en route, sa qualité et le traitement des eaux usées, d'après les rapports annuels de l'Agglo Seine-Eure de {premier.annee} à {Y}.<Source ids={['eau']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="prix"><div class="w">
+    <h2>Un prix unique depuis {AP}<Source ids={['eau', 'sispea']} /></h2>
+    <p class="mut">Prix d'un m³ d'eau, abonnement et taxes compris, pour une facture de 120 m³ par an. Deux familles de communes : celles raccordées au tout-à-l'égout paient aussi l'assainissement collectif, les autres seulement l'eau potable (elles ont une fosse septique). En {AP0}, le prix variait de {euros(ecAss0)} d'une commune raccordée à l'autre ; en {AP}, l'écart n'est plus que de {euros(ecAss1)}. Survolez une commune ou une ligne.</p>
+    <div class="seg pr-annee" role="group" aria-label="Année">{ANS_PRIX.map(a => <button type="button" data-v={String(a)} aria-pressed={String(a === AP)}>{a}</button>)}</div>
+    <div class="pr-grille box-rel" id="pr">
+      <div class="pr-carte">
+        <svg viewBox={`0 0 ${MW} ${MH}`} role="img" aria-label="Carte du prix de l'eau par commune">
+          <defs><pattern id="hach" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="var(--soft)" /><line x1="0" y1="0" x2="0" y2="10" stroke="var(--mut)" stroke-width="2" /></pattern></defs>
+          {communes.map(c => {
+            const fills = Object.fromEntries(ANS_PRIX.map(a => ['data-y' + a, serpn.has(c.code) ? 'url(#hach)' : couleurPrix(prix(c.code, a)) ?? NONE]));
+            const tips = Object.fromEntries(ANS_PRIX.map(a => {
+              const t = tipCommune(c); if (t) return ['data-t' + a, t];
+              const p = prixCommune(c.code), v = prix(c.code, a), na = p.non_assaini?.[ANS_PRIX.indexOf(a)];
+              return ['data-t' + a, v == null ? `<b>${c.nom}</b><br>Prix ${a} absent du rapport.` : `<b>${c.nom}, ${a}</b><br>${euros(v)} le m³, soit ${fmt(facture(v))} € pour 120 m³<br>${v > 3 ? 'Eau potable et tout-à-l’égout' : 'Eau potable seule (pas de tout-à-l’égout)'}${na != null ? `<br>Quartiers non raccordés : ${euros(na)} le m³` : ''}<br><small>rapport ${rapportPrix(String(a))[0]}, p. ${rapportPrix(String(a))[1]} et suivantes</small>`];
+            }));
+            return <path class="c" d={path(c.geo)} fill={fills['data-y' + AP]} data-g={groupeDe(c.code)} data-tip={tips['data-t' + AP]} {...fills} {...tips} />;
+          })}
+        </svg>
+        <div class="leg-row">
+          <p class="legend sm mut"><span>{euros(PMIN)}</span><i style={`background:${DEGRADE}`}></i><span>{euros(PMAX)} le m³</span><span class="hl-leg"><b class="hach"></b>autre distributeur (SERPN)</span><span class="hl-leg"><b class="nr"></b>prix absent du rapport</span></p>
+        </div>
+      </div>
+      <div class="pr-lignes">
+        <svg viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`Évolution du prix du m³ par groupe de communes de ${AP0} à ${AP}`}>
+          {yTicks.map(t => <g><line class="grille" x1={PL} x2={PW - PR + 10} y1={py(t)} y2={py(t)} /><text class="xl" x={PL - 8} y={py(t) + 4} text-anchor="end">{t} €</text></g>)}
+          {ANS_PRIX.map((a, i) => <text class="xl an" data-a={String(a)} x={px(i)} y={PH - 10} text-anchor="middle">{a}</text>)}
+          <rect class="curseur" x={px(ANS_PRIX.length - 1) - 14} y={PT - 6} width="28" height={PH - PT - PB + 6} rx="6" />
+          {lignes.map(l => <path class="ln" data-g={l.id} d={l.d} style={`stroke:${l.c};stroke-width:${l.w.toFixed(1)}px`} />)}
+          {lignes.map(l => <path class="hitl" data-g={l.id} d={l.d} data-tip={tipGroupe(l)} />)}
+          <g class="fr" data-tip={`<b>Moyenne française au 1er janvier ${AP}</b><br>${euros(france.prix_total)} le m³ avec l'assainissement collectif<br>${euros(france.prix_eau)} pour l'eau potable seule<br><small>SISPEA, rapport ${france.exercice}, p. ${france.p}</small>`}>
+            <line x1={px(ANS_PRIX.length - 1) - 16} x2={px(ANS_PRIX.length - 1) + 16} y1={py(france.prix_total)} y2={py(france.prix_total)} />
+            <line x1={px(ANS_PRIX.length - 1) - 16} x2={px(ANS_PRIX.length - 1) + 16} y1={py(france.prix_eau)} y2={py(france.prix_eau)} />
+            <text x={px(ANS_PRIX.length - 1) + 20} y={py(france.prix_total) + 4}>France {euros(france.prix_total)}</text>
+            <text x={px(ANS_PRIX.length - 1) + 20} y={py(france.prix_eau) + 4}>France {euros(france.prix_eau)}</text>
+            <rect class="hit" x={px(ANS_PRIX.length - 1) - 16} y={py(france.prix_total) - 10} width={PR + 10} height="20" />
+            <rect class="hit" x={px(ANS_PRIX.length - 1) - 16} y={py(france.prix_eau) - 10} width={PR + 10} height="20" />
+          </g>
+          <text class="lab" x={px(ANS_PRIX.length - 1) + 20} y={py(prixAss) + 22}>Agglo {euros(prixAss)}</text>
+          <text class="lab" x={px(ANS_PRIX.length - 1) + 20} y={py(prixSeul) - 12}>Agglo {euros(prixSeul)}</text>
+        </svg>
+        <ul class="legende"><li><span style={`background:${COUL.ass}`}></span>Avec tout-à-l'égout</li><li><span style={`background:${COUL.seul}`}></span>Eau potable seule</li><li><span class="tiret"></span>Moyenne française {AP}</li></ul>
+        <p class="sm mut">Chaque ligne regroupe les communes qui ont payé le même prix chaque année ; son épaisseur suit leur nombre d'habitants.</p>
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">{notePrix} L'agglo reste moins chère que la moyenne française ({euros(france.prix_total)} le m³ au 1er janvier {AP}, {euros(france.prix_eau)} pour l'eau seule). {gGaillon && `À Gaillon, le m³ est passé de ${euros(gGaillon.v[0])} en ${AP0} à ${euros(gGaillon.v.at(-1))} en ${AP} pour rejoindre le tarif commun.`}</p>
+  </div></section>
+
+  <section id="fuites"><div class="w">
+    <h2>Sur 100 litres envoyés dans les tuyaux, {Math.round(100 - A.rendement.v)} se perdent<Source ids={['eau', 'sispea']} /></h2>
+    <p class="mut">Le rendement du réseau compare l'eau produite ou achetée à l'eau consommée par les abonnés ou revendue à d'autres communes. La différence part dans les fuites, les casses et les compteurs qui sous-comptent. Choisissez une année.</p>
+    <div class="seg gt-annee" role="group" aria-label="Année">{annees.map(a => <button type="button" data-v={String(a.annee)} aria-pressed={String(a.annee === Y)}>{a.annee}</button>)}</div>
+    <div class="gt-grille">
+      <div class="gt box-rel">
+        <svg viewBox={`0 0 ${GC * GP + 10} ${GC * GP + 10}`} role="img" aria-label="100 gouttes : celles qui arrivent au robinet et celles perdues en route">
+          {annees.map(a => {
+            const n = Math.round(a.rendement.v);
+            return (
+              <g class="gt-a" data-a={String(a.annee)} visibility={a.annee === Y ? 'visible' : 'hidden'}>
+                <g class="ok" data-tip={`<b>${dec(a.rendement.v)} litres sur 100 arrivent, en ${a.annee}</b><br>${dec(a.vendu.v / 1e6, 2)} millions de m³ vendus aux abonnés<br><small>${pv(a.rendement, a)}${a.rendement.note ? '<br>' + a.rendement.note : ''}</small>`}>
+                  {Array.from({ length: n }, (_, i) => <path d={goutte} transform={`translate(${20 + (i % GC) * GP},${24 + Math.floor(i / GC) * GP})`} />)}
+                </g>
+                <g class="perdu" data-tip={`<b>${dec(100 - a.rendement.v)} litres sur 100 perdus, en ${a.annee}</b><br>Environ ${dec(pertesM3(a) / 1e6, 1)} million${pertesM3(a) >= 2e6 ? 's' : ''} de m³ dans l'année<br>${dec(a.ilp.v, 2)} m³ perdus par km de réseau et par jour<br><small>${pv(a.ilp, a)}</small>`}>
+                  {Array.from({ length: 100 - n }, (_, k) => { const i = n + k; return <path d={goutte} transform={`translate(${20 + (i % GC) * GP},${24 + Math.floor(i / GC) * GP})`} />; })}
+                </g>
+              </g>
+            );
+          })}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+      <div class="gt-txt">
+        {annees.map(a => (
+          <div class="gt-l" data-a={String(a.annee)} hidden={a.annee !== Y}>
+            <p class="gt-big"><strong>{dec(a.rendement.v)} %</strong> de rendement en {a.annee}</p>
+            <ul class="chiffres">
+              <li><b>{dec(a.produit.v / 1e6, 2)} M m³</b><span>pompés dans les captages{a.achete.v ? `, plus ${dec(a.achete.v / 1e6, 2)} M m³ achetés à des voisins` : ''}</span></li>
+              <li><b>{dec(a.vendu.v / 1e6, 2)} M m³</b><span>vendus à {fmt(a.abonnes.v)} abonnés</span></li>
+              <li><b>{fmt(a.reseau_km.v)} km</b><span>de canalisations, à peu près la route de Lille à Marseille</span></li>
+            </ul>
+            <p class="sm mut">Moyenne française : {dec(france.rendement)} % en {france.rendement_annee}. Sources : {pv(a.rendement, a)}, {pv(a.produit, a)}, {pv(a.vendu, a)}.</p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <h3 style="margin-top:28px">Un réseau qui vieillit : il faudrait {fmt(anneesRenouv(renouvMoy))} ans pour le renouveler</h3>
+    <p class="mut sm">Au rythme moyen de {dec(renouvMoy, 2)} % de conduites remplacées par an depuis {premier.annee}, changer tout le réseau prendrait {fmt(anneesRenouv(renouvMoy))} ans, bien plus que la durée de vie d'une canalisation (60 à 80 ans). Les fuites augmentent et les coupures imprévues ont été multipliées par cinq depuis 2021. Survolez un point.</p>
+    <div class="multi">
+      {multi.map(m => (
+        <figure class="sm1 box-rel">
+          <figcaption>{m.titre}</figcaption>
+          <svg viewBox={`0 0 ${SW} ${SH}`} role="img" aria-label={`${m.titre} de ${premier.annee} à ${Y}`}>
+            <line class="base" x1={SL} x2={SW - SR} y1={SH - SB} y2={SH - SB} />
+            {annees.map((a, i) => <text class="xl" x={sx(i)} y={SH - 8} text-anchor="middle">{String(a.annee).slice(2)}</text>)}
+            {m.ref != null && <g class="ref"><line x1={SL + 10} x2={SW - SR - 10} y1={m.sy(m.ref)} y2={m.sy(m.ref)} /><text x={SL + 12} y={m.sy(m.ref) + 14}>{m.refTxt} {dec(m.ref, m.nd)}{m.unite}</text></g>}
+            <path class="ligne" d={m.d} />
+            <text class="val" x={m.pts[0][0]} y={m.pts[0][1] - 9} text-anchor="middle">{dec(m.get(premier).v, m.nd)}</text>
+            <text class="val" x={m.pts.at(-1)[0]} y={m.pts.at(-1)[1] - 9} text-anchor="middle">{dec(m.get(A).v, m.nd)}</text>
+            {m.pts.map(([x, y], i) => (
+              <g class="pt" data-tip={`<b>${m.titre}, ${annees[i].annee}</b><br>${dec(m.get(annees[i]).v, 2)}${m.unite}<br><small>${m.aide}<br>${pv(m.get(annees[i]), annees[i])}</small>`}>
+                <circle cx={x} cy={y} r="4" /><circle class="hit" cx={x} cy={y} r="13" />
+              </g>
+            ))}
+          </svg>
+          <div class="tip" aria-hidden="true"></div>
+        </figure>
+      ))}
+    </div>
+  </div></section>
+
+  <section id="captages"><div class="w">
+    <h2>D'où vient l'eau du robinet ?<Source ids={['eau']} /></h2>
+    <p class="mut">{captages.liste.length} captages pompent l'eau dans la nappe de la craie, sous les vallées de la Seine et de l'Eure. La taille de chaque goutte suit le volume prélevé en {captages.annee}. Le champ captant des Hauts-Prés, à Val-de-Reuil, fournit à lui seul {dec(partHP * 100, 0)} % de l'eau. Certains captages sont hors de l'agglo (Port-Mort, Douville-sur-Andelle).</p>
+    <div class="capt box-rel">
+      {captages.liste.map(([nom, com, v]) => (
+        <div class="cp" data-tip={`<b>${nom}</b><br>${com}<br>${fmt(v)} m³ prélevés en ${captages.annee} (${dec((v / totCapt) * 100, 1)} %)<br><small>rapport ${captages.annee}, p. ${captages.p}</small>`}>
+          <svg class="dr" viewBox="-1 -1 26 35" style={`width:${diam(v).toFixed(0)}px`} aria-hidden="true"><path d={GOUTTE_CAPT} /></svg>
+          {diam(v) > 60 && <span class="nm"><b>{nom.replace('Champ captant des ', '')}</b>{dec(v / 1e6, 2)} M m³</span>}
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Total : {dec(totCapt / 1e6, 1)} millions de m³ prélevés en {captages.annee}. {captages.hauts_pres}</p>
+  </div></section>
+
+  <section id="qualite"><div class="w">
+    <h2>Une eau sans microbes, mais des traces de pesticides et de nitrates<Source ids={['eau', 'sispea']} /></h2>
+    <p class="mut">L'Agence régionale de santé analyse l'eau de chaque secteur de distribution. En {qualite.annee}, {fmt(qualite.microbio)} % des analyses bactériologiques étaient conformes partout. Pour les analyses chimiques, {conf.length} secteurs sur {qualite.liste.length} sont à 100 % ; les autres sont ci-dessous. Le rond plein est le taux officiel, le rond vide le taux recalculé sans le métabolite du chlorothalonil, un ancien fongicide dont la limite a été assouplie en avril 2024.</p>
+    <div class="qa box-rel">
+      <div class="qa-axe"><span></span><span class="t"><i style="left:0">0 %</i><i style="left:50%">50 %</i><i style="left:100%">100 %</i></span></div>
+      {nonConf.map(([u, v, v2, cause, p]) => (
+        <div class="qa-r" data-tip={`<b>${u}</b><br>${dec(v, 1)} % d'analyses conformes${v2 != null ? `<br>${dec(v2, 1)} % sans le chlorothalonil` : ''}<br>${cause}<br><small>rapport ${qualite.annee}, p. ${p}</small>`}>
+          <span class="u">{u}</span>
+          <span class="t">
+            {v2 != null && <b class="lien" style={`left:${v}%;width:${v2 - v}%`}></b>}
+            {v2 != null && <b class="vide" style={`left:${v2}%`}></b>}
+            <b class="plein" style={`left:${v}%`}></b>
+          </span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="legende"><li><span class="rd plein"></span>Taux officiel</li><li><span class="rd vide"></span>Sans le métabolite du chlorothalonil</li></ul>
+    <p class="sm mut">À 100 % : {conf.map(q => q[0]).join(', ')}. À Andé, Connelles et Herqueville, ce sont les nitrates (engrais) qui dépassent la limite. À La Vacherie, des perchlorates rendent l'eau déconseillée pour les biberons des nourrissons de moins de 6 mois. Moyenne française : {dec(france.physico)} % d'analyses chimiques conformes.</p>
+  </div></section>
+
+  <section id="assainissement"><div class="w">
+    <h2>{stations.liste.length} stations d'épuration pour {dec(A.epure.v)} millions de m³ d'eaux usées<Source ids={['eau']} /></h2>
+    <p class="mut">Après usage, l'eau des {fmt(stations.abonnes.v)} abonnés raccordés au tout-à-l'égout parcourt {fmt(stations.reseau_km)} km d'égouts et {stations.postes} postes de pompage jusqu'à une station d'épuration, puis rejoint la Seine ou l'Eure. La taille de chaque rond suit la capacité de la station, en « équivalents-habitants » : la pollution produite par une personne en une journée. Trois grandes stations font {dec(((stations.liste[0][1] + stations.liste[1][1] + stations.liste[2][1]) / totEH) * 100, 0)} % de la capacité.</p>
+    <div class="capt step box-rel">
+      {stations.liste.map(([nom, eh, raccord]) => (
+        <div class="cp" data-tip={`<b>Station ${nom}</b><br>Capacité ${fmt(eh)} équivalents-habitants${raccord ? `<br><small>Communes raccordées : ${raccord}</small>` : ''}<br><small>rapport ${stations.annee}, p. ${stations.p}</small>`}>
+          <span class="dr" style={`width:${diamS(eh).toFixed(0)}px;height:${diamS(eh).toFixed(0)}px`}></span>
+          {diamS(eh) > 60 && <span class="nm"><b>{nom}</b>{fmt(eh)} EH</span>}
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Les maisons non raccordées ont leur propre installation (fosse septique, micro-station) : {fmt(anc.installations.v)} en {anc.annee}, contrôlées par le service public d'assainissement non collectif ({anc.controles.v} contrôles périodiques et {anc.diagnostics_vente.v} diagnostics lors d'une vente en {anc.annee}, rapport {anc.annee}, p. {anc.installations.p}).</p>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Chaque année, l'agglo publie un rapport sur le prix et la qualité des services d'eau potable et d'assainissement. Les chiffres de cette page y ont été relevés, avec la page de chaque valeur, dans le fichier <a href="https://github.com/julienvey/seine-eure-data/blob/main/src/data/eau.json">eau.json</a>. Les moyennes françaises viennent de l'observatoire national SISPEA.</p>
+    <ul class="rapports">{annees.map(a => <li><a href={a.source} target="_blank" rel="noopener">Rapport {a.annee}</a></li>)}<li><a href={france.source} target="_blank" rel="noopener">SISPEA {france.exercice}</a></li></ul>
+    <p class="sm mut">{noteMethode}</p>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:300px;z-index:3}
+.tip :global(small){opacity:.8}
+.pr-annee,.gt-annee{margin:14px 0 10px}
+.pr-grille{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.pr-grille{grid-template-columns:minmax(0,1fr)}}
+.pr-carte svg,.pr-lignes svg{width:100%;height:auto;display:block}
+path.c{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+path.c.survol{stroke:#1f6fe5;stroke-width:3.5px}
+.pr-carte svg.focus path.c:not(.survol){opacity:.35}
+.leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 4px 0}
+.legend i{display:inline-block;height:10px;width:160px;border-radius:5px}
+.hl-leg{display:inline-flex;align-items:center;gap:6px}
+.hach{display:inline-block;width:14px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,var(--soft) 0 3px,var(--mut) 3px 5px)}
+.nr{display:inline-block;width:14px;height:14px;border-radius:3px;background:#d5d8dc}
+.grille{stroke:var(--line)}
+.xl,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+text.an.on{fill:var(--ink);font-weight:800}
+.curseur{fill:var(--soft);transition:x .25s}
+.ln{fill:none;stroke-linejoin:round;stroke-linecap:round;opacity:.85;transition:opacity .15s}
+.hitl{fill:none;stroke:transparent;stroke-width:16px;cursor:pointer}
+.pr-lignes svg.focus .ln{opacity:.15}
+.pr-lignes svg.focus .ln.on{opacity:1;filter:drop-shadow(0 0 0 #1f6fe5)}
+.ln.on{stroke:#1f6fe5 !important}
+.fr line{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 3}
+.fr text,.lab{font-size:12px;fill:var(--mut)}
+.lab{fill:var(--ink);font-weight:700}
+.hit{fill:transparent;cursor:pointer}
+.legende{list-style:none;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legende li{display:flex;align-items:center;gap:6px}
+.legende span{width:14px;height:14px;border-radius:4px;display:inline-block}
+.legende .tiret{height:0;border-top:2px dashed var(--ink);border-radius:0;width:18px}
+.gt-grille{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;align-items:center}
+@media(max-width:800px){.gt-grille{grid-template-columns:minmax(0,1fr)}}
+.gt svg{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+.gt .ok path{fill:#2370cd}
+.gt .perdu path{fill:transparent;stroke:#b0602a;stroke-width:1.6;stroke-dasharray:3 2}
+.gt g.ok,.gt g.perdu{cursor:pointer}
+.gt g.ok:hover path{fill:#1f6fe5}
+.gt g.perdu:hover path{stroke:#1f6fe5;stroke-dasharray:none;stroke-width:2.4}
+.gt-big strong{font-size:40px;font-weight:800}
+.chiffres{list-style:none;padding:0;margin:8px 0 14px;display:grid;gap:8px}
+.chiffres li{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 8px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:8px}
+.chiffres li:hover{border-color:var(--blue)}
+.chiffres b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.multi{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:16px}
+.sm1{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px 12px 4px}
+.sm1:hover{border-color:var(--blue)}
+.sm1 figcaption{font-weight:700}
+.sm1 svg{width:100%;height:auto;display:block}
+.sm1 .base{stroke:var(--line)}
+.sm1 .ligne{fill:none;stroke:#2370cd;stroke-width:2.5;stroke-linejoin:round}
+.sm1 .pt circle:first-child{fill:#2370cd;stroke:var(--bg);stroke-width:2}
+.sm1 .pt:hover circle:first-child{r:6;fill:#1f6fe5}
+.sm1 .ref line{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3}
+.sm1 .ref text{font-size:11px;fill:var(--mut)}
+.val{font-size:13px;font-weight:700;fill:var(--ink)}
+.capt{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 14px;margin-top:18px}
+.cp{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.cp svg.dr{display:block;height:auto;overflow:visible}
+.cp svg.dr path{fill:#338ced;stroke:transparent;stroke-width:1.6px;vector-effect:non-scaling-stroke}
+.cp:hover svg.dr path{stroke:#1f6fe5;stroke-width:3px}
+.step .cp .dr{display:block;background:#5d6b7e;border-radius:50%;border:3px solid transparent}
+.step .cp:hover .dr{border-color:#1f6fe5}
+.cp .nm{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--mut);text-align:center;max-width:220px}
+.cp .nm b{color:var(--ink);font-size:14px}
+.qa{display:grid;gap:4px;max-width:900px;margin-top:16px}
+.qa-r,.qa-axe{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:14px;align-items:center;min-height:36px;padding:0 6px;border:1px solid transparent;border-radius:8px}
+.qa-r{cursor:pointer}
+.qa-r:hover{border-color:var(--blue)}
+.qa-r .u{font-weight:600;font-size:15px}
+.qa .t{position:relative;height:22px;margin:0 10px}
+.qa-r .t::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.qa-axe .t i{position:absolute;white-space:nowrap;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--mut)}
+.qa .t b{position:absolute;top:50%}
+.qa .plein,.qa .vide{width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%}
+.qa .plein,.legende .rd.plein{background:#b0602a}
+.qa .vide,.legende .rd.vide{background:var(--bg);border:2.5px solid #2370cd;box-sizing:border-box}
+.legende .rd{border-radius:50%}
+.qa .lien{height:3px;margin-top:-1.5px;background:var(--line)}
+@media(max-width:600px){.qa-r,.qa-axe{grid-template-columns:minmax(0,1fr)}.qa-axe>span:first-child{display:none}}
+.rapports{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}
+.rapports a{display:inline-flex;min-height:44px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600}
+.rapports a:hover{border-color:var(--blue)}
+@media(prefers-reduced-motion:reduce){.curseur,.ln{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+
+// Infobulles communes : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  box.addEventListener('pointermove', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el || !box.contains(el)) { tip.style.opacity = '0'; return; }
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// Prix : année de la carte, et lien entre une commune et sa ligne (groupe tarifaire).
+const pr = document.getElementById('pr');
+const carte = pr.querySelector('.pr-carte svg'), graph = pr.querySelector('.pr-lignes svg');
+const ans = [...pr.querySelectorAll('text.an')];
+const curseur = graph.querySelector('.curseur');
+const choixPrix = a => {
+  carte.querySelectorAll('path.c').forEach(p => { p.setAttribute('fill', p.dataset['y' + a]); p.dataset.tip = p.dataset['t' + a]; });
+  ans.forEach(t => t.classList.toggle('on', t.dataset.a === a));
+  const t = ans.find(x => x.dataset.a === a);
+  curseur.setAttribute('x', String(+t.getAttribute('x') - 14));
+};
+segment(document.querySelector('.pr-annee'), choixPrix);
+choixPrix(document.querySelector('.pr-annee [aria-pressed=true]').dataset.v);
+let actif = null;
+const lie = (g, commune) => {
+  carte.querySelectorAll('path.c').forEach(p => p.classList.toggle('survol', commune ? p === commune : !!g && p.dataset.g === g));
+  if (commune) commune.parentNode.append(commune);
+  graph.querySelectorAll('.ln').forEach(l => l.classList.toggle('on', !!g && l.dataset.g === g));
+  graph.classList.toggle('focus', !!g);
+  carte.classList.toggle('focus', !!g && !commune);
+};
+carte.addEventListener('pointerover', e => { const p = e.target.closest('path.c'); if (p === actif) return; actif = p; lie(p?.dataset.g || null, p); });
+carte.addEventListener('pointerleave', () => { actif = null; lie(null, null); });
+graph.addEventListener('pointerover', e => { const l = e.target.closest('.hitl'); lie(l?.dataset.g || null, null); });
+graph.addEventListener('pointerleave', () => lie(null, null));
+
+// 100 gouttes : choix de l'année.
+segment(document.querySelector('.gt-annee'), a => {
+  document.querySelectorAll('.gt-a').forEach(g => g.setAttribute('visibility', g.dataset.a === a ? 'visible' : 'hidden'));
+  document.querySelectorAll('.gt-l').forEach(l => { l.hidden = l.dataset.a !== a; });
+});
+</script>

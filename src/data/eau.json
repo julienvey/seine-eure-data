@@ -1,0 +1,1359 @@
+{
+ "note": "Chiffres relevés dans les rapports annuels sur le prix et la qualité des services d'eau potable et d'assainissement (RPQS) de l'Agglo Seine-Eure. Chaque valeur : v = valeur, p = page imprimée du rapport de l'année (ou du rapport indiqué par 'rapport'). Les PDF ont été lus par extraction automatique de texte : les numéros de page sont indicatifs. Le service d'eau de l'agglo couvre déjà le secteur de Gaillon depuis 2019 ; huit communes du plateau (La Saussaye, Le Bec-Thomas, Mandeville, Saint-Cyr-la-Campagne, Saint-Didier-des-Bois, Saint-Germain-de-Pasquier, Vraiville, La Harengère) sont desservies par le syndicat SERPN et ne figurent pas dans ces rapports. Le rapport 2018 n'a pas pu être lu.",
+ "serpn": [
+  "27313",
+  "27616",
+  "27053",
+  "27382",
+  "27529",
+  "27534",
+  "27545",
+  "27700"
+ ],
+ "france": {
+  "exercice": 2024,
+  "prix_eau": 2.5,
+  "prix_assainissement": 2.39,
+  "prix_total": 4.89,
+  "prix_au": "1er janvier 2025",
+  "rendement": 79.2,
+  "rendement_annee": 2023,
+  "renouv": 0.61,
+  "litres": 143,
+  "microbio": 98.3,
+  "physico": 98.1,
+  "p": "6-7",
+  "titre": "Observatoire des services publics d'eau et d'assainissement (SISPEA), rapport national sur l'exercice 2024 (juin 2026)",
+  "source": "https://economie.eaufrance.fr/sites/default/files/2026-06/rapport_sispea_2024_vf.pdf"
+ },
+ "prix": {
+  "annees": [
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "rapports": {
+   "2020": [
+    2020,
+    12
+   ],
+   "2021": [
+    2020,
+    12
+   ],
+   "2022": [
+    2022,
+    12
+   ],
+   "2023": [
+    2023,
+    12
+   ],
+   "2024": [
+    2024,
+    12
+   ],
+   "2025": [
+    2024,
+    12
+   ]
+  },
+  "note": "Prix TTC au 1er janvier pour une facture de 120 m³, abonnement compris, eau potable et, quand la commune y est raccordée, assainissement collectif. Depuis le 1er janvier 2025, la redevance eau potable est la même dans toute l'agglo (rapport 2024, p. 17-18).",
+  "communes": {
+   "27003": {
+    "nom": "Acquigny",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.53
+    ]
+   },
+   "27005": {
+    "nom": "Ailly",
+    "v": [
+     1.49,
+     1.5,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27008": {
+    "nom": "Alizay",
+    "v": [
+     4.25,
+     4.3,
+     4.16,
+     4.25,
+     4.41,
+     4.52
+    ]
+   },
+   "27013": {
+    "nom": "Amfreville-sous-les-Monts",
+    "v": [
+     2.3,
+     2.28,
+     1.72,
+     1.75,
+     1.85,
+     2.02
+    ]
+   },
+   "27014": {
+    "nom": "Amfreville-sur-Iton",
+    "v": [
+     2.3,
+     2.28,
+     1.72,
+     1.75,
+     1.85,
+     2.02
+    ]
+   },
+   "27015": {
+    "nom": "Andé",
+    "v": [
+     4.21,
+     4.26,
+     4.12,
+     4.21,
+     4.36,
+     4.53
+    ]
+   },
+   "27022": {
+    "nom": "Le Val d'Hazey",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     4.04,
+     4.37,
+     4.53
+    ]
+   },
+   "27025": {
+    "nom": "Autheuil-Authouillet",
+    "v": [
+     1.49,
+     1.5,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27124": {
+    "nom": "Cailly-sur-Eure",
+    "v": [
+     1.49,
+     1.5,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27142": {
+    "nom": "Champenard",
+    "v": [
+     3.2,
+     3.27,
+     3.62,
+     3.87,
+     4.2,
+     4.53
+    ]
+   },
+   "27168": {
+    "nom": "Connelles",
+    "v": [
+     2.3,
+     2.11,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27180": {
+    "nom": "Courcelles-sur-Seine",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     3.84,
+     4.37,
+     4.53
+    ]
+   },
+   "27184": {
+    "nom": "Crasville",
+    "v": [
+     2.3,
+     2.11,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27188": {
+    "nom": "Criquebeuf-sur-Seine",
+    "v": [
+     4.25,
+     4.3,
+     4.16,
+     4.25,
+     4.41,
+     4.52
+    ]
+   },
+   "27191": {
+    "nom": "Clef Vallée d'Eure",
+    "v": [
+     1.49,
+     1.5,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27196": {
+    "nom": "Les Damps",
+    "v": [
+     4.25,
+     4.3,
+     4.16,
+     4.25,
+     4.41,
+     4.52
+    ]
+   },
+   "27249": {
+    "nom": "Fontaine-Bellenger",
+    "v": [
+     1.66,
+     1.67,
+     1.72,
+     1.75,
+     1.86,
+     2.02
+    ]
+   },
+   "27275": {
+    "nom": "Gaillon",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     3.84,
+     4.37,
+     4.53
+    ]
+   },
+   "27321": {
+    "nom": "La Haye-le-Comte",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27322": {
+    "nom": "La Haye-Malherbe",
+    "v": [
+     4.04,
+     4.09,
+     4.16,
+     4.25,
+     4.41,
+     4.53
+    ]
+   },
+   "27330": {
+    "nom": "Herqueville",
+    "v": [
+     4.21,
+     4.26,
+     4.12,
+     4.21,
+     4.36,
+     4.53
+    ]
+   },
+   "27332": {
+    "nom": "Heudebouville",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.53
+    ]
+   },
+   "27335": {
+    "nom": "Heudreville-sur-Eure",
+    "v": [
+     1.49,
+     1.5,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27348": {
+    "nom": "Igoville",
+    "v": [
+     4.25,
+     4.3,
+     4.16,
+     4.25,
+     4.41,
+     4.52
+    ]
+   },
+   "27351": {
+    "nom": "Incarville",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27365": {
+    "nom": "Léry",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27375": {
+    "nom": "Louviers",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27386": {
+    "nom": "Le Manoir",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27394": {
+    "nom": "Martot",
+    "v": [
+     4.25,
+     4.3,
+     4.16,
+     4.25,
+     4.41,
+     4.52
+    ]
+   },
+   "27403": {
+    "nom": "Le Mesnil-Jourdain",
+    "v": [
+     2.3,
+     2.21,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27412": {
+    "nom": "Terres de Bord",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ],
+    "non_assaini": [
+     2.12,
+     2.11,
+     1.55,
+     1.58,
+     1.68,
+     2.02
+    ]
+   },
+   "27456": {
+    "nom": "Pinterville",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.53
+    ]
+   },
+   "27458": {
+    "nom": "Pîtres",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27469": {
+    "nom": "Pont-de-l'Arche",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27471": {
+    "nom": "Porte-de-Seine",
+    "v": [
+     2.3,
+     2.28,
+     1.72,
+     1.75,
+     1.85,
+     2.02
+    ]
+   },
+   "27474": {
+    "nom": "Poses",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27483": {
+    "nom": "Quatremare",
+    "v": [
+     2.3,
+     2.11,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27517": {
+    "nom": "Saint-Aubin-sur-Gaillon",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     3.84,
+     4.37,
+     4.53
+    ]
+   },
+   "27528": {
+    "nom": "Le Vaudreuil",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27537": {
+    "nom": "Saint-Étienne-du-Vauvray",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27539": {
+    "nom": "Saint-Étienne-sous-Bailleul",
+    "v": [
+     1.66,
+     1.67,
+     1.72,
+     1.75,
+     1.86,
+     2.02
+    ]
+   },
+   "27553": {
+    "nom": "Saint-Julien-de-la-Liègue",
+    "v": [
+     3.21,
+     3.27,
+     3.62,
+     3.87,
+     4.2,
+     4.53
+    ]
+   },
+   "27589": {
+    "nom": "Saint-Pierre-de-Bailleul",
+    "v": [
+     1.66,
+     1.67,
+     1.72,
+     1.75,
+     1.86,
+     2.02
+    ]
+   },
+   "27598": {
+    "nom": "Saint-Pierre-du-Vauvray",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   },
+   "27599": {
+    "nom": "Saint-Pierre-la-Garenne",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     3.84,
+     4.37,
+     4.53
+    ]
+   },
+   "27623": {
+    "nom": "Surtauville",
+    "v": [
+     2.3,
+     2.11,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27624": {
+    "nom": "Surville",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.53
+    ],
+    "non_assaini": [
+     null,
+     null,
+     1.55,
+     1.58,
+     1.69,
+     2.02
+    ]
+   },
+   "27666": {
+    "nom": "La Vacherie",
+    "v": [
+     2.3,
+     2.28,
+     1.72,
+     1.75,
+     1.85,
+     2.02
+    ]
+   },
+   "27676": {
+    "nom": "Les Trois Lacs",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     4.04,
+     4.37,
+     4.53
+    ]
+   },
+   "27691": {
+    "nom": "Villers-sur-le-Roule",
+    "v": [
+     3.38,
+     3.44,
+     3.79,
+     4.04,
+     4.37,
+     4.53
+    ]
+   },
+   "27697": {
+    "nom": "Vironvay",
+    "v": [
+     4.04,
+     4.09,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   "27701": {
+    "nom": "Val-de-Reuil",
+    "v": [
+     4.04,
+     4.09,
+     3.95,
+     4.04,
+     4.2,
+     4.52
+    ]
+   }
+  }
+ },
+ "captages": {
+  "annee": 2024,
+  "p": 29,
+  "liste": [
+   [
+    "Champ captant des Hauts-Prés",
+    "Val-de-Reuil",
+    3289955
+   ],
+   [
+    "Le Bois de Catignolle",
+    "Port-Mort",
+    1174220
+   ],
+   [
+    "Lormais I",
+    "Venables (Les Trois Lacs)",
+    564151
+   ],
+   [
+    "La Grande Aulnay",
+    "Douville-sur-Andelle",
+    517709
+   ],
+   [
+    "Val à Loup",
+    "Pont-de-l'Arche",
+    378595
+   ],
+   [
+    "Le Bas du Hamelet",
+    "Pinterville",
+    346178
+   ],
+   [
+    "Les Bancelles",
+    "Cailly-sur-Eure",
+    317565
+   ],
+   [
+    "Val à Loup 2",
+    "Pont-de-l'Arche",
+    161975
+   ],
+   [
+    "Les Rouquis",
+    "Montaure (Terres de Bord)",
+    121567
+   ],
+   [
+    "La Grande Vallée",
+    "Herqueville",
+    114992
+   ],
+   [
+    "Le Mauvais Pas",
+    "Acquigny",
+    110303
+   ],
+   [
+    "Le Mont Jouen",
+    "Courcelles-sur-Seine",
+    45145
+   ],
+   [
+    "Les Cailloux",
+    "Montaure (Terres de Bord)",
+    39023
+   ],
+   [
+    "Le Puits",
+    "Surtauville",
+    19046
+   ],
+   [
+    "La Grande Prairie",
+    "Courcelles-sur-Seine",
+    5543
+   ]
+  ],
+  "hauts_pres": "Champ captant des Hauts-Prés : 110 ha cultivés en bio depuis 2014 pour protéger la nappe (rapport 2024, p. 53)."
+ },
+ "qualite": {
+  "annee": 2024,
+  "microbio": 100,
+  "liste": [
+   [
+    "Andé, Connelles, Herqueville",
+    30.8,
+    null,
+    "Nitrates : 50,4 mg/l en moyenne, pour une limite de 50",
+    38
+   ],
+   [
+    "Crasville, Surtauville",
+    26.67,
+    46.6,
+    "Métabolite du chlorothalonil (pesticide)",
+    38
+   ],
+   [
+    "La Vacherie Ouest",
+    62.5,
+    79.2,
+    "Chloridazone-desphényl (pesticide) et perchlorates",
+    39
+   ],
+   [
+    "Acquigny Ouest",
+    76.2,
+    100,
+    "Métabolite du chlorothalonil",
+    38
+   ],
+   [
+    "Surtauville Nord",
+    78.3,
+    100,
+    "Métabolite du chlorothalonil",
+    39
+   ],
+   [
+    "Pinterville, Vironvay",
+    82.61,
+    100,
+    "Métabolite du chlorothalonil",
+    39
+   ],
+   [
+    "Aubevoye (Le Val d'Hazey)",
+    82.6,
+    100,
+    "Métabolite du chlorothalonil",
+    38
+   ],
+   [
+    "Cailly",
+    82.6,
+    100,
+    "Métabolite du chlorothalonil",
+    38
+   ],
+   [
+    "Ailly",
+    85.7,
+    100,
+    "Métabolite du chlorothalonil",
+    38
+   ],
+   [
+    "Louviers",
+    93.1,
+    100,
+    "Métabolite du chlorothalonil",
+    39
+   ],
+   [
+    "Val-de-Reuil",
+    93.5,
+    100,
+    "Métabolite du chlorothalonil",
+    39
+   ],
+   [
+    "Alizay",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "Courcelles-sur-Seine",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "Gaillon",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "La Haye-Malherbe",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "Heudreville Sud",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "La Vacherie Est",
+    100,
+    null,
+    null,
+    38
+   ],
+   [
+    "Pont-de-l'Arche",
+    100,
+    null,
+    null,
+    39
+   ],
+   [
+    "Surville",
+    100,
+    null,
+    null,
+    39
+   ]
+  ],
+  "note": "Part des analyses conformes aux limites de qualité. La 2e valeur est le taux recalculé par l'ARS sans le métabolite du chlorothalonil (R471811), dont la limite a été revue en avril 2024."
+ },
+ "stations": {
+  "annee": 2024,
+  "p": 8,
+  "liste": [
+   [
+    "Léry / Val-de-Reuil",
+    86683,
+    "Léry, Val-de-Reuil, Le Vaudreuil, Pont-de-l'Arche, Pîtres, Le Manoir, Saint-Pierre et Saint-Étienne-du-Vauvray, Andé, Poses, Les Damps, Herqueville, Criquebeuf-sur-Seine"
+   ],
+   [
+    "Louviers",
+    42000,
+    "Louviers, La Haye-Malherbe, Incarville, Pinterville, La Haye-le-Comte"
+   ],
+   [
+    "Aubevoye (Le Val d'Hazey)",
+    34000,
+    "Aubevoye, Gaillon, Champenard, Courcelles-sur-Seine, Saint-Pierre-la-Garenne, Saint-Aubin-sur-Gaillon, Saint-Julien-de-la-Liègue, Villers-sur-le-Roule"
+   ],
+   [
+    "Écoparc (Heudebouville)",
+    14800,
+    "Écoparc, Vironvay, Heudebouville"
+   ],
+   [
+    "Clef Vallée d'Eure",
+    3230,
+    null
+   ],
+   [
+    "Acquigny",
+    2500,
+    null
+   ],
+   [
+    "Alizay",
+    2020,
+    null
+   ],
+   [
+    "Igoville",
+    1950,
+    null
+   ],
+   [
+    "Martot",
+    1200,
+    null
+   ],
+   [
+    "Bernières-sur-Seine (Les Trois Lacs)",
+    1000,
+    null
+   ],
+   [
+    "Parc d'activités du Bosc-Hétrel",
+    350,
+    null
+   ],
+   [
+    "Fontaine-la-Verte, Venables (Les Trois Lacs)",
+    250,
+    null
+   ],
+   [
+    "Surville, La Renardière",
+    215,
+    null
+   ],
+   [
+    "Parc d'activités du Val-Richard",
+    70,
+    null
+   ]
+  ],
+  "abonnes": {
+   "v": 35060,
+   "p": 8
+  },
+  "reseau_km": 951,
+  "postes": 239,
+  "bassins": 11,
+  "charge": "plus de 86 064 EH reçus en 2023 (p. 8)"
+ },
+ "anc": {
+  "annee": 2024,
+  "installations": {
+   "v": 10348,
+   "p": 10
+  },
+  "diagnostics_vente": {
+   "v": 244,
+   "p": 10
+  },
+  "vente_ab": 19,
+  "vente_c": 6,
+  "vente_de": 75,
+  "controles": {
+   "v": 394,
+   "p": 10
+  }
+ },
+ "annees": [
+  {
+   "annee": 2019,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2020/10/AggloSeineEure_Rapport_Eau2019.pdf",
+   "pop": {
+    "v": 100193,
+    "p": 23
+   },
+   "abonnes": {
+    "v": 41574,
+    "p": 23
+   },
+   "produit": {
+    "v": 6862704,
+    "p": 25
+   },
+   "achete": {
+    "v": 152030,
+    "p": 27
+   },
+   "exporte": {
+    "v": 97022,
+    "p": 28
+   },
+   "vendu": {
+    "v": 5588167,
+    "p": 27
+   },
+   "rendement": {
+    "v": 83.2,
+    "p": 38
+   },
+   "ilp": {
+    "v": 3.6,
+    "p": 44
+   },
+   "reseau_km": {
+    "v": 1028.5,
+    "p": 30
+   },
+   "renouv": {
+    "v": 0.44,
+    "p": 48,
+    "rapport": 2024
+   },
+   "litres": {
+    "v": 126,
+    "p": 28
+   },
+   "epure": {
+    "v": 3.5,
+    "p": 12
+   },
+   "reclamations": {
+    "v": 23,
+    "p": 54,
+    "rapport": 2024
+   },
+   "interruptions": {
+    "v": 63,
+    "p": 54,
+    "rapport": 2024
+   }
+  },
+  {
+   "annee": 2020,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2021/10/AggloSeineEure_Rapport_annuel_eau_assainissement_2020.pdf",
+   "pop": {
+    "v": 99989,
+    "p": 24
+   },
+   "abonnes": {
+    "v": 41869,
+    "p": 24
+   },
+   "produit": {
+    "v": 7105328,
+    "p": 27
+   },
+   "achete": {
+    "v": 175408,
+    "p": 28
+   },
+   "exporte": {
+    "v": 76178,
+    "p": 30
+   },
+   "vendu": {
+    "v": 5558615,
+    "p": 29
+   },
+   "rendement": {
+    "v": 78.7,
+    "p": 40
+   },
+   "ilp": {
+    "v": 4.5,
+    "p": 46
+   },
+   "reseau_km": {
+    "v": 1000.8,
+    "p": 32
+   },
+   "renouv": {
+    "v": 0.25,
+    "p": 48,
+    "rapport": 2024
+   },
+   "litres": {
+    "v": 124,
+    "p": 30
+   },
+   "epure": {
+    "v": 3.7,
+    "p": 14
+   },
+   "reclamations": {
+    "v": 68,
+    "p": 54,
+    "rapport": 2024
+   },
+   "interruptions": {
+    "v": 73,
+    "p": 54,
+    "rapport": 2024
+   }
+  },
+  {
+   "annee": 2021,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2022/10/AggloSeineEure_Rapport-annuel-eau-potable-et-assainissement-2021.pdf",
+   "pop": {
+    "v": 99989,
+    "p": 25
+   },
+   "abonnes": {
+    "v": 42175,
+    "p": 25
+   },
+   "produit": {
+    "v": 6928889,
+    "p": 28
+   },
+   "achete": {
+    "v": 182222,
+    "p": 30
+   },
+   "exporte": {
+    "v": 85031,
+    "p": 31
+   },
+   "vendu": {
+    "v": 5853772,
+    "p": 30
+   },
+   "rendement": {
+    "v": 84.0,
+    "p": 40
+   },
+   "ilp": {
+    "v": 2.77,
+    "p": 47
+   },
+   "reseau_km": {
+    "v": 1012.64,
+    "p": 33
+   },
+   "renouv": {
+    "v": 0.8,
+    "p": 48,
+    "rapport": 2024
+   },
+   "litres": {
+    "v": 136.6,
+    "p": 31
+   },
+   "epure": {
+    "v": 3.9,
+    "p": 13
+   },
+   "reclamations": {
+    "v": 52,
+    "p": 54,
+    "rapport": 2024
+   },
+   "interruptions": {
+    "v": 48,
+    "p": 54,
+    "rapport": 2024
+   }
+  },
+  {
+   "annee": 2022,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2023/10/RPQS-2022.pdf",
+   "pop": {
+    "v": 99860,
+    "p": 24
+   },
+   "abonnes": {
+    "v": 42456,
+    "p": 5
+   },
+   "produit": {
+    "v": 6837275,
+    "p": 27
+   },
+   "achete": {
+    "v": 203386,
+    "p": 29
+   },
+   "exporte": {
+    "v": 42132,
+    "p": 30
+   },
+   "vendu": {
+    "v": 5689940,
+    "p": 29
+   },
+   "rendement": {
+    "v": 82.1,
+    "p": 38
+   },
+   "ilp": {
+    "v": 3.4,
+    "p": 44
+   },
+   "reseau_km": {
+    "v": 1017.16,
+    "p": 32
+   },
+   "renouv": {
+    "v": 0.7,
+    "p": 48,
+    "rapport": 2024
+   },
+   "litres": {
+    "v": 132.5,
+    "p": 30
+   },
+   "epure": {
+    "v": 3.7,
+    "p": 13
+   },
+   "reclamations": {
+    "v": 10,
+    "p": 54,
+    "rapport": 2024
+   },
+   "interruptions": {
+    "v": 175,
+    "p": 54,
+    "rapport": 2024
+   }
+  },
+  {
+   "annee": 2023,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2024/10/AggloSeineEure_Rapport_annuel_eau_assainissement_2023.pdf",
+   "pop": {
+    "v": 99392,
+    "p": 27
+   },
+   "abonnes": {
+    "v": 42805,
+    "p": 27
+   },
+   "produit": {
+    "v": 7029479,
+    "p": 29
+   },
+   "achete": {
+    "v": 246374,
+    "p": 32
+   },
+   "exporte": {
+    "v": 114650,
+    "p": 33
+   },
+   "vendu": {
+    "v": 5675717,
+    "p": 32
+   },
+   "rendement": {
+    "v": 78.8,
+    "p": 41,
+    "rapport": 2024,
+    "note": "Corrigé dans le rapport 2024 : le rapport 2023 annonçait 80,3 % (p. 39)."
+   },
+   "ilp": {
+    "v": 3.85,
+    "p": 40
+   },
+   "reseau_km": {
+    "v": 1025.81,
+    "p": 34
+   },
+   "renouv": {
+    "v": 0.73,
+    "p": 48,
+    "rapport": 2024
+   },
+   "litres": {
+    "v": 137,
+    "p": 32
+   },
+   "epure": {
+    "v": 3.8,
+    "p": 15
+   },
+   "reclamations": {
+    "v": 21,
+    "p": 54,
+    "rapport": 2024
+   },
+   "interruptions": {
+    "v": 244,
+    "p": 54,
+    "rapport": 2024
+   }
+  },
+  {
+   "annee": 2024,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2025/12/AggloSeineEure_Rapport-annuel-eau-assainissement-2024.pdf",
+   "pop": {
+    "v": 99627,
+    "p": 27
+   },
+   "abonnes": {
+    "v": 43112,
+    "p": 27
+   },
+   "produit": {
+    "v": 7154134,
+    "p": 28
+   },
+   "achete": {
+    "v": 204685,
+    "p": 31
+   },
+   "exporte": {
+    "v": 73305,
+    "p": 32
+   },
+   "vendu": {
+    "v": 5522262,
+    "p": 31
+   },
+   "rendement": {
+    "v": 76.8,
+    "p": 41
+   },
+   "ilp": {
+    "v": 4.55,
+    "p": 41
+   },
+   "reseau_km": {
+    "v": 1034,
+    "p": 33
+   },
+   "renouv": {
+    "v": 0.63,
+    "p": 48
+   },
+   "litres": {
+    "v": 121,
+    "p": 31
+   },
+   "epure": {
+    "v": 3.7,
+    "p": 15
+   },
+   "reclamations": {
+    "v": 53,
+    "p": 54
+   },
+   "interruptions": {
+    "v": 251,
+    "p": 54
+   }
+  }
+ ]
+}
