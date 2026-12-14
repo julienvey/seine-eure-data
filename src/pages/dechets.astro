@@ -1,0 +1,375 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec } from '../lib/data.js';
+import { FAMILLES, NOMS_FLUX, annees, dernier, premier, france, familles, totalKg, totalT, kgFlux, traitement, MODES, decheteries, ELARGI, noteMethode } from '../lib/dechets.js';
+
+const A = dernier, Y = A.annee;
+const pctTxt = v => (v > 0 ? '+' : '') + dec(v, 0) + ' %';
+const omr0 = kgFlux(premier, 'omr'), omr1 = kgFlux(A, 'omr');
+const evoOmr = (omr1 / omr0 - 1) * 100;
+const triKg = a => familles(a).filter(f => f.id !== 'omr').reduce((s, f) => s + f.kg, 0);
+const kpis = [
+  [fmt(totalKg(A)) + ' kg', `de déchets par habitant en ${Y}, hors gravats`, 'hl'],
+  [fmt(omr1) + ' kg', `d'ordures ménagères par habitant, ${pctTxt(evoOmr)} depuis ${premier.annee}`],
+  [fmt(A.visites.total.v), `passages en déchèterie en ${Y}`],
+  [dec(A.cout_aide.total.v) + ' €', `par habitant : coût net du service en ${Y}`],
+];
+const page = (p, a = A) => `rapport ${a.annee}, p. ${p}`;
+const tipFam = (f, a) => `<b>${f.label}</b><br>${dec(f.kg, 0)} kg par habitant<br>${fmt(f.t)} tonnes en ${a.annee}<br><small>${f.detail}</small>`;
+
+// ---------- 1. La poubelle d'un habitant : 1 carré = 5 kg ----------
+const KG = 5, COLS = 10, CELL = 22, GAP = 3, PITCH = CELL + GAP;
+const BX = 200 - (COLS * PITCH - GAP) / 2, BY = 446; // coin bas gauche de la grille
+const poubelle = a => {
+  const fs = familles(a);
+  const n = Math.round(totalKg(a) / KG);
+  const parts = fs.map(f => f.kg / KG), base = parts.map(Math.floor);
+  let reste = n - base.reduce((s, x) => s + x, 0);
+  parts.map((p, i) => [p - Math.floor(p), i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (reste-- > 0) base[i]++; });
+  let k = 0;
+  return fs.map((f, i) => ({ f, cases: Array.from({ length: base[i] }, () => { const c = k++; return [BX + (c % COLS) * PITCH, BY - Math.floor(c / COLS + 1) * PITCH + GAP]; }) }));
+};
+
+// ---------- 2. Six ans, famille par famille ----------
+const SW = 300, SH = 150, SL = 10, SR = 10, ST = 26, SB = 26;
+const sx = i => SL + 26 + (i * (SW - SL - SR - 52)) / (annees.length - 1);
+const iElargi = annees.findIndex(a => a.annee === ELARGI);
+const multiples = FAMILLES.map(F => {
+  const vals = annees.map(a => familles(a).find(f => f.id === F.id));
+  const max = Math.max(...vals.map(v => v.kg), F.id === 'omr' ? france.omr : 0) * 1.12;
+  const sy = v => ST + (1 - v / max) * (SH - ST - SB);
+  const pts = vals.map((v, i) => [sx(i), sy(v.kg)]);
+  const evo = (vals.at(-1).kg / vals[0].kg - 1) * 100;
+  return { F, vals, pts, sy, evo, d: 'M' + pts.map(p => p.map(x => x.toFixed(1)).join(',')).join('L'), aire: `M${pts[0][0]},${SH - SB}L` + pts.map(p => p.map(x => x.toFixed(1)).join(',')).join('L') + `L${pts.at(-1)[0]},${SH - SB}Z` };
+});
+const parAnnee = annees.map(a => ({ a, fs: familles(a), tot: totalKg(a) }));
+
+// ---------- 3. Où finissent les déchets ----------
+const trait = annees.map(a => ({ a, ms: traitement(a) }));
+const tauxObjectif = 65;
+const taux = annees.filter(a => a.taux).map(a => ({ annee: a.annee, v: a.taux.v, p: a.taux.p }));
+
+// ---------- 4. Déchèteries ----------
+const maxVis = Math.max(...decheteries.flatMap(d => d.v.filter(Boolean)));
+const DW = 1000, DL = 300, DR = 90, DT = 34, DRH = 54;
+const dx = i => DL + 30 + (i * (DW - DL - DR - 60)) / (annees.length - 1);
+const rayon = v => Math.sqrt(v / maxVis) * 24;
+const DH = DT + decheteries.length * DRH + 8;
+const plusFrequentee = decheteries[0];
+
+// ---------- 5. Combien ça coûte ----------
+const C = A.cout_aide;
+const detailles = [['omr', 'Ordures ménagères', FAMILLES[0].couleur], ['decheteries', 'Déchèteries', '#3b78c9'], ['emb', 'Emballages et papiers', FAMILLES[2].couleur], ['verre', 'Verre', FAMILLES[1].couleur]];
+const segsCout = detailles.map(([k, l, c]) => ({ k, l, c, v: C[k].v }));
+const resteCout = C.total.v - segsCout.reduce((s, x) => s + x.v, 0);
+if (resteCout > 0.5) segsCout.push({ k: 'reste', l: 'Autres flux', c: 'var(--nb)', v: resteCout, autre: true });
+const tonnes = [['verre', 'Verre'], ['emb', 'Emballages et papiers'], ['decheteries', 'Déchèteries'], ['omr', 'Ordures ménagères']].map(([k, l]) => ({ k, l, v: A.cout_tonne[k].v }));
+const maxT = Math.max(...tonnes.map(t => t.v));
+const ratioVerre = A.cout_tonne.omr.v / A.cout_tonne.verre.v;
+const teomHab = A.teom.v / A.pop.v;
+
+// Comparaison nationale (2021, dernière année détaillée par l'ADEME et l'INSEE)
+const a21 = annees.find(a => a.annee === france.annee);
+const compare = [
+  ['Agglo Seine-Eure', totalKg(a21), true],
+  ['Moyenne de l’Eure', france.eure_hors_gravats],
+  ['Moyenne française', france.hors_gravats],
+];
+const maxC = Math.max(...compare.map(c => c[1]));
+---
+<Base title="Déchets · Seine-Eure en données" description="Combien de déchets produisent les habitants de l'Agglomération Seine-Eure, comment ils sont triés, traités, et ce que ça coûte : les chiffres des rapports annuels 2019 à 2024.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{fmt(totalKg(A))} kg de déchets par habitant et par an</h1>
+    <p class="mut">Ce que jettent les habitants des 60 communes de l'agglo, ce qu'ils trient, ce que deviennent leurs déchets et ce que ça coûte, d'après les rapports annuels de l'Agglo Seine-Eure de {premier.annee} à {Y}.<Source ids={['dechets']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="poubelle"><div class="w">
+    <h2>La poubelle d'un habitant<Source ids={['dechets']} /></h2>
+    <p class="mut">Tous les déchets collectés par l'agglo en une année, divisés par le nombre d'habitants. Chaque carré pèse {KG} kg. Les gravats (environ {fmt(kgFlux(A, 'gravats'))} kg par habitant) sont laissés de côté, comme dans les comparaisons nationales.</p>
+    <div class="seg pb-annee" role="group" aria-label="Année">{annees.map(a => <button type="button" data-v={String(a.annee)} aria-pressed={String(a.annee === Y)}>{a.annee}</button>)}</div>
+    <div class="pb-grille">
+      <div class="pb box-rel">
+        <svg viewBox="0 0 400 470" role="img" aria-label="Poubelle d'un habitant remplie de carrés de 5 kg, couleur par type de déchet">
+          <path class="cuve" d="M34 64 L60 458 Q61 466 70 466 L330 466 Q339 466 340 458 L366 64" />
+          <rect class="couv" x="22" y="40" width="356" height="18" rx="6" />
+          <rect class="couv" x="160" y="26" width="80" height="14" rx="5" />
+          {annees.map(a => (
+            <g class="pb-a" data-a={String(a.annee)} visibility={a.annee === Y ? 'visible' : 'hidden'}>
+              {poubelle(a).map(({ f, cases }) => (
+                <g class="fam" data-f={f.id} data-tip={tipFam(f, a)} style={`fill:${f.couleur}`}>
+                  {cases.map(([x, y]) => <rect x={x} y={y} width={CELL} height={CELL} rx="4" />)}
+                </g>
+              ))}
+            </g>
+          ))}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+      <div class="pb-leg">
+        {parAnnee.map(({ a, fs, tot }) => (
+          <div class="pb-l" data-a={String(a.annee)} hidden={a.annee !== Y}>
+            <p class="pb-tot"><strong>{fmt(tot)} kg</strong> par habitant en {a.annee}, soit {fmt(totalT(a))} tonnes pour {fmt(a.pop.v)} habitants{a.annee < ELARGI ? ' (ancien périmètre de collecte)' : ''}.</p>
+            <ul>
+              {[...fs].reverse().map(f => (
+                <li data-f={f.id} tabindex="0">
+                  <i style={`background:${f.couleur}`}></i>
+                  <span class="n">{f.label}<small>{f.detail}</small></span>
+                  <b>{fmt(f.kg)} kg</b>
+                </li>
+              ))}
+            </ul>
+            <p class="sm mut">{fmt(tot - fs[0].kg)} kg sur {fmt(tot)} ({dec(((tot - fs[0].kg) / tot) * 100, 0)} %) sont triés : tout sauf les ordures ménagères. Sources : {page(a.flux.omr.p, a)} et suivantes.</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div></section>
+
+  <section id="evolution"><div class="w">
+    <h2>Moins d'ordures, plus de tri : {pctTxt(evoOmr)} d'ordures ménagères depuis {premier.annee}<Source ids={['dechets', 'ademe']} /></h2>
+    <p class="mut">Kilos par habitant et par an, famille par famille. Chaque petit graphique a sa propre échelle. En {ELARGI}, la collecte s'étend au secteur de Gaillon (de 83 000 à 105 000 habitants) : on compare des kilos par habitant, pas des tonnes. Survolez un point pour le détail.</p>
+    <div class="multi">
+      {multiples.map(m => (
+        <figure class="sm1 box-rel">
+          <figcaption><i style={`background:${m.F.couleur}`}></i>{m.F.label} <span class:list={['ev', { neg: m.evo < 0 }]}>{pctTxt(m.evo)}</span></figcaption>
+          <svg viewBox={`0 0 ${SW} ${SH}`} role="img" aria-label={`${m.F.label} : de ${fmt(m.vals[0].kg)} à ${fmt(m.vals.at(-1).kg)} kg par habitant entre ${premier.annee} et ${Y}`}>
+            <line class="base" x1={SL} x2={SW - SR} y1={SH - SB} y2={SH - SB} />
+            <line class="elargi" x1={(sx(iElargi - 1) + sx(iElargi)) / 2} x2={(sx(iElargi - 1) + sx(iElargi)) / 2} y1={ST - 12} y2={SH - SB} />
+            {annees.map((a, i) => <text class="xl" x={sx(i)} y={SH - 8} text-anchor="middle">{String(a.annee).slice(2)}</text>)}
+            <path class="aire" d={m.aire} style={`fill:${m.F.couleur}`} />
+            <path class="ligne" d={m.d} style={`stroke:${m.F.couleur}`} />
+            {m.F.id === 'omr' && (() => { const i = annees.findIndex(a => a.annee === france.annee), y = m.sy(france.omr); return (
+              <g class="fr" data-tip={`<b>Moyenne française ${france.annee}</b><br>${dec(france.omr, 0)} kg d'ordures ménagères par habitant<br><small>ADEME, SINOE, via l'INSEE</small>`}>
+                <line x1={sx(i) - 16} x2={sx(i) + 16} y1={y} y2={y} /><text x={sx(i) + 19} y={y + 14}>France {france.annee}</text>
+              </g>); })()}
+            <text class="val" x={m.pts[0][0]} y={m.pts[0][1] - 9} text-anchor="middle">{fmt(m.vals[0].kg)}</text>
+            <text class="val" x={m.pts.at(-1)[0]} y={m.pts.at(-1)[1] - 9} text-anchor="middle">{fmt(m.vals.at(-1).kg)}</text>
+            {m.pts.map(([x, y], i) => (
+              <g class="pt" data-tip={`<b>${m.F.label}, ${annees[i].annee}</b><br>${dec(m.vals[i].kg, 1)} kg par habitant<br>${fmt(m.vals[i].t)} tonnes<br>${m.F.id === 'omr' && annees[i].annee === france.annee ? `<br>Moyenne française : ${dec(france.omr, 0)} kg` : ''}<br><small>${page(m.vals[i].pages[0], annees[i])}</small>`}>
+                <circle cx={x} cy={y} r="4" style={`fill:${m.F.couleur}`} /><circle class="hit" cx={x} cy={y} r="13" />
+              </g>
+            ))}
+          </svg>
+          <div class="tip" aria-hidden="true"></div>
+        </figure>
+      ))}
+    </div>
+    <p class="sm mut leg-ev"><span class="k"></span> Le trait pointillé marque l'élargissement du périmètre de collecte en {ELARGI}. Les emballages et papiers progressent aussi parce que, depuis 2024, tous les papiers vont dans le bac jaune.</p>
+
+    <h3 style="margin-top:28px">Comparé à la France en {france.annee}<Source ids={['ademe']} /></h3>
+    <p class="mut sm">Déchets collectés par habitant, hors gravats, en {france.annee} : dernière année pour laquelle l'ADEME et l'INSEE publient les moyennes nationale et départementale.</p>
+    <div class="cmp">{compare.map(([l, v, nous]) => (
+      <div class="row"><span>{nous ? <b>{l}</b> : l}</span><span class="t"><b style={`width:${(v / maxC) * 100}%;${nous ? '' : 'background:var(--mut)'}`}></b></span><span class="v">{fmt(v)} kg</span></div>
+    ))}</div>
+  </div></section>
+
+  <section id="traitement"><div class="w">
+    <h2>Que deviennent nos déchets ?<Source ids={['dechets']} /></h2>
+    <p class="mut">Part des déchets (hors gravats) selon leur destination. La moitié environ part à l'incinérateur, qui produit de l'électricité et de la chaleur. Survolez une barre pour les tonnages.</p>
+    <ul class="legende">{MODES.map(m => <li><span style={`background:${m.couleur}`}></span>{m.label}</li>)}</ul>
+    <div class="trait box-rel">
+      {trait.map(({ a, ms }) => (
+        <div class="tr">
+          <span class="an">{a.annee}</span>
+          <span class="barre">{ms.map(m => (
+            <span class="sg" style={`width:${m.part * 100}%;background:${m.couleur}`} data-tip={`<b>${m.label}, ${a.annee}</b><br>${dec(m.part * 100, 0)} %${m.t != null ? ` · ${fmt(m.t)} tonnes` : ''}<br><small>${m.detail}<br>${page(m.p, a)}</small>`}>{m.part >= 0.09 ? dec(m.part * 100, 0) + ' %' : ''}</span>
+          ))}</span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <div class="objectif box-rel">
+      <p><b>Taux de recyclage et de compostage : {taux.at(-1).v} % en {taux.at(-1).annee}</b>, pour un objectif national de {tauxObjectif} % en 2025 (calcul de l'agglo, hors gravats).</p>
+      <div class="jauge">
+        <span class="rempli" style={`width:${taux.at(-1).v}%`}></span>
+        <span class="cible" style={`left:${tauxObjectif}%`}><em>Objectif {tauxObjectif} %</em></span>
+        {taux.map(t => <span class="pas" style={`left:${t.v}%`} data-tip={`<b>${t.annee} : ${t.v} %</b><br><small>${page(t.p, annees.find(a => a.annee === t.annee))}</small>`}></span>)}
+      </div>
+      <p class="sm mut">Les traits sur la jauge sont les années {taux[0].annee} à {taux.at(-1).annee} : {taux.map(t => `${t.v} %`).join(', ')}. Le taux ne bouge presque pas.</p>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="decheteries"><div class="w">
+    <h2>{decheteries.length} déchèteries, {fmt(A.visites.total.v)} passages en {Y}<Source ids={['dechets']} /></h2>
+    <p class="mut">Nombre de passages par déchèterie et par an : plus le rond est grand, plus elle est fréquentée. {plusFrequentee.nom} est la plus fréquentée. Les déchèteries de Louviers, Aubevoye et La Croix-Saint-Leufroy entrent dans le réseau en 2021 ; Alizay a fermé pour travaux de mai 2022 à février 2023.</p>
+    <div class="dech box-rel">
+      <svg viewBox={`0 0 ${DW} ${DH}`} role="img" aria-label="Passages par déchèterie et par année">
+        {annees.map((a, i) => <text class="xl" x={dx(i)} y={20} text-anchor="middle">{a.annee}</text>)}
+        <text class="xl" x={DW - 6} y={20} text-anchor="end">{Y}</text>
+        {decheteries.map((d, r) => {
+          const y = DT + r * DRH + DRH / 2;
+          return (
+            <g class="dl">
+              <line class="rail" x1={DL + 10} x2={DW - DR} y1={y} y2={y} />
+              <text class="nom" x={DL} y={y + 5} text-anchor="end">{d.nom}</text>
+              {d.v.map((v, i) => v == null ? <text class="vide" x={dx(i)} y={y + 4} text-anchor="middle">–</text> : (
+                <g class="bul" data-tip={`<b>${d.nom}, ${annees[i].annee}</b><br>${fmt(v)} passages${annees[i].visites.note?.includes(d.nom) ? `<br><small>${annees[i].visites.note}</small>` : ''}<br><small>${page(annees[i].visites.total.p, annees[i])}</small>`}>
+                  <circle cx={dx(i)} cy={y} r={Math.max(2, rayon(v))} /><circle class="hit" cx={dx(i)} cy={y} r="26" />
+                </g>
+              ))}
+              <text class="fin" x={DW - 6} y={y + 5} text-anchor="end">{d.v.at(-1) != null ? fmt(d.v.at(-1)) : '–'}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Total des passages : {annees.map(a => `${fmt(a.visites.total.v)} en ${a.annee}`).join(', ')}. Avant {ELARGI}, seules les cinq déchèteries de l'ancien périmètre existaient. Aubevoye est sur la commune de Val-d'Hazey, La Croix-Saint-Leufroy sur celle de Clef-Vallée-d'Eure : les rapports utilisent l'un ou l'autre nom.</p>
+  </div></section>
+
+  <section id="couts"><div class="w">
+    <h2>{dec(C.total.v)} € par habitant et par an<Source ids={['dechets']} /></h2>
+    <p class="mut">Le « coût aidé » est ce qui reste à payer pour la collectivité une fois déduites les ventes de matériaux recyclés et les aides des éco-organismes. Il est calculé hors taxes selon la méthode de l'ADEME. Voici comment se répartissent les {dec(C.total.v)} € de {Y} ({page(C.total.p)}).</p>
+    <div class="billet box-rel">
+      {segsCout.map(s => (
+        <span class:list={['sg', { autre: s.autre }]} style={`flex:${s.v};background:${s.c}`} data-tip={`<b>${s.l}</b><br>${dec(s.v)} € par habitant${s.autre ? '<br><small>Différence entre le total et les flux détaillés dans le rapport (déchets verts, biodéchets, autres collectes).</small>' : ''}`}>
+          <b>{dec(s.v)} €</b><small>{s.l}</small>
+        </span>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+
+    <h3 style="margin-top:32px">Une tonne de verre coûte {dec(ratioVerre)} fois moins cher qu'une tonne d'ordures</h3>
+    <p class="mut sm">Coût aidé par tonne collectée et traitée en {Y}, en euros hors taxes. Tout ce qui est trié coûte moins cher que le bac gris, parce que les matériaux se revendent et que l'incinération est chère.</p>
+    <div class="cmp">{tonnes.map(t => (
+      <div class="row"><span>{t.l}</span><span class="t"><b style={`width:${(t.v / maxT) * 100}%`}></b></span><span class="v">{fmt(t.v)} €/t</span></div>
+    ))}</div>
+    <p class="sm mut" style="margin-top:16px">La taxe d'enlèvement des ordures ménagères (TEOM), payée avec la taxe foncière, a rapporté {dec(A.teom.v / 1e6)} millions d'euros en {Y}, soit {fmt(teomHab)} € par habitant ({page(A.teom.p)}). Son taux est de 13,45 % de la valeur locative depuis 2021.</p>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Chaque année, l'agglo publie un rapport sur le prix et la qualité du service public de gestion des déchets. Les chiffres de cette page y ont été relevés, avec la page de chaque valeur, dans le fichier <a href="https://github.com/julienvey/seine-eure-data/blob/main/src/data/dechets.json">dechets.json</a>. Les kilos par habitant sont recalculés à partir des tonnes et de la population indiquée dans chaque rapport, ce qui peut différer de quelques kilos des ratios publiés.</p>
+    <ul class="rapports">{annees.map(a => <li><a href={a.source} target="_blank" rel="noopener">Rapport {a.annee}</a></li>)}</ul>
+    <p class="sm mut">{noteMethode}</p>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:280px;z-index:3}
+.tip :global(small){opacity:.8}
+.pb-annee{margin:14px 0 8px}
+.pb-grille{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:center}
+@media(max-width:800px){.pb-grille{grid-template-columns:minmax(0,1fr)}}
+.pb svg{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}
+.cuve{fill:var(--soft);stroke:var(--line);stroke-width:2}
+.couv{fill:var(--line)}
+.fam{cursor:pointer;transition:opacity .15s}
+.fam rect{stroke:transparent;stroke-width:2}
+.pb svg.focus .fam{opacity:.25}
+.pb svg.focus .fam.on{opacity:1}
+.pb svg.focus .fam.on rect{stroke:#1f6fe5}
+.pb-l ul{list-style:none;padding:0;margin:12px 0}
+.pb-l li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 8px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:8px;cursor:default}
+.pb-l li:hover,.pb-l li.on,.pb-l li:focus-visible{border-color:var(--blue)}
+.pb-l li i{width:18px;height:18px;border-radius:4px;margin-top:3px}
+.pb-l .n{font-weight:700;display:flex;flex-direction:column}
+.pb-l .n small{font-weight:400;color:var(--mut);font-size:13px}
+.pb-l li b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pb-tot strong{font-size:22px}
+.multi{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:16px}
+.sm1{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px 12px 4px}
+.sm1:hover{border-color:var(--blue)}
+.sm1 figcaption{font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sm1 figcaption i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ev{font-size:13px;font-weight:700;padding:1px 7px;border-radius:99px;background:light-dark(#e3eefb,#1a2c44);color:var(--blue)}
+.ev.neg{background:light-dark(#d9f2de,#16361e);color:light-dark(#145a22,#8fe0a0)}
+.sm1 svg{width:100%;height:auto;display:block}
+.sm1 .base{stroke:var(--line)}
+.sm1 .elargi,.leg-ev .k{stroke:var(--mut);stroke-dasharray:3 4;stroke-width:1}
+.sm1 .aire{opacity:.12}
+.sm1 .ligne{fill:none;stroke-width:2.5;stroke-linejoin:round}
+.sm1 .pt circle:first-child{stroke:var(--bg);stroke-width:2}
+.sm1 .pt:hover circle:first-child{r:6}
+.hit{fill:transparent;cursor:pointer}
+.xl,text.xl{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.val{font-size:13px;font-weight:700;fill:var(--ink)}
+.fr line{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 3}
+.fr text{font-size:11px;fill:var(--mut)}
+.leg-ev .k{display:inline-block;width:0;height:14px;border-left:1px dashed var(--mut);margin:0 6px -2px 0}
+.cmp{display:grid;gap:4px;max-width:720px;margin-top:10px}
+.cmp .row .t b{transition:width .3s}
+.legende{list-style:none;padding:0;margin:14px 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legende li{display:flex;align-items:center;gap:6px}
+.legende span{width:14px;height:14px;border-radius:4px;display:inline-block}
+.trait{display:grid;gap:8px;max-width:900px}
+.tr{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:10px;align-items:center}
+.tr .an{font-weight:700;font-variant-numeric:tabular-nums}
+.barre{display:flex;gap:2px;height:34px}
+.barre .sg{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;border-radius:4px;cursor:pointer;border:2px solid transparent;min-width:3px;overflow:hidden;white-space:nowrap}
+.barre .sg:hover,.billet .sg:hover{border-color:#1f6fe5}
+.objectif{max-width:900px;margin-top:26px}
+.jauge{position:relative;height:22px;background:var(--soft);border-radius:11px;margin:30px 0 12px}
+.jauge .rempli{position:absolute;inset:0 auto 0 0;background:#2f9e5c;border-radius:11px}
+.jauge .cible{position:absolute;top:-8px;bottom:-8px;border-left:3px solid var(--ink)}
+.jauge .cible em{position:absolute;bottom:100%;left:-3px;font-style:normal;font-size:13px;font-weight:700;white-space:nowrap;transform:translateX(-50%)}
+.jauge .pas{position:absolute;top:3px;bottom:3px;width:3px;margin-left:-1.5px;background:var(--bg);border-radius:2px;cursor:pointer}
+.jauge .pas::after{content:'';position:absolute;inset:-6px -8px}
+.dech svg{width:100%;height:auto;display:block}
+.dech .rail{stroke:var(--line)}
+.dech .nom{font-size:15px;font-weight:600;fill:var(--ink)}
+.dech .fin{font-size:15px;font-weight:700;fill:var(--ink);font-variant-numeric:tabular-nums}
+.dech .vide{fill:var(--mut);font-size:14px}
+.bul circle:first-child{fill:#3b78c9;fill-opacity:.85;stroke:var(--bg);stroke-width:2}
+.bul:hover circle:first-child{stroke:#1f6fe5;stroke-width:3;fill-opacity:1}
+@media(max-width:700px){.dech .nom{font-size:20px}.dech .fin,.dech .xl{font-size:18px}}
+.billet{display:flex;gap:2px;margin-top:14px;max-width:900px;min-height:88px}
+.billet .sg{display:flex;flex-direction:column;justify-content:flex-end;padding:8px;border-radius:6px;color:#fff;cursor:pointer;border:2px solid transparent;overflow:hidden;min-width:0}
+.billet .sg b{font-size:18px;white-space:nowrap}
+.billet .sg small{font-size:12px;line-height:1.2}
+.billet .sg.autre{color:var(--ink)}
+.billet .sg:nth-child(n+3):not(.autre) b{font-size:13px}
+.billet .sg:nth-child(n+3):not(.autre) small{display:none}
+.rapports{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}
+.rapports a{display:inline-flex;min-height:44px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600}
+.rapports a:hover{border-color:var(--blue)}
+@media(prefers-reduced-motion:reduce){.fam,.cmp .row .t b{transition:none}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+
+// Infobulles communes : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+// Poubelle : choix de l'année et mise en avant d'une famille.
+const svg = document.querySelector('.pb svg');
+const seg = segment(document.querySelector('.pb-annee'), a => {
+  document.querySelectorAll('.pb-a').forEach(g => g.setAttribute('visibility', g.dataset.a === a ? 'visible' : 'hidden'));
+  document.querySelectorAll('.pb-l').forEach(l => { l.hidden = l.dataset.a !== a; });
+  focus(null);
+});
+function focus(f) {
+  svg.classList.toggle('focus', !!f);
+  svg.querySelectorAll('.fam').forEach(g => g.classList.toggle('on', g.dataset.f === f));
+  document.querySelectorAll('.pb-l li').forEach(li => li.classList.toggle('on', li.dataset.f === f));
+}
+svg.addEventListener('pointerover', e => { const g = e.target.closest('.fam'); focus(g ? g.dataset.f : null); });
+svg.addEventListener('pointerleave', () => focus(null));
+for (const li of document.querySelectorAll('.pb-l li')) {
+  li.addEventListener('pointerenter', () => focus(li.dataset.f));
+  li.addEventListener('pointerleave', () => focus(null));
+  li.addEventListener('focus', () => focus(li.dataset.f));
+  li.addEventListener('blur', () => focus(null));
+}
+void seg;
+</script>

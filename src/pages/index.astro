@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Carte from '../components/Carte.astro';
 import Source from '../components/Source.astro';
+import { totalKg, dernier as dechDernier } from '../lib/dechets.js';
 import { communes, total, total0, km2, byPop, fmt, dec, pct, euro, A0, A1, data, immo, aBus, reseau, desservies, href } from '../lib/data.js';
 const evo = (total / total0 - 1) * 100;
 const up = communes.filter(c => c.evo > 0).length;
@@ -17,6 +18,7 @@ const themes = [
   { u: '/population/', t: 'Population', n: fmt(total) + ' hab.', d: `${pct(evo)} depuis ${A0}, ${up} communes en hausse. Carte, densité, 100 habitants en personnages, évolution commune par commune.` },
   { u: '/immobilier/', t: 'Immobilier', n: immo.communes ? euro(immo.prixMaison) + '/m²' : 'Prix', d: immo.communes ? `Prix médian d'une maison dans la commune médiane. Cartes des prix, maisons dessinées à l'échelle, classement.` : "Prix au m² des maisons et des appartements." },
   { u: '/transports/', t: 'Transports', n: aBus ? `${reseau.lignes.length} lignes de bus` : 'Mobilité', d: aBus ? `${reseau.arrets.length} arrêts dans ${desservies.length} communes, plus les stationnements vélo, aires de covoiturage et pôles d'échange.` : "Stationnements vélo, aires de covoiturage, pôles d'échange." },
+  { u: '/dechets/', t: 'Déchets', n: fmt(totalKg(dechDernier)) + ' kg/hab.', d: `Déchets collectés par habitant en ${dechDernier.annee}. La poubelle d'un habitant, le tri, les déchèteries et ce que ça coûte.` },
   { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
 ];
 ---

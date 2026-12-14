@@ -1,0 +1,787 @@
+{
+ "note": "Chiffres relevés dans les rapports annuels sur le prix et la qualité du service public de gestion des déchets de l'Agglo Seine-Eure. Chaque valeur : v = valeur (tonnes sauf mention), p = page du rapport de l'année (ou du rapport indiqué par 'rapport'). Les PDF ont été lus par extraction automatique de texte : les numéros de page sont indicatifs (pagination imprimée) et peuvent varier d'une page. Quand un rapport donne deux chiffres différents pour la même valeur, on garde celui du tableau du flux concerné. Le périmètre de collecte s'élargit en 2021 (reprise du secteur de Gaillon, population 83 000 -> 105 000) : comparer des kg par habitant, pas des tonnes.",
+ "vegetaux": "Déchets verts collectés en porte à porte (bacs marron, avec les biodéchets) et en déchèterie.",
+ "france": {
+  "annee": 2021,
+  "omr": 245.1,
+  "recyclables": 126.2,
+  "total": 614.7,
+  "hors_gravats": 549,
+  "eure_hors_gravats": 660,
+  "source": "https://www.insee.fr/fr/statistiques/8574484",
+  "titre": "Insee Première n° 2055, d'après ADEME SINOE (enquête Collecte 2021)"
+ },
+ "france2023": {
+  "annee": 2023,
+  "total": 559,
+  "source": "https://www.banquedesterritoires.fr/service-public-de-gestion-des-dechets-une-collecte-en-baisse-en-2023",
+  "titre": "ADEME, enquête Collecte 2023"
+ },
+ "annees": [
+  {
+   "pop": {
+    "v": 76026,
+    "p": 1
+   },
+   "flux": {
+    "omr": {
+     "v": 19275.04,
+     "p": 15
+    },
+    "emb": {
+     "v": 2177.32,
+     "p": 5,
+     "rapport": 2020
+    },
+    "papier": {
+     "v": 567.4,
+     "p": 5,
+     "rapport": 2020
+    },
+    "verre": {
+     "v": 1784.66,
+     "p": 5,
+     "rapport": 2020
+    },
+    "vegetaux": {
+     "v": 9802.36,
+     "p": 15
+    },
+    "encombrants": {
+     "v": 3032.8,
+     "p": 15
+    },
+    "bois": {
+     "v": 1457.1,
+     "p": 15
+    },
+    "mobilier": {
+     "v": 835.46,
+     "p": 15
+    },
+    "ferraille": {
+     "v": 646.46,
+     "p": 15
+    },
+    "cartons": {
+     "v": 143.96,
+     "p": 15
+    },
+    "deee": {
+     "v": 403.29,
+     "p": 15
+    },
+    "textiles": {
+     "v": 293.0,
+     "p": 15
+    },
+    "dms": {
+     "v": 70.9,
+     "p": 15
+    },
+    "gravats": {
+     "v": 3532.77,
+     "p": 7
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 102110,
+     "p": 20
+    },
+    "sites": {
+     "Alizay": 14237,
+     "La Haye-Malherbe": 22638,
+     "Pont-de-l'Arche": 14554,
+     "Val-de-Reuil": 31297,
+     "Vironvay": 19384
+    }
+   },
+   "valo": {
+    "energie": {
+     "v": 22643.08,
+     "p": 17
+    },
+    "organique": {
+     "v": 9802.36,
+     "p": 17
+    },
+    "matiere": {
+     "v": 8075.18,
+     "p": 17
+    },
+    "enfouissement": {
+     "v": 0,
+     "p": 17,
+     "note": "hors gravats (3 388,41 t en classe III)"
+    }
+   },
+   "cout": {
+    "hab": {
+     "v": 112.8,
+     "p": 18,
+     "unite": "€ TTC/hab, coût d'exploitation"
+    },
+    "tonne": {
+     "v": 211.8,
+     "p": 18
+    }
+   },
+   "teom": {
+    "v": 9091149,
+    "p": 14
+   },
+   "annee": 2019,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2020/11/AggloSeineEure_Rapport_EliminationDechets_2019.pdf"
+  },
+  {
+   "pop": {
+    "v": 83169,
+    "p": 1
+   },
+   "flux": {
+    "omr": {
+     "v": 20800.9,
+     "p": 15
+    },
+    "emb": {
+     "v": 2461.4,
+     "p": 5
+    },
+    "papier": {
+     "v": 511.84,
+     "p": 5
+    },
+    "verre": {
+     "v": 2032.34,
+     "p": 5
+    },
+    "vegetaux": {
+     "v": 10551.67,
+     "p": 15
+    },
+    "encombrants": {
+     "v": 2934.26,
+     "p": 7
+    },
+    "bois": {
+     "v": 1334.54,
+     "p": 9
+    },
+    "mobilier": {
+     "v": 852.0,
+     "p": 15
+    },
+    "ferraille": {
+     "v": 609.36,
+     "p": 15
+    },
+    "cartons": {
+     "v": 179.12,
+     "p": 15
+    },
+    "deee": {
+     "v": 444.7,
+     "p": 9
+    },
+    "textiles": {
+     "v": 223.1,
+     "p": 15
+    },
+    "dms": {
+     "v": 85.4,
+     "p": 15
+    },
+    "gravats": {
+     "v": 4271.74,
+     "p": 8
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 88998,
+     "p": 20
+    },
+    "sites": {
+     "Alizay": 13142,
+     "La Haye-Malherbe": 20143,
+     "Pont-de-l'Arche": 13383,
+     "Val-de-Reuil": 29948,
+     "Vironvay": 12382
+    }
+   },
+   "valo": {
+    "energie": {
+     "v": 24034,
+     "p": 17
+    },
+    "organique": {
+     "v": 10551.61,
+     "p": 17
+    },
+    "matiere": {
+     "v": 7599.69,
+     "p": 17
+    },
+    "enfouissement": {
+     "v": 0,
+     "p": 17,
+     "note": "hors gravats (4 271,74 t en classe III)"
+    }
+   },
+   "taux": {
+    "v": 43,
+    "p": 17
+   },
+   "cout": {
+    "hab": {
+     "v": 110.6,
+     "p": 18,
+     "unite": "€ TTC/hab, coût d'exploitation"
+    },
+    "tonne": {
+     "v": 194.5,
+     "p": 18
+    }
+   },
+   "teom": {
+    "v": 9860212.45,
+    "p": 14
+   },
+   "annee": 2020,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2022/10/AggloSeineEure_RA-dechets-2020.pdf"
+  },
+  {
+   "pop": {
+    "v": 105353,
+    "p": 3
+   },
+   "flux": {
+    "omr": {
+     "v": 25900.2,
+     "p": 5
+    },
+    "emb": {
+     "v": 3617.01,
+     "p": 7
+    },
+    "papier": {
+     "v": 963.2,
+     "p": 9
+    },
+    "verre": {
+     "v": 2877.7,
+     "p": 9
+    },
+    "vegetaux": {
+     "v": 15638.91,
+     "p": 7
+    },
+    "encombrants": {
+     "v": 3845.34,
+     "p": 11
+    },
+    "bois": {
+     "v": 1786.97,
+     "p": 13
+    },
+    "mobilier": {
+     "v": 1773.02,
+     "p": 15
+    },
+    "ferraille": {
+     "v": 818.43,
+     "p": 13
+    },
+    "cartons": {
+     "v": 211.34,
+     "p": 15
+    },
+    "deee": {
+     "v": 549.04,
+     "p": 15
+    },
+    "textiles": {
+     "v": 357.61,
+     "p": 15
+    },
+    "dms": {
+     "v": 152.32,
+     "p": 15
+    },
+    "gravats": {
+     "v": 6387.3,
+     "p": 11
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 143133,
+     "p": 25
+    },
+    "sites": {
+     "Alizay": 16532,
+     "La Haye-Malherbe": 22378,
+     "Pont-de-l'Arche": 16384,
+     "Val-de-Reuil": 32804,
+     "Vironvay": 16946,
+     "Louviers": 11959,
+     "Aubevoye": 18714,
+     "La Croix-Saint-Leufroy": 7416
+    },
+    "note": "Louviers ouverte 8 mois, Aubevoye et La Croix-Saint-Leufroy 6 mois"
+   },
+   "valo": {
+    "energie": {
+     "v": 28873.83,
+     "p": 23
+    },
+    "organique": {
+     "v": 15638.91,
+     "p": 23
+    },
+    "matiere": {
+     "v": 7610.01,
+     "p": 23
+    },
+    "enfouissement": {
+     "v": 3508.42,
+     "p": 23
+    }
+   },
+   "taux": {
+    "v": 46,
+    "p": 23
+   },
+   "cout": {
+    "hab": {
+     "v": 110.3,
+     "p": 23,
+     "unite": "€/hab, coût d'exploitation"
+    },
+    "tonne": {
+     "v": 207.7,
+     "p": 23
+    }
+   },
+   "teom": {
+    "v": 12445587,
+    "p": 19
+   },
+   "taux_teom": {
+    "v": 13.45,
+    "p": 23
+   },
+   "annee": 2021,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2022/10/AggloSeineEure_RA-dechets-2021.pdf"
+  },
+  {
+   "pop": {
+    "v": 105371,
+    "p": 2
+   },
+   "flux": {
+    "omr": {
+     "v": 23754.88,
+     "p": 5
+    },
+    "emb": {
+     "v": 4386.64,
+     "p": 7
+    },
+    "papier": {
+     "v": 784.57,
+     "p": 8
+    },
+    "verre": {
+     "v": 2755.7,
+     "p": 8
+    },
+    "vegetaux": {
+     "v": 14730.37,
+     "p": 6
+    },
+    "encombrants": {
+     "v": 4406.55,
+     "p": 15
+    },
+    "bois": {
+     "v": 1985.99,
+     "p": 12
+    },
+    "mobilier": {
+     "v": 1737.18,
+     "p": 14
+    },
+    "ferraille": {
+     "v": 999.82,
+     "p": 20
+    },
+    "cartons": {
+     "v": 371.14,
+     "p": 13
+    },
+    "deee": {
+     "v": 655.83,
+     "p": 13
+    },
+    "textiles": {
+     "v": 452.15,
+     "p": 14
+    },
+    "dms": {
+     "v": 161.48,
+     "p": 14
+    },
+    "gravats": {
+     "v": 7349.89,
+     "p": 10
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 164102,
+     "p": 25
+    },
+    "sites": {
+     "Alizay": 3718,
+     "La Haye-Malherbe": 18270,
+     "Pont-de-l'Arche": 21127,
+     "Val-de-Reuil": 29420,
+     "Vironvay": 13429,
+     "Louviers": 24727,
+     "Aubevoye": 40204,
+     "La Croix-Saint-Leufroy": 13207
+    },
+    "note": "Alizay fermée pour travaux de mai 2022 à février 2023"
+   },
+   "valo": {
+    "energie": {
+     "v": 30181,
+     "p": 22
+    },
+    "organique": {
+     "v": 14696,
+     "p": 22
+    },
+    "matiere": {
+     "v": 10167,
+     "p": 22
+    },
+    "enfouissement": {
+     "v": 2499,
+     "p": 22
+    }
+   },
+   "taux": {
+    "v": 44,
+    "p": 22
+   },
+   "cout": {
+    "hab": {
+     "v": 119.71,
+     "p": 23,
+     "unite": "€ TTC/hab, coût de fonctionnement"
+    },
+    "tonne": {
+     "v": 199.15,
+     "p": 23
+    }
+   },
+   "teom": {
+    "v": 12254726,
+    "p": 18
+   },
+   "taux_teom": {
+    "v": 13.45,
+    "p": 23
+   },
+   "annee": 2022,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2023/10/AggloSeineEure_RA-dechets-2022.pdf"
+  },
+  {
+   "pop": {
+    "v": 105168,
+    "p": 3
+   },
+   "flux": {
+    "omr": {
+     "v": 23219.22,
+     "p": 6
+    },
+    "emb": {
+     "v": 4603.9,
+     "p": 7
+    },
+    "papier": {
+     "v": 598.62,
+     "p": 8
+    },
+    "verre": {
+     "v": 2708.4,
+     "p": 8
+    },
+    "vegetaux": {
+     "v": 17425.13,
+     "p": 7
+    },
+    "encombrants": {
+     "v": 4464.24,
+     "p": 16
+    },
+    "bois": {
+     "v": 1983.5,
+     "p": 13
+    },
+    "mobilier": {
+     "v": 1958.56,
+     "p": 15
+    },
+    "ferraille": {
+     "v": 920.86,
+     "p": 12
+    },
+    "cartons": {
+     "v": 396.68,
+     "p": 14
+    },
+    "deee": {
+     "v": 714.29,
+     "p": 14
+    },
+    "textiles": {
+     "v": 562.7,
+     "p": 16
+    },
+    "dms": {
+     "v": 180.87,
+     "p": 15
+    },
+    "gravats": {
+     "v": 7772.68,
+     "p": 11
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 179397,
+     "p": 24
+    },
+    "sites": {
+     "Alizay": 13348,
+     "La Haye-Malherbe": 18523,
+     "Pont-de-l'Arche": 17058,
+     "Val-de-Reuil": 27044,
+     "Vironvay": 13509,
+     "Louviers": 30066,
+     "Aubevoye": 44590,
+     "La Croix-Saint-Leufroy": 15259
+    }
+   },
+   "valo": {
+    "energie": {
+     "v": 29831,
+     "p": 23
+    },
+    "organique": {
+     "v": 17425,
+     "p": 23
+    },
+    "matiere": {
+     "v": 10304,
+     "p": 23
+    },
+    "enfouissement": {
+     "v": 2531,
+     "p": 23
+    }
+   },
+   "taux": {
+    "v": 46,
+    "p": 23
+   },
+   "cout_aide": {
+    "total": {
+     "v": 114.2,
+     "p": 19
+    },
+    "omr": {
+     "v": 56.4,
+     "p": 19
+    },
+    "decheteries": {
+     "v": 31.1,
+     "p": 19
+    }
+   },
+   "cout_tonne": {
+    "total": {
+     "v": 201,
+     "p": 19
+    },
+    "omr": {
+     "v": 251.4,
+     "p": 19
+    },
+    "decheteries": {
+     "v": 198.8,
+     "p": 19
+    },
+    "recyclables": {
+     "v": 187.8,
+     "p": 19
+    }
+   },
+   "teom": {
+    "v": 13794665,
+    "p": 19
+   },
+   "annee": 2023,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2024/11/AggloSeineEure_RA-dechets-2023.pdf"
+  },
+  {
+   "pop": {
+    "v": 104704,
+    "p": 3
+   },
+   "flux": {
+    "omr": {
+     "v": 22313.53,
+     "p": 5
+    },
+    "emb": {
+     "v": 5491.35,
+     "p": 7
+    },
+    "papier": {
+     "v": 58.84,
+     "p": 9,
+     "note": "papier intégré aux emballages depuis 2024"
+    },
+    "verre": {
+     "v": 2828.9,
+     "p": 9
+    },
+    "vegetaux": {
+     "v": 18768.36,
+     "p": 7
+    },
+    "encombrants": {
+     "v": 4899.54,
+     "p": 17
+    },
+    "bois": {
+     "v": 2288.6,
+     "p": 13
+    },
+    "mobilier": {
+     "v": 2074.54,
+     "p": 15
+    },
+    "ferraille": {
+     "v": 985.93,
+     "p": 11
+    },
+    "cartons": {
+     "v": 409.49,
+     "p": 13
+    },
+    "deee": {
+     "v": 752.07,
+     "p": 13
+    },
+    "textiles": {
+     "v": 563,
+     "p": 23
+    },
+    "dms": {
+     "v": 181.21,
+     "p": 15
+    },
+    "gravats": {
+     "v": 8029.5,
+     "p": 11
+    }
+   },
+   "visites": {
+    "total": {
+     "v": 202098,
+     "p": 26
+    },
+    "sites": {
+     "Alizay": 18895,
+     "La Haye-Malherbe": 18825,
+     "Pont-de-l'Arche": 17436,
+     "Val-de-Reuil": 30413,
+     "Vironvay": 13790,
+     "Louviers": 35494,
+     "Aubevoye": 50291,
+     "La Croix-Saint-Leufroy": 16954
+    }
+   },
+   "valo_pct": {
+    "v": {
+     "energie": 48,
+     "organique": 30,
+     "matiere": 17,
+     "enfouissement": 4
+    },
+    "p": 23
+   },
+   "taux": {
+    "v": 47,
+    "p": 23
+   },
+   "cout_aide": {
+    "total": {
+     "v": 114.9,
+     "p": 21
+    },
+    "omr": {
+     "v": 52.1,
+     "p": 21
+    },
+    "emb": {
+     "v": 5.9,
+     "p": 21
+    },
+    "verre": {
+     "v": 1.9,
+     "p": 21
+    },
+    "decheteries": {
+     "v": 35.5,
+     "p": 21
+    }
+   },
+   "cout_tonne": {
+    "total": {
+     "v": 197,
+     "p": 21
+    },
+    "omr": {
+     "v": 247,
+     "p": 21
+    },
+    "emb": {
+     "v": 112,
+     "p": 21
+    },
+    "verre": {
+     "v": 72,
+     "p": 21
+    },
+    "decheteries": {
+     "v": 201,
+     "p": 21
+    }
+   },
+   "teom": {
+    "v": 14354074,
+    "p": 19
+   },
+   "annee": 2024,
+   "source": "https://www.agglo-seine-eure.fr/wp-content/uploads/2025/10/AggloSeineEure_RA-dechets-2024.pdf"
+  }
+ ]
+}
