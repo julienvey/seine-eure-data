@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Carte from '../components/Carte.astro';
+import CarteImmo from '../components/CarteImmo.astro';
 import Classement from '../components/Classement.astro';
 import Maisons from '../components/Maisons.astro';
 import Source from '../components/Source.astro';
@@ -27,7 +27,7 @@ const kpis = ok ? [
   </div>
   {ok && (
     <>
-      <div class="w grande" id="carte"><Carte only={METRIQUES_IMMO} calques={false} /></div>
+      <div class="w grande" id="carte"><CarteImmo /></div>
       <section><div class="w">
         <h2>Avec {fmt(BUDGET)} €, une maison de {fmt(maisons[0].m2)} m² à {maisons[0].c.nom}, de {fmt(maisons.at(-1).m2)} m² à {maisons.at(-1).c.nom}<Source ids={['dvf']} /></h2>
         <Maisons />

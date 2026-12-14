@@ -181,7 +181,7 @@ export const SOURCES = {
 };
 
 // ---------- Réseau de bus (GTFS SEMO) ----------
-export const reseau = { lignes: bus.lignes || [], arrets: bus.arrets || [], maj: bus.maj, url: bus.url, jourRef: bus.jourRef, validite: bus.validite };
+export const reseau = { lignes: bus.lignes || [], arrets: bus.arrets || [], maj: bus.maj, url: bus.url, jourRef: bus.jourRef, jourRefs: bus.jourRefs || {}, validite: bus.validite };
 export const aBus = reseau.lignes.length > 0;
 export const heure = min => (min == null ? '–' : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`);
 export const trace = pts => 'M' + pts.map(([x, y]) => project(x, y).join(',')).join('L');
