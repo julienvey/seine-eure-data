@@ -1,5 +1,5 @@
 ---
-import { href, data } from '../lib/data.js';
+import { href, data, PROJ } from '../lib/data.js';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const chemin = Astro.url.pathname.replace(base, '').replace(/\/$/, '') || '/';
 const actif = a => { const b = a.replace(/\/$/, '') || '/'; return b === '/' ? chemin === '/' : chemin === b || chemin.startsWith(b + '/'); };
@@ -25,6 +25,7 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
   <link rel="icon" href={href('favicon.svg')} type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script is:inline set:html={`window.__PROJ=${JSON.stringify(PROJ)};`}></script>
 </head>
 <body>
   <div class="shell">

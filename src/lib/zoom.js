@@ -2,6 +2,7 @@
 // Boutons + / − / recentrer (.zoom-in, .zoom-out, .zoom-reset), Ctrl ou ⌘ + molette, pincement,
 // glisser pour déplacer. Écrit la variable CSS --z (niveau de zoom) sur `root` pour que les
 // textes et les marqueurs gardent une taille lisible.
+import { fondDeCarte } from './fond.js';
 export function zoomable(root, svg, W, H, max = 12, init = null) {
   // `init` : vue de départ (et de « recentrer »), par exemple ajustée à un réseau
   const home = init || { x: 0, y: 0, w: W, h: H };
@@ -75,4 +76,5 @@ export function zoomable(root, svg, W, H, max = 12, init = null) {
     else if (e.key === '0') root.querySelector('.zoom-reset')?.click();
   });
   apply();
+  if (typeof window !== 'undefined' && window.__PROJ) fondDeCarte(root, svg, window.__PROJ);
 }
