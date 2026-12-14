@@ -133,6 +133,8 @@ g.pts[hidden]{display:none}
 g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;r:calc(9px / var(--z, 1))}
 .ct.sel .ligne,.ct.sel .bus{opacity:.12}
 .ct.sel .ligne.on,.ct.sel .bus.on{opacity:1}
+.ct.sela:not(.sel) .ligne{opacity:.12}
+.ct.sela:not(.sel) .ligne.on2{opacity:1}
 .ct.sel .arret{opacity:.15}
 .ct.sel .arret.on{opacity:1}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
@@ -202,6 +204,7 @@ for (const root of document.querySelectorAll('.ct')) {
     const on = id && root.dataset.sel !== id ? id : null;
     root.dataset.sel = on || '';
     root.classList.toggle('sel', !!on);
+    if (on) surlignerArret(null);
     chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.l === on)));
     root.querySelectorAll('.ligne, .bus').forEach(g => g.classList.toggle('on', g.dataset.l === on));
     root.querySelectorAll('.arret').forEach(a => a.classList.toggle('on', !!on && a.dataset.lignes.split(' ').includes(on)));
@@ -272,6 +275,11 @@ for (const root of document.querySelectorAll('.ct')) {
   };
   root.querySelectorAll('.detail .hz').forEach(d => d.addEventListener('toggle', () => d.open && remplirLigne(d)));
   const panneau = root.querySelector('.arret-panel');
+  const surlignerArret = c => {
+    const ids = c ? c.dataset.lignes.split(' ').filter(id => D.lignes[id]?.[jour]) : [];
+    root.classList.toggle('sela', ids.length > 0);
+    root.querySelectorAll('.ligne').forEach(g => g.classList.toggle('on2', ids.includes(g.dataset.l)));
+  };
   const montrerArret = c => {
     if (!panneau) return;
     root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif'));
@@ -296,7 +304,7 @@ for (const root of document.querySelectorAll('.ct')) {
     });
     if (!a.h.length) corps.append(el('p', 'Pas de départ cet arrêt ce jour-là.'));
     panneau.hidden = false;
-    panneau.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    surlignerArret(c);
   };
   svg.addEventListener('click', e => { const c = e.target.closest('.arret'); if (c) montrerArret(c); });
   // --- Choix du jour ---
@@ -325,11 +333,11 @@ for (const root of document.querySelectorAll('.ct')) {
     });
     if (root.dataset.sel) choisir(root.dataset.sel), choisir(root.dataset.sel);
     const act = root.querySelector('.arret.actif');
-    if (act && panneau && !panneau.hidden) { if (act.classList.contains('off')) panneau.hidden = true; else montrerArret(act); }
+    if (act && panneau && !panneau.hidden) { if (act.classList.contains('off')) { panneau.hidden = true; surlignerArret(null); } else montrerArret(act); }
   };
   root.querySelectorAll('.jours button').forEach(b => b.addEventListener('click', () => appliquerJour(b.dataset.j)));
   if (root.querySelector('.jours')) appliquerJour('semaine');
-  panneau?.querySelector('.ap-fermer').addEventListener('click', () => { panneau.hidden = true; root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif')); });
+  panneau?.querySelector('.ap-fermer').addEventListener('click', () => { panneau.hidden = true; root.querySelectorAll('.arret.actif').forEach(a => a.classList.remove('actif')); surlignerArret(null); });
   root.querySelectorAll('.layers input').forEach(i => {
     const sync = () => svg.querySelector(`g[data-layer="${i.value}"]`).toggleAttribute('hidden', !i.checked);
     i.addEventListener('change', sync); sync();
