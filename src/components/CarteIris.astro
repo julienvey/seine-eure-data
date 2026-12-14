@@ -34,7 +34,7 @@ svg{width:100%;height:100%;display:block;cursor:grab}
 @media(max-width:700px){.box{height:auto}svg{height:auto}}
 path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .zones path{stroke:#fff;stroke-width:1px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.zones path:hover{stroke:var(--ink);stroke-width:2px;paint-order:stroke}
+.zones path.survol{stroke:#1f6fe5;stroke-width:3px}
 .limites path{fill:none;stroke:var(--ink);stroke-opacity:.45;stroke-width:1.2px;vector-effect:non-scaling-stroke;pointer-events:none}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
 .leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -43,8 +43,10 @@ path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scali
 </style>
 <script>
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 for (const root of document.querySelectorAll('.ci')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip');
+  survol(svg, '.zones path');
   const V = JSON.parse(root.querySelector('.ci-data').textContent);
   zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   svg.addEventListener('mousemove', e => {

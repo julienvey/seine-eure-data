@@ -90,7 +90,7 @@ const LC = { covoiturage: '#e8590c', velo: '#2b8a3e', consignes: '#7048e8', pem:
 svg{width:100%;height:auto;display:block;cursor:grab}
 path.n{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 path.c{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
-a:hover path.c,a:focus path.c{stroke:var(--ink);stroke-width:2.5px}
+path.c.survol,a:focus path.c{stroke:#1f6fe5;stroke-width:3.5px}
 path.f{stroke:var(--ink);stroke-width:3px}
 g.pts[hidden]{display:none}
 g.pts circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke;r:calc(9px / sqrt(var(--z, 1)))}
@@ -120,9 +120,11 @@ text{font-family:Manrope,sans-serif;pointer-events:none}
 
 <script>
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 for (const root of document.querySelectorAll('.carte')) {
   const svg = root.querySelector('svg'), tip = root.querySelector('.tip'), leg = root.querySelector('.legend');
   const legends = JSON.parse(root.dataset.legends);
+  survol(svg, 'path.c');
   if (root.dataset.mode === 'agglo') zoomable(root, svg, +root.dataset.w, +root.dataset.h);
   const SEQ = 'linear-gradient(90deg,#cce3fd,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e)';
   const DIV = 'linear-gradient(90deg,#a8301f,#d1513b,#e88a76,#f6c3b7,#e2e2e2,#b6d5f8,#6aabf1,#257de0,#0f4a96)';
