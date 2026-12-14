@@ -1,0 +1,387 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { communes, path, W, H, href, fmt, dec } from '../lib/data.js';
+import { BLOCS, scrutins, premiersTours, nationaux, dernier, municipales, aElections, TYPES } from '../lib/elections.js';
+
+const P = v => (v == null ? '–' : dec(v * 100) + ' %');
+
+// ---------- Le fil de la participation (premiers tours, tous scrutins) ----------
+const FW = 1000, FH = 380, ML = 44, MR = 16, MT = 16, MB = 56;
+const fx = i => ML + (i * (FW - ML - MR)) / Math.max(1, premiersTours.length - 1);
+const fy = v => MT + ((1 - v) / 0.8) * (FH - MT - MB); // axe de 20 % à 100 %
+const ligne = vals => vals.map((v, i) => (v == null ? null : [fx(i), fy(v)])).reduce((s, p, i, a) => (p ? s + (i && a[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1) : s), '');
+const filCommunes = communes.map(c => ({ c, d: ligne(premiersTours.map(s => s.communes[c.code]?.part ?? null)), vals: premiersTours.map(s => s.communes[c.code]?.part ?? null) }));
+const filAgglo = ligne(premiersTours.map(s => s.agglo.part));
+const filFrance = ligne(premiersTours.map(s => s.france?.part ?? null));
+const grilleY = [0.2, 0.4, 0.6, 0.8, 1];
+const plusBas = [...premiersTours].sort((a, b) => a.agglo.part - b.agglo.part)[0];
+const plusHaut = [...premiersTours].sort((a, b) => b.agglo.part - a.agglo.part)[0];
+
+// ---------- Paysage politique (premiers tours des scrutins nationaux) ----------
+const PW = 1000, PH = 360, PL = 44, PB = 56, PT = 10;
+const bw = (PW - PL - 10) / Math.max(1, nationaux.length);
+const paysage = zone => nationaux.map((s, i) => {
+  const t = s[zone];
+  if (!t?.exprimes) return { s, segs: [] };
+  let y = PT;
+  const segs = BLOCS.map(b => {
+    const v = t.blocs[b.id] / t.exprimes, h = v * (PH - PT - PB);
+    const seg = { b, v, y, h };
+    y += h;
+    return seg;
+  }).filter(g => g.v > 0);
+  return { s, x: PL + i * bw + 4, w: bw - 8, segs };
+});
+
+// ---------- Données pour les vues interactives ----------
+const client = {
+  blocs: BLOCS,
+  scrutins: scrutins.map(s => ({
+    id: s.id, nom: s.nom, type: s.type,
+    agglo: s.agglo, france: s.france?.blocs && Object.values(s.france.blocs).some(Boolean) ? s.france : s.france && { ...s.france, blocs: null },
+    communes: s.communes,
+  })),
+  noms: Object.fromEntries(communes.map(c => [c.code, c.nom])),
+};
+const defaut = dernier?.id;
+const groupes = Object.entries(TYPES).map(([t, l]) => [l, scrutins.filter(s => s.type === t).reverse()]).filter(([, l]) => l.length);
+
+// ---------- Municipales ----------
+const muni = municipales;
+const parListes = muni ? communes.map(c => ({ c, n: muni.communes[c.code]?.listes ?? 0 })) : [];
+const uneListe = parListes.filter(x => x.n <= 1);
+const plusieurs = parListes.filter(x => x.n > 1).sort((a, b) => b.n - a.n || a.c.nom.localeCompare(b.c.nom, 'fr'));
+
+const kpis = dernier ? [
+  [P(dernier.agglo.part), `de participation, ${dernier.nom.toLowerCase()}`, 'hl'],
+  [P(dernier.france?.part), 'en France au même scrutin'],
+  [fmt(dernier.agglo.inscrits), 'électeurs inscrits'],
+  [fmt(dernier.agglo.bureaux), 'bureaux de vote'],
+] : [];
+---
+<Base title="Élections · Seine-Eure en données" description="Participation et résultats électoraux des 60 communes de l'Agglomération Seine-Eure depuis 1999 : présidentielles, législatives, européennes, municipales.">
+  {!aElections ? (
+    <section style="border:0"><div class="w"><h1>Élections</h1><p class="mut">Les résultats électoraux n'ont pas encore été téléchargés.</p></div></section>
+  ) : (
+  <>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{premiersTours.length} scrutins depuis {premiersTours[0].annee}, bureau par bureau</h1>
+    <p class="mut">Qui vote, et pour qui, dans les 60 communes de l'agglo ? Résultats officiels de toutes les élections depuis {premiersTours[0].annee}, regroupés par commune. Dernier scrutin national : {dernier.nom.toLowerCase()}.<Source ids={['elections']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="participation"><div class="w">
+    <h2>Le fil de la participation : de {P(plusBas.agglo.part)} à {P(plusHaut.agglo.part)}<Source ids={['elections']} /></h2>
+    <p class="mut">Part des inscrits qui ont voté au premier tour de chaque scrutin. La ligne foncée est l'agglo, les pointillés la France, chaque ligne grise une commune. On vote beaucoup plus aux présidentielles qu'aux européennes ou aux régionales.</p>
+    <div class="fil-ctl">
+      <label for="fil-c" class="sm">Mettre en avant une commune</label>
+      <select id="fil-c"><option value="">Aucune</option>{communes.map(c => <option value={c.code}>{c.nom}</option>)}</select>
+    </div>
+    <div class="fil box-rel">
+      <svg viewBox={`0 0 ${FW} ${FH}`} role="img" aria-label="Participation au premier tour de chaque scrutin depuis 1999, agglo, France et communes">
+        {grilleY.map(v => <g class="gr"><line x1={ML} x2={FW - MR} y1={fy(v)} y2={fy(v)} /><text x={ML - 6} y={fy(v) + 4} text-anchor="end">{v * 100} %</text></g>)}
+        {premiersTours.map((s, i) => (
+          <g class="xl">
+            <text x={fx(i)} y={FH - MB + 18} text-anchor="middle">{String(s.annee).slice(2)}</text>
+            <text x={fx(i)} y={FH - MB + 34} text-anchor="middle" class="ty">{s.type === 'pres' ? 'P' : s.type === 'legi' ? 'L' : s.type === 'euro' ? 'E' : s.type === 'muni' ? 'M' : s.type === 'regi' ? 'R' : 'D'}</text>
+          </g>
+        ))}
+        <g class="com">{filCommunes.map(f => <path d={f.d} data-code={f.c.code} data-nom={f.c.nom} />)}</g>
+        <path class="fr" d={filFrance} />
+        <path class="ag" d={filAgglo} />
+        <path class="hl" d="" />
+        <line class="cross" y1={MT} y2={FH - MB} x1="0" x2="0" />
+        <g class="pts">{premiersTours.map((s, i) => <circle cx={fx(i)} cy={fy(s.agglo.part)} r="4" />)}</g>
+        <rect class="hit" x={ML} y={MT} width={FW - ML - MR} height={FH - MT - MB} />
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut leg-fil"><span class="k ag"></span> Agglo <span class="k fr"></span> France <span class="k com"></span> Une commune · P présidentielle, L législatives, E européennes, M municipales, R régionales, D départementales</p>
+    <script is:inline type="application/json" id="fil-data" set:html={JSON.stringify({ x: premiersTours.map((s, i) => [fx(i), s.nom, s.agglo.part, s.france?.part ?? null]), c: Object.fromEntries(filCommunes.map(f => [f.c.code, f.vals])), d: Object.fromEntries(filCommunes.map(f => [f.c.code, f.d])), ml: ML, mr: FW - MR, w: FW })} />
+  </div></section>
+
+  <section id="paysage"><div class="w">
+    <h2>Le paysage politique depuis {nationaux[0].annee}<Source ids={['elections']} /></h2>
+    <p class="mut">Répartition des suffrages exprimés au premier tour des présidentielles, législatives et européennes, par grand bloc politique. Survolez une barre pour le détail.</p>
+    <div class="seg zone" role="group" aria-label="Territoire">
+      <button type="button" data-z="agglo" aria-pressed="true">Agglo Seine-Eure</button>
+      <button type="button" data-z="france" aria-pressed="false">France entière</button>
+    </div>
+    <ul class="legende">{BLOCS.map(b => <li><span style={`background:${b.couleur}`}></span>{b.label}</li>)}</ul>
+    <div class="paysage box-rel">
+      {['agglo', 'france'].map((z, k) => (
+        <svg viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`Répartition des voix par bloc, ${z === 'agglo' ? 'agglo' : 'France'}`} data-z={z} hidden={k > 0}>
+          {[0, 0.25, 0.5, 0.75, 1].map(v => <g class="gr"><line x1={PL} x2={PW - 6} y1={PT + v * (PH - PT - PB)} y2={PT + v * (PH - PT - PB)} /><text x={PL - 6} y={PT + v * (PH - PT - PB) + 4} text-anchor="end">{100 - v * 100} %</text></g>)}
+          {paysage(z).map(({ s, x, w, segs }) => (
+            <g class="col" data-nom={s.nom}>
+              {segs.map(g => <rect x={x} y={g.y + 1} width={w} height={Math.max(0, g.h - 2)} rx="2" fill={g.b.couleur} data-b={g.b.label} data-v={dec(g.v * 100)} />)}
+              <text class="xl" x={x + w / 2} y={PH - PB + 18} text-anchor="middle">{s.annee}</text>
+              <text class="xl ty" x={x + w / 2} y={PH - PB + 34} text-anchor="middle">{TYPES[s.type].slice(0, 4)}.</text>
+            </g>
+          ))}
+        </svg>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="loupe"><div class="w">
+    <h2>Un scrutin à la loupe<Source ids={['elections']} /></h2>
+    <div class="loupe-ctl">
+      <label for="sc" class="sm">Scrutin</label>
+      <select id="sc">{groupes.map(([l, list]) => <optgroup label={l}>{list.map(s => <option value={s.id} selected={s.id === defaut}>{s.nom}</option>)}</optgroup>)}</select>
+    </div>
+    <h3 class="t100">Sur 100 électeurs inscrits</h3>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="elec" viewBox="0 0 20 40"><circle cx="10" cy="6" r="5.5"/><path d="M3 14.5C3 12.6 4.6 11 6.5 11h7c1.9 0 3.5 1.6 3.5 3.5V26h-3v13h-8V26H3z"/></symbol>
+    </svg>
+    <div class="cent100"></div>
+    <ul class="legende l100"></ul>
+    <div class="ecart-wrap">
+      <h3>Écart avec la France, en points</h3>
+      <p class="sm mut">Part de chaque bloc dans les suffrages exprimés de l'agglo, moins sa part en France.</p>
+      <div class="ecart"></div>
+    </div>
+    <h3 style="margin-top:28px">Commune par commune</h3>
+    <div class="seg carte-ind" role="group" aria-label="Couleur de la carte">
+      <button type="button" data-v="part" aria-pressed="true">Participation</button>
+      <button type="button" data-v="tete" aria-pressed="false">Bloc en tête</button>
+    </div>
+    <div class="carte-el box-rel">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des communes selon le scrutin choisi">
+        {communes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path d={path(c.geo)} data-code={c.code} /></a>)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <div class="legende-carte sm mut"></div>
+    <script is:inline type="application/json" id="el-data" set:html={JSON.stringify(client)} />
+  </div></section>
+
+  {muni && (
+    <section id="municipales"><div class="w">
+      <h2>Municipales {muni.annee} : une seule liste dans {uneListe.length} communes sur {communes.length}<Source ids={['elections']} /></h2>
+      <p class="mut">Au premier tour du {muni.annee === 2026 ? '15 mars 2026' : muni.annee}, {P(muni.agglo.part)} des inscrits de l'agglo ont voté. Depuis 2026, toutes les communes, même de moins de 1 000 habitants, votent pour des listes complètes et paritaires, sans panachage. Le nombre de listes est compté d'après les résultats publiés.</p>
+      <div class="listes">
+        <div><h3>Plusieurs listes ({plusieurs.length})</h3><ul>{plusieurs.map(x => <li><a href={href(`/communes/${x.c.code}/`)}>{x.c.nom}</a> <span class="mut">{x.n} listes · {P(muni.communes[x.c.code]?.part)}</span></li>)}</ul></div>
+        <div><h3>Une seule liste ({uneListe.length})</h3><ul class="chips">{uneListe.map(x => <li><a href={href(`/communes/${x.c.code}/`)}>{x.c.nom}</a></li>)}</ul></div>
+      </div>
+    </div></section>
+  )}
+
+  <section id="methode"><div class="w">
+    <h2>Comment lire ces chiffres</h2>
+    <ul class="methode">
+      <li>Les résultats viennent du ministère de l'Intérieur, harmonisés par data.gouv.fr au niveau du bureau de vote, puis additionnés par commune. Les cantonales, qui ne concernaient qu'une partie des communes, ne sont pas montrées.</li>
+      <li>Les blocs regroupent les « nuances » attribuées par le ministère à chaque candidat ou liste (par exemple RN et Reconquête en extrême droite, LR et divers droite en droite). Ces étiquettes changent d'une élection à l'autre : le regroupement est une simplification. Les listes sans étiquette des petites communes sont classées en « Divers et listes locales ».</li>
+      <li>Les résultats des communes qui ont fusionné (Clef Vallée d'Eure, Le Val d'Hazey, Les Trois Lacs, Porte-de-Seine, Terres de Bord) sont additionnés sur leur territoire actuel, y compris avant la fusion.</li>
+      <li>Aux municipales, il n'y a pas de comparaison nationale : les listes sont locales.</li>
+    </ul>
+  </div></section>
+  </>
+  )}
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.gr line{stroke:var(--line);stroke-width:1}
+.gr text,.xl text,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.xl .ty,text.ty{font-size:11px}
+.fil svg,.paysage svg{width:100%;height:auto;display:block}
+.paysage svg[hidden]{display:none}
+@media(max-width:700px){.fil,.paysage{overflow-x:auto}.fil svg,.paysage svg{min-width:680px}}
+.com path{fill:none;stroke:var(--mut);stroke-opacity:.22;stroke-width:1}
+.com path.on{stroke:var(--blue);stroke-opacity:1;stroke-width:2.5}
+.fil .fr{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:5 5;opacity:.7}
+.fil .ag{fill:none;stroke:var(--ink);stroke-width:3}
+.fil .hl{fill:none;stroke:var(--blue);stroke-width:3}
+.fil .pts circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.fil .cross{stroke:var(--mut);stroke-width:1;opacity:0}
+.fil .hit{fill:transparent;cursor:crosshair}
+.fil-ctl,.loupe-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
+.leg-fil{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.leg-fil .k{display:inline-block;width:22px;height:0;border-top:3px solid var(--ink);margin-left:6px}
+.leg-fil .k.fr{border-top:2px dashed var(--ink)}
+.leg-fil .k.com{border-top:1px solid var(--mut)}
+.legende{list-style:none;padding:0;margin:14px 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legende :global(li){display:flex;align-items:center;gap:6px}
+.legende :global(span){width:14px;height:14px;border-radius:4px;display:inline-block}
+.zone{margin-top:8px}
+.col rect{cursor:pointer;stroke:transparent;stroke-width:2}
+.col rect:hover{stroke:var(--ink)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:260px;z-index:3}
+:global(.tip b){display:block}
+.t100{margin-top:18px}
+.cent100{display:grid;gap:6px}
+.cent100 :global(.ligne){display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.cent100 :global(.nom){font-weight:700}
+.cent100 :global(.gens){display:flex;flex-wrap:wrap;gap:2px}
+.cent100 :global(svg){width:12px;height:24px}
+.ecart{display:grid;gap:6px;max-width:640px;margin-top:8px}
+.ecart :global(.e){display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:14px}
+.ecart :global(.t){position:relative;height:18px;background:var(--soft);border-radius:4px}
+.ecart :global(.t)::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
+.ecart :global(.t b){position:absolute;top:0;bottom:0;border-radius:4px}
+.ecart :global(.v){text-align:end;font-variant-numeric:tabular-nums}
+.carte-el svg{width:100%;height:auto;display:block}
+.carte-el path{stroke:var(--bg);stroke-width:1.5;cursor:pointer}
+.carte-el path:hover{stroke:var(--ink);stroke-width:3}
+.legende-carte{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+.legende-carte :global(i){display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+.carte-ind{margin:10px 0}
+.listes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-top:16px}
+.listes ul{list-style:none;padding:0;margin:0}
+.listes li{padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
+.listes .chips{display:flex;flex-wrap:wrap;gap:6px}
+.listes .chips li{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:14px}
+.listes a{color:var(--ink);text-decoration:none;font-weight:600}.listes a:hover{color:var(--blue)}
+.methode{max-width:72ch;padding-left:20px}.methode li{margin-bottom:8px}
+@media(max-width:600px){.cent100 :global(.ligne){grid-template-columns:minmax(0,1fr)}.cent100 :global(svg){width:9px;height:18px}.ecart :global(.e){grid-template-columns:minmax(0,7em) minmax(0,1fr) 4em}}
+</style>
+
+<script>
+import { survol } from '../lib/survol.js';
+const pc = v => (v == null ? '–' : (v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
+const place = (tip, box, e) => {
+  const r = box.getBoundingClientRect();
+  let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+  if (x + tip.offsetWidth > r.width) x = e.clientX - r.left - tip.offsetWidth - 14;
+  tip.style.left = Math.max(0, x) + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1;
+};
+
+// ---------- Fil de la participation ----------
+const fd = document.getElementById('fil-data');
+if (fd) {
+  const F = JSON.parse(fd.textContent);
+  const box = document.querySelector('.fil'), svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const cross = svg.querySelector('.cross'), hl = svg.querySelector('.hl'), sel = document.getElementById('fil-c');
+  let code = '';
+  const setC = c => {
+    code = c; hl.setAttribute('d', c ? F.d[c] : '');
+    svg.querySelectorAll('.com path').forEach(p => p.classList.toggle('on', false));
+  };
+  sel.addEventListener('change', () => setC(sel.value));
+  svg.addEventListener('mousemove', e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let i = 0; F.x.forEach(([x], k) => { if (Math.abs(x - p.x) < Math.abs(F.x[i][0] - p.x)) i = k; });
+    const [x, nom, ag, fr] = F.x[i];
+    cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.style.opacity = 1;
+    const nc = code && sel.options[sel.selectedIndex].text;
+    tip.innerHTML = `<b>${nom}</b>Agglo : ${pc(ag)}<br>France : ${pc(fr)}${code ? `<br>${nc} : ${pc(F.c[code][i])}` : ''}`;
+    place(tip, box, e);
+  });
+  svg.addEventListener('mouseleave', () => { tip.style.opacity = 0; cross.style.opacity = 0; });
+}
+
+// ---------- Paysage politique ----------
+const pay = document.querySelector('.paysage');
+if (pay) {
+  const tip = pay.querySelector('.tip');
+  document.querySelectorAll('.zone button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.zone button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    pay.querySelectorAll('svg').forEach(s => s.toggleAttribute('hidden', s.dataset.z !== b.dataset.z));
+  }));
+  pay.addEventListener('mousemove', e => {
+    const r = e.target.closest('rect[data-b]');
+    if (!r) { tip.style.opacity = 0; return; }
+    tip.innerHTML = `<b>${r.closest('.col').dataset.nom}</b>${r.dataset.b} : ${r.dataset.v} %`;
+    place(tip, pay, e);
+  });
+  pay.addEventListener('mouseleave', () => (tip.style.opacity = 0));
+}
+
+// ---------- Un scrutin à la loupe ----------
+const ed = document.getElementById('el-data');
+if (ed) {
+  const D = JSON.parse(ed.textContent);
+  const B = D.blocs, sel = document.getElementById('sc');
+  const cent = document.querySelector('.cent100'), l100 = document.querySelector('.l100');
+  const ecW = document.querySelector('.ecart-wrap'), ec = document.querySelector('.ecart');
+  const carte = document.querySelector('.carte-el'), svg = carte.querySelector('svg'), tip = carte.querySelector('.tip'), legC = document.querySelector('.legende-carte');
+  const ABS = { label: 'Abstention', couleur: 'var(--nb)' }, BN = { label: 'Blancs et nuls', couleur: '#c3c9d0' };
+  const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+  let vue = 'part';
+  survol(svg, 'path');
+
+  // 100 personnages : arrondi par la méthode du plus fort reste.
+  const arrondi = parts => {
+    const n = parts.map(p => Math.floor(p * 100)); let reste = 100 - n.reduce((x, y) => x + y, 0);
+    parts.map((p, i) => [p * 100 - n[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (reste-- > 0) n[i]++; });
+    return n;
+  };
+  const LISTE = { label: 'Ont voté pour une liste', couleur: '#8d96a0' };
+  const categories = avecBlocs => (avecBlocs ? [...B, BN, ABS] : [LISTE, BN, ABS]);
+  const rangee = (nom, t, avecBlocs) => {
+    if (!t?.inscrits) return '';
+    const exp = avecBlocs ? B.map(b => t.blocs[b.id]) : [t.exprimes];
+    const cats = categories(avecBlocs);
+    const n = arrondi([...exp, t.blancsNuls, t.inscrits - t.votants].map(v => v / t.inscrits));
+    let html = '';
+    n.forEach((k, i) => { for (let j = 0; j < k; j++) html += `<svg style="fill:${cats[i].couleur}" aria-hidden="true"><use href="#elec"/></svg>`; });
+    const desc = n.map((k, i) => (k ? `${k} ${cats[i].label.toLowerCase()}` : '')).filter(Boolean).join(', ');
+    return `<div class="ligne"><div class="nom">${nom}</div><div class="gens" role="img" aria-label="${desc}">${html}</div></div>`;
+  };
+
+  const rendre = () => {
+    const s = D.scrutins.find(x => x.id === sel.value);
+    const blocsOk = s.type !== 'muni';
+    const frBlocs = blocsOk && !!s.france?.blocs;
+    cent.innerHTML = rangee('Agglo', s.agglo, blocsOk) + (s.france ? rangee('France', s.france, frBlocs) : '');
+    l100.innerHTML = (blocsOk ? categories(true) : categories(false)).map(c => `<li><span style="background:${c.couleur}"></span>${c.label}</li>`).join('');
+    // Écart avec la France
+    const fr = s.france?.blocs;
+    ecW.hidden = !(blocsOk && fr && s.france.exprimes);
+    if (!ecW.hidden) {
+      const rows = B.map(b => ({ b, d: (s.agglo.blocs[b.id] / s.agglo.exprimes - fr[b.id] / s.france.exprimes) * 100 })).filter(r => s.agglo.blocs[r.b.id] || fr[r.b.id]);
+      const m = Math.max(5, ...rows.map(r => Math.abs(r.d)));
+      ec.innerHTML = rows.map(r => {
+        const w = (Math.abs(r.d) / m) * 50, l = r.d >= 0 ? 50 : 50 - w;
+        return `<div class="e"><span>${r.b.label}</span><div class="t"><b style="left:${l}%;width:${w}%;background:${r.b.couleur}"></b></div><span class="v">${r.d >= 0 ? '+' : '−'}${Math.abs(r.d).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} pt</span></div>`;
+      }).join('');
+    }
+    // Carte
+    const cs = s.communes, vals = Object.values(cs).map(c => c.part).filter(v => v != null).sort((a, b) => a - b);
+    const lo = vals[0], hi = vals.at(-1);
+    const couleurPart = v => SEQ[Math.min(SEQ.length - 1, Math.floor(((v - lo) / (hi - lo || 1)) * SEQ.length))];
+    const tete = c => (c?.blocs ? B.reduce((a, b) => (c.blocs[b.id] > c.blocs[a.id] ? b : a), B[0]) : null);
+    const vueT = vue === 'tete' && blocsOk;
+    document.querySelector('.carte-ind [data-v="tete"]').disabled = !blocsOk;
+    if (!blocsOk && vue === 'tete') { vue = 'part'; document.querySelectorAll('.carte-ind button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === 'part'))); }
+    svg.querySelectorAll('path[data-code]').forEach(p => {
+      const c = cs[p.dataset.code];
+      p.setAttribute('fill', !c ? 'var(--nb)' : vueT ? tete(c).couleur : couleurPart(c.part));
+    });
+    if (vueT) {
+      const presents = new Set(Object.values(cs).map(c => tete(c).id));
+      legC.innerHTML = B.filter(b => presents.has(b.id)).map(b => `<span><i style="background:${b.couleur}"></i>${b.label}</span>`).join('');
+    } else legC.innerHTML = `<span>Participation : ${pc(lo)}</span>${SEQ.map(c => `<i style="background:${c};margin:0"></i>`).join('')}<span>${pc(hi)}</span><span>· Agglo : ${pc(s.agglo.part)}</span>`;
+    svg._s = s;
+  };
+  svg.addEventListener('mousemove', e => {
+    const p = e.target.closest('path[data-code]'), s = svg._s;
+    if (!p || !s) { tip.style.opacity = 0; return; }
+    const c = s.communes[p.dataset.code];
+    let h = `<b>${D.noms[p.dataset.code]}</b>`;
+    if (!c) h += 'Pas de résultat pour ce scrutin';
+    else {
+      h += `Participation : ${pc(c.part)} (${c.inscrits.toLocaleString('fr-FR')} inscrits, ${c.bureaux} bureau${c.bureaux > 1 ? 'x' : ''})`;
+      if (s.type !== 'muni' && c.exprimes) h += '<br>' + B.filter(b => c.blocs[b.id]).sort((a, b) => c.blocs[b.id] - c.blocs[a.id]).map(b => `${b.label} : ${pc(c.blocs[b.id] / c.exprimes)}`).join('<br>');
+      else if (s.type === 'muni') h += `<br>${c.listes} liste${c.listes > 1 ? 's' : ''}`;
+    }
+    tip.innerHTML = h; place(tip, carte, e);
+  });
+  svg.addEventListener('mouseleave', () => (tip.style.opacity = 0));
+  document.querySelectorAll('.carte-ind button').forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    vue = b.dataset.v;
+    document.querySelectorAll('.carte-ind button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    rendre();
+  }));
+  sel.addEventListener('change', rendre);
+  rendre();
+}
+</script>

@@ -8,12 +8,13 @@ const ICONES = {
   population: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11Zm-6 8.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16.5 5a3 3 0 0 1 0 6m1.5 3.2c1.9.7 3 2.2 3 5.3',
   immobilier: 'M3 20.5h18M5 20.5V10l7-5.5 7 5.5v10.5M10 20.5v-5.5h4v5.5',
   transports: 'M6 4.5h12a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM4 11h16M7 18v2.5M17 18v2.5M8 14.5h.01M16 14.5h.01',
+  elections: 'M4 20.5h16M6 20.5V11h12v9.5M9 11V4.5h6V11M10.5 7.5l1 1 2-2',
   communes: 'M4 6h16M4 12h16M4 18h16',
   sources: 'M12 11v5.5M12 7.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
 };
-const THEMES = [['/', 'Vue d\'ensemble', 'accueil'], ['/population/', 'Population', 'population'], ['/immobilier/', 'Immobilier', 'immobilier'], ['/transports/', 'Transports', 'transports']];
+const THEMES = [['/', 'Vue d\'ensemble', 'accueil'], ['/population/', 'Population', 'population'], ['/immobilier/', 'Immobilier', 'immobilier'], ['/transports/', 'Transports', 'transports'], ['/elections/', 'Élections', 'elections']];
 const OUTILS = [['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
-const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité." } = Astro.props;
+const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections." } = Astro.props;
 ---
 <!DOCTYPE html>
 <html lang="fr">
@@ -43,7 +44,7 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       <footer><div class="w">
         <p><b>Seine-Eure en données</b> rassemble des données publiques sur l'Agglomération Seine-Eure. Site indépendant et non officiel, sans lien avec l'Agglomération Seine-Eure.</p>
         <p>Données sous Licence Ouverte 2.0 sauf mention contraire. Dernière mise à jour des données : {data.meta.genere}. <a href={href('/sources/')}>Voir les sources</a>.</p>
-        <p>© 2026 Julien Vey · Données : INSEE, DVF (DGFiP), SEMO / Atoumod, IGN · Code sous <a href="https://github.com/julienvey/seine-eure-data/blob/main/LICENSE">licence MIT</a> sur <a href="https://github.com/julienvey/seine-eure-data">GitHub</a></p>
+        <p>© 2026 Julien Vey · Données : INSEE, DVF (DGFiP), SEMO / Atoumod, IGN, ministère de l'Intérieur · Code sous <a href="https://github.com/julienvey/seine-eure-data/blob/main/LICENSE">licence MIT</a> sur <a href="https://github.com/julienvey/seine-eure-data">GitHub</a></p>
       </div></footer>
     </div>
   </div>
