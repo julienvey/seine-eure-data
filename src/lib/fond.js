@@ -42,6 +42,7 @@ export function fondDeCarte(root, svg, P) {
 
   const xDeLon = lon => (lon * P.k - P.x0 + P.pad) * P.sc, yDeLat = lat => (P.y1 + P.pad - lat) * P.sc;
   let actuel = 'simple', tuiles = new Map(), minuteur = 0, voulu = new Set();
+  const echecs = new Map();
   const nettoyer = () => { for (const [cle, im] of tuiles) if (!voulu.has(cle)) { im.remove(); tuiles.delete(cle); } };
 
   const vue = () => {
@@ -78,7 +79,17 @@ export function fondDeCarte(root, svg, P) {
         // légèrement différente, jusqu'à 3 fois.
         const url = urlTuile(c, zz, x, y);
         let essais = 0, fait = false, chrono = 0;
-        const fini = ok => { if (fait) return; fait = true; clearTimeout(chrono); im.style.opacity = ok ? '1' : '0'; if (--attente <= 0) nettoyer(); };
+        const fini = ok => {
+          if (fait) return; fait = true; clearTimeout(chrono);
+          im.style.opacity = ok ? '1' : '0';
+          if (!ok) {
+            // Tuile abandonnée : on la retire pour qu'elle soit redemandée plus tard, avec un délai croissant
+            im.remove(); tuiles.delete(cle);
+            const n = (echecs.get(cle) || 0) + 1; echecs.set(cle, n);
+            if (n <= 5) setTimeout(planifier, 2500 * n);
+          }
+          if (--attente <= 0) nettoyer();
+        };
         const relancer = () => {
           clearTimeout(chrono);
           if (fait || !im.isConnected) return;
