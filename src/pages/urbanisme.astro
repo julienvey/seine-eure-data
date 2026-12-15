@@ -68,13 +68,13 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
   </div>
 
   <section id="carte"><div class="w">
-    <h2>Le zonage de l'agglo en cases de {fmt(125)} m<Source ids={['urbanisme']} /></h2>
-    <p class="mut">Chaque case est une zone de 125 m de côté, colorée selon le classement qui domine. Les petites zones à urbaniser, qui sont la clé du futur de l'agglo, sont mises en avant : une case est « à urbaniser » dès qu'elles en couvrent une part significative. Survolez une commune pour voir sa répartition.</p>
+    <h2>Le zonage de l'agglo, zone par zone<Source ids={['urbanisme']} /></h2>
+    <p class="mut">Chaque zone est tracée selon son contour exact dans le plan local d'urbanisme, colorée selon son classement. Les zones à urbaniser, qui sont la clé du futur de l'agglo, sont peintes au premier plan. Survolez une commune pour voir sa répartition.</p>
     <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du zonage des plans locaux d'urbanisme de l'agglomération">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
-        <g class="cases">{carte.map((c, k) => <path class={`k-${c.id}`} d={c.d} style={`--c:${c.couleur}`} />)}</g>
+        <g class="cases">{carte.map(c => <path class={`k-${c.id}`} d={path(c.polygones)} style={`--c:${c.couleur}`} />)}</g>
         <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-cible={c.code} data-doc={c.doc} d={c.d} data-tip={c.tip} /></a>)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
@@ -96,7 +96,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
     <ul class="leg leg-docs" data-m="docs" hidden>
       {Object.values(DOCS).map(d => <li><i style={`background:${d.couleur}`}></i>{d.label}</li>)}
     </ul>
-    <p class="sm mut">{nbA} communes dépendent du PLUiH, {nbB} du PLUi valant SCoT du secteur de Gaillon, 2 d'un plan communal (Mandeville, La Saussaye). La Harengère n'a qu'une carte communale, absente du Géoportail : elle n'est pas colorée. Zonages en vigueur au {releve.split('-').reverse().join('/')} ; les cases de bordure et les cours d'eau non zonés ne sont pas comptés.</p>
+    <p class="sm mut">{nbA} communes dépendent du PLUiH, {nbB} du PLUi valant SCoT du secteur de Gaillon, 2 d'un plan communal (Mandeville, La Saussaye). La Harengère n'a qu'une carte communale, absente du Géoportail : elle n'est pas colorée. Zonages en vigueur au {releve.split('-').reverse().join('/')}  ; les cours d'eau et quelques bordures non zonés ne sont pas comptés.</p>
   </div></section>
 
   <section id="communes"><div class="w">
@@ -195,7 +195,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
   <section id="methode"><div class="w">
     <h2>D'où viennent ces chiffres</h2>
     <ul class="sm mut notes">
-      <li>Les zonages sont les données officielles publiées par chaque collectivité sur le Géoportail de l'Urbanisme (IGN). Ils ont été lus par l'API Carto, puis rasterisés sur une grille de 25 m pour compter les surfaces dans chaque commune : les hectares sont exacts à quelques pour cent près, et rapportés à la surface officielle de la commune. Les cours d'eau et quelques bordures non zonés sont exclus, les pourcentages se lisent donc « du territoire zoné ».</li>
+      <li>Les zonages sont les données officielles publiées par chaque collectivité sur le Géoportail de l'Urbanisme (IGN). Ils ont été lus par l'API Carto, puis découpés commune par commune : les hectares sont ceux des contours officiels (tracé simplifié à 6 m pour l'affichage). Les cours d'eau et quelques bordures non zonés sont exclus, les pourcentages se lisent donc « du territoire zoné ».</li>
       <li>Une zone U n'est pas forcément construite : elle peut contenir des jardins, des dents creuses et des parcelles libres. Inversement, une zone AU n'est pas encore bâtie, mais le plan ne garantit pas qu'elle le sera ni quand.</li>
       <li>Les hectares « à urbaniser » du Géoportail ({ha(haAu)}) ne sont pas ceux comptés dans les rapports de présentation, qui retranchent par exemple les terrains déjà aménagés ou gelés par un projet autoroutier.</li>
       <li>Les objectifs de logements viennent du programme d'orientations et d'actions du PLUiH (tableau par commune, 2020-2026). Ils sont valables pour les {logements.length} communes de l'ex-agglo seulement : le PLUi valant SCoT ne fournit pas de tableau équivalent. Les catégories (pôle urbain, pôle d'équilibre, village) sont celles du plan.</li>
