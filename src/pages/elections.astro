@@ -293,6 +293,7 @@ import { segment } from '../lib/segments.js';
 import { sw } from '../lib/tip.js';
 const pc = v => (v == null ? '–' : (v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
 const place = (tip, box, e) => {
+  tip.style.left = '0px';
   const r = box.getBoundingClientRect();
   let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
   if (x + tip.offsetWidth > r.width) x = e.clientX - r.left - tip.offsetWidth - 14;

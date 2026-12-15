@@ -6,7 +6,8 @@ import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { communes } from '../lib/data.js';
 import { communeDe } from '../lib/zone.js';
-import { bassinDe, BASSINS, STATUTS, ZONES, ZONES_PAR_PLAN, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station } from '../lib/inondation.js';
+import { crueParCode } from '../lib/inondation.js';
+import { bassinDe, BASSINS, STATUTS, ZONES, ZONES_PAR_PLAN, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station, CRUES, CRUE_POLYGONES, crueLignes, crueTotal, nappeParCode, nappeTotal, NAPPES, NAPPE_BLOCS, nappeLignes, releveCrue, releveNappe } from '../lib/inondation.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const quand = d => `${MOIS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -47,6 +48,10 @@ const tipCommune = l => {
   if (l.z.pExp >= 5) b.push(`${sw(ZONES[0].couleur)}${fmt(l.z.p03)} habitants en zone d'interdiction<br>${sw(ZONES[1].couleur)}${fmt(l.z.p02)} en zone sous conditions · ${pc(l.z.part)} de la commune`);
   if (l.tri) b.push('Dans le territoire à risque important de Rouen-Louviers');
   if (l.nappe) b.push('Remontées de nappe possibles');
+  const nn = nappeParCode[l.code];
+  if (nn && nn.pdeb + nn.pcave >= 5) b.push(`${sw(NAPPES[0].couleur)}${fmt(nn.pdeb)} habitants en zone de débordement de nappe<br>${sw(NAPPES[1].couleur)}${fmt(nn.pcave)} en zone d'inondation de cave`);
+  const cc = crueParCode[l.code];
+  if (cc && cc.p_extreme >= 5) b.push(`<b>Si la crue est extrême : ${fmt(cc.p_extreme)} habitants concernés</b><br><small>${fmt(cc.p_frequent)} en crue fréquente, ${fmt(cc.p_moyen)} en crue moyenne</small>`);
   if (l.ev.length) {
     const ev = [...l.ev].sort((a, c) => c[0].localeCompare(a[0]));
     b.push(`<b>${l.n} arrêté${l.n > 1 ? 's' : ''} de catastrophe naturelle</b>`);
@@ -60,12 +65,22 @@ const zoneChemins = ZONES_PAR_PLAN.flatMap(z => z.polygones.map(poly => {
   const c = communeDe(poly), b = bassinDe(z.plan), zz = ZONES.find(q => q.id === z.id);
   return { ...z, code: c?.code, d: path([poly]), tip: `${c ? `<b>${c.nom}</b><br>` : ''}${sw(zz.couleur)}<b>${zz.court}</b><br><small>${zz.detail}</small><br>${sw(b.couleur)}${b.ppr}` };
 })).sort((a, b) => b.id.localeCompare(a.id));
+const crueChemins = [...CRUE_POLYGONES].reverse().flatMap(z => z.polygones.map(poly => {
+  const c = communeDe(poly), cr = CRUES.find(q => q.id === z.id);
+  return { id: z.id, code: c?.code, d: path([poly]), tip: `${c ? `<b>${c.nom}</b><br>` : ''}${sw(cr.couleur)}<b>${cr.label}</b><br><small>${cr.detail}</small>` };
+}));
+const nappeChemins = NAPPE_BLOCS.map(z => {
+  const c = communes.find(q => q.code === z.code), n = NAPPES.find(q => q.id === z.id);
+  return { id: z.id, d: path([z.poly]), tip: `<b>${c.nom}</b><br>${sw(n.couleur)}<b>${n.label}</b><br><small>${n.detail}</small>` };
+});
 const cmunes = communes.map(c => {
   const l = parCode[c.code];
   return { code: c.code, nom: c.nom, d: path(c.geo), statut: l.statut, bassin: l.ppr[0]?.bassin.id || 'aucun', tr: tranche(l.n), tip: tipCommune(l) };
 });
 const MODES = [
   { id: 'zones', label: 'Zones inondables' },
+  { id: 'crue', label: 'Cartes de crue' },
+  { id: 'nappe', label: 'Remontées de nappe' },
   { id: 'statut', label: 'Plans de prévention' },
   { id: 'bassin', label: 'Les cours d’eau' },
   { id: 'histoire', label: 'Catastrophes passées' },
@@ -78,6 +93,7 @@ const ORD_H = {
   part: Object.fromEntries([...expo].sort((a, b) => b.z.part - a.z.part).map((l, i) => [l.code, i])),
 };
 const hMaxN = Math.max(...expo.map(l => l.z.pExp)), hMaxP = Math.max(...expo.map(l => l.z.part));
+const crueMaxP = Math.max(...crueLignes.map(c => c.pe)), nappeMaxP = Math.max(...nappeLignes.map(c => c.pdeb + c.pcave));
 const top3 = [...expo].sort((a, b) => b.z.pExp - a.z.pExp).slice(0, 3);
 const tipHab = l => `<b>${l.nom}</b> · ${fmt(l.z.p)} habitants<br>${sw(ZONES[0].couleur)}${fmt(l.z.p03)} en zone d'interdiction<br>${sw(ZONES[1].couleur)}${fmt(l.z.p02)} en zone sous conditions<br><small>${pc(l.z.part)} de la commune · ${fmt(l.z.ha03 + l.z.ha02)} ha de zone réglementée</small>`;
 
@@ -147,12 +163,14 @@ const dfr = s => s.split('-').reverse().join('/');
 
   <section id="carte"><div class="w">
     <h2>Quelles communes sont exposées<Source ids={['georisques']} /></h2>
-    <p class="mut">Quatre façons de lire la même carte. Les deux premières dessinent les zones réglementées des six plans de prévention, au tracé de la parcelle : zoomez jusqu'à votre rue. Les deux autres colorent la commune entière, parce que l'information est communale : son statut, et le nombre d'arrêtés de catastrophe naturelle obtenus. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
+    <p class="mut">Six façons de lire la même carte. La première dessine les zones réglementées des six plans de prévention, au tracé de la parcelle : zoomez jusqu'à votre rue. Les cartes de crue montrent ce que l'eau recouvrirait selon trois scénarios (fréquent, moyen, extrême) autour de la Seine et de l'Eure, et les remontées de nappe les secteurs où l'eau souterraine peut affleurer. « Les cours d'eau » reprend les zones des plans par vallée. Les deux dernières vues colorent la commune entière, parce que l'information est communale : son statut, et le nombre d'arrêtés de catastrophe naturelle obtenus. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
     <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du risque inondation par commune">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
         <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} d={c.d} data-tip={c.tip} /></a>)}</g>
+        <g class="nappe">{nappeChemins.map(z => <path class={`n-${z.id}`} d={z.d} data-tip={z.tip} />)}</g>
+        <g class="crue">{crueChemins.map(z => <path class={`c-${z.id}`} d={z.d} data-tip={z.tip} />)}</g>
         <g class="zones">{zoneChemins.map(z => z.code ? <a href={href(`/communes/${z.code}/`)} aria-label={z.tip.replace(/<[^>]+>/g, ' ')}><path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} /></a> : <path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} />)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
@@ -164,10 +182,14 @@ const dfr = s => s.split('-').reverse().join('/');
       <div class="tip" aria-hidden="true"></div>
     </div>
     <ul class="leg" data-m="zones">{ZONES.map(z => <li data-tip={`${sw(z.couleur)}<b>${z.label}</b><br><small>${z.detail}</small>`}><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
+    <ul class="leg" data-m="crue" hidden>{[...CRUES].reverse().map(z => <li data-tip={`${sw(z.couleur)}<b>${z.label}</b><br><small>${z.detail}</small>`}><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
+    <ul class="leg" data-m="nappe" hidden>{NAPPES.map(z => <li data-tip={`${sw(z.couleur)}<b>${z.label}</b><br><small>${z.detail}</small>`}><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
     <ul class="leg" data-m="statut" hidden>{STATUTS.map(s => <li><i style={`background:${s.couleur}`}></i>{s.label} · {nb(l => l.statut === s.id)}</li>)}</ul>
     <ul class="leg" data-m="bassin" hidden>{plans.map(b => <li><i style={`background:${b.couleur}`}></i>{b.nom} · {b.communes.length} communes</li>)}</ul>
     <ul class="leg" data-m="histoire" hidden>{TRANCHES.map((t, i) => <li><i style={`background:${t.couleur};box-shadow:inset 0 0 0 1px var(--line)`}></i>{t.label} · {nb(l => (l.n === 0 ? 0 : l.n <= 2 ? 1 : l.n <= 4 ? 2 : l.n <= 6 ? 3 : 4) === i)}</li>)}</ul>
-    <p class="sm mut">Zones : plans de prévention approuvés (DDTM de l'Eure), relevés le {dfr(releveZones)}, simplifiés à 6 m ; la zone jaune, hors aléa, n'est pas tracée, et les cours d'eau eux-mêmes ne sont pas zonés (ils restent en blanc). Dans les vues « Plans de prévention » et « Catastrophes passées », la commune est colorée en entier. {multi.length} communes sont dans deux plans ({multi.map(l => l.nom).join(', ')}) : la carte montre le premier. {nAucun} communes n'ont aucun risque d'inondation recensé. Données Géorisques relevées le {dfr(releve)}.</p>
+    <p class="sm mut" data-m="crue" hidden>Cartes de crue : surfaces inondables du territoire à risque important de Rouen-Louviers-Austreberthe (directive inondation, rapportage 2020), simplifiées à 8 m. Elles ne couvrent que la Seine et l'aval de l'Eure ; l'Iton, l'Andelle et le haut de l'Eure n'y sont pas cartographiés. Les trois scénarios sont emboîtés : la crue extrême recouvre aussi les zones des deux autres. Sans les digues, ces cartes montrent où l'eau irait, pas quand.</p>
+    <p class="sm mut" data-m="nappe" hidden>Remontées de nappe : carte de sensibilité du BRGM, en cellules d'environ 250 m ; elle indique où la nappe est assez haute pour poser problème en période de très hautes eaux, pas un niveau mesuré cette année. Pour une adresse précise, consultez Géorisques.</p>
+    <p class="sm mut" data-m="zones statut bassin histoire">Zones : plans de prévention approuvés (DDTM de l'Eure), relevés le {dfr(releveZones)}, simplifiés à 6 m ; la zone jaune, hors aléa, n'est pas tracée, et les cours d'eau eux-mêmes ne sont pas zonés (ils restent en blanc). Dans les vues « Plans de prévention » et « Catastrophes passées », la commune est colorée en entier. {multi.length} communes sont dans deux plans ({multi.map(l => l.nom).join(', ')}) : la carte montre le premier. {nAucun} communes n'ont aucun risque d'inondation recensé. Données Géorisques relevées le {dfr(releve)}.</p>
   </div></section>
 
   <section id="habitants"><div class="w">
@@ -192,6 +214,44 @@ const dfr = s => s.split('-').reverse().join('/');
     </div>
     <ul class="leg">{ZONES.map(z => <li><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
     <p class="sm mut">Estimation : chaque carreau de 200 m compte pour la part de sa surface recouverte par la zone, ce qui suppose les habitants répartis régulièrement dans le carreau. {expo.length} communes ont au moins 20 habitants en zone réglementée. Population du millésime 2021 des revenus fiscaux, qui diffère un peu de la population légale.</p>
+  </div></section>
+
+  <section id="crues"><div class="w">
+    <h2>Et si la crue était plus forte<Source ids={['tri']} /></h2>
+    <p class="mut">Les plans de prévention fixent des règles à partir d'une crue de référence. Les cartes du territoire à risque important de Rouen-Louviers-Austreberthe vont plus loin avec trois scénarios : une crue fréquente (environ 1 chance sur 10 chaque année), une crue moyenne (1 sur 100) et une crue extrême (1 sur 1 000). Pour l'extrême, on estime que {fmt(Math.round(crueTotal.pe / 100) * 100)} habitants de l'agglo seraient concernés, contre {fmt(Math.round(crueTotal.pm / 100) * 100)} pour la crue moyenne et {fmt(Math.round(crueTotal.pf / 100) * 100)} pour la fréquente. Ces cartes ne couvrent que la Seine et l'aval de l'Eure, et seules {crueLignes.length} communes y ont au moins 20 habitants touchés.</p>
+    <div class="cr box-rel">
+      <div class="hb-liste">
+        {crueLignes.sort((a, b) => b.pe - a.pe).map(c => (
+          <div class="hb-row" data-cible={c.code} data-tip={`<b>${c.nom}</b> · ${fmt(c.p)} habitants<br>${sw(CRUES[2].couleur)}${fmt(c.pf)} en crue fréquente<br>${sw(CRUES[1].couleur)}${fmt(c.pm)} en crue moyenne<br>${sw(CRUES[0].couleur)}${fmt(c.pe)} en crue extrême<br><small>${fmt(c.he)} ha inondés en crue extrême, sur ${fmt(c.ha)} ha</small>`}>
+            <a class="n" href={href(`/communes/${c.code}/`)}>{c.nom}</a>
+            <span class="t cr-t"><b style={`width:${(c.pe / crueMaxP) * 100}%;background:${CRUES[0].couleur}`}></b><b style={`width:${(c.pm / crueMaxP) * 100}%;background:${CRUES[1].couleur}`}></b><b style={`width:${(c.pf / crueMaxP) * 100}%;background:${CRUES[2].couleur}`}></b></span>
+            <span class="v">{fmt(c.pe)}</span>
+          </div>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{[...CRUES].reverse().map(z => <li><i style={`background:${z.couleur}`}></i>{z.court}</li>)}</ul>
+    <p class="sm mut">Habitants concernés par une crue extrême (la barre claire englobe les deux autres). Estimation au prorata de la surface des carreaux de 200 m recouverte par la crue, relevée le {dfr(releveCrue)}. Les cartes montrent l'eau sans tenir compte d'un éventuel effet des digues, et une zone inondable n'est pas une zone où chaque logement est touché : hauteur d'eau et vitesse varient beaucoup d'un point à l'autre.</p>
+  </div></section>
+
+  <section id="nappes"><div class="w">
+    <h2>Quand c'est la nappe qui monte<Source ids={['nappe']} /></h2>
+    <p class="mut">Dans la vallée, l'eau peut aussi venir du sol : après un hiver très pluvieux, la nappe de la craie monte et peut affleurer ou envahir les caves, sans que la rivière déborde. D'après la carte de sensibilité du BRGM, on estime que {fmt(Math.round(nappeTotal.pdeb / 100) * 100)} habitants ({pc((nappeTotal.pdeb / nappeTotal.p) * 100)}) vivent dans une zone où la nappe peut déborder, et {fmt(Math.round(nappeTotal.pcave / 100) * 100)} de plus ({pc((nappeTotal.pcave / nappeTotal.p) * 100)}) dans une zone où seules les caves risquent d'être inondées. Cela concerne surtout les fonds de vallée, sur une zone bien plus large que celle des plans de prévention.</p>
+    <div class="cr box-rel">
+      <div class="hb-liste">
+        {nappeLignes.sort((a, b) => b.pdeb + b.pcave - (a.pdeb + a.pcave)).slice(0, 15).map(c => (
+          <div class="hb-row" data-cible={c.code} data-tip={`<b>${c.nom}</b> · ${fmt(c.p)} habitants<br>${sw(NAPPES[0].couleur)}${fmt(c.pdeb)} en zone de débordement de nappe<br>${sw(NAPPES[1].couleur)}${fmt(c.pcave)} en zone d'inondation de cave`}>
+            <a class="n" href={href(`/communes/${c.code}/`)}>{c.nom}</a>
+            <span class="t"><b style={`width:${(c.pdeb / nappeMaxP) * 100}%;background:${NAPPES[0].couleur}`}></b><b style={`width:${(c.pcave / nappeMaxP) * 100}%;background:${NAPPES[1].couleur}`}></b></span>
+            <span class="v">{fmt(c.pdeb + c.pcave)}</span>
+          </div>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{NAPPES.map(z => <li><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
+    <p class="sm mut">Les 15 communes les plus concernées en nombre d'habitants. La carte du BRGM est calculée en cellules d'environ 250 m : elle sert à repérer les secteurs sensibles, pas à dire si une maison précise est touchée, et elle ne mesure pas la nappe cette année. Population : carreaux INSEE de 200 m, classe de la carte au centre du carreau. Relevé le {dfr(releveNappe)}.</p>
   </div></section>
 
   <section id="chronologie"><div class="w">
@@ -286,7 +346,7 @@ const dfr = s => s.split('-').reverse().join('/');
       <li>Statut, plans de prévention, atlas et territoire à risque important : base GASPAR du ministère de la Transition écologique, via l'API Géorisques, relevée le {dfr(releve)}. « Risque reconnu sans plan » veut dire que la commune figure dans la liste officielle des communes à risque d'inondation (arrêté du préfet) sans PPRI approuvé ; ce n'est pas une absence de protection, certaines n'ont qu'un atlas des zones inondables ou une cartographie d'information.</li>
       <li>Les arrêtés de catastrophe naturelle sont ceux publiés au Journal officiel pour « inondations et/ou coulées de boue » ou « inondations, remontée de nappe ». Les arrêtés de fin décembre 1999 sont ceux des grandes tempêtes, qui ont touché presque tout le pays. Une même catastrophe peut donner plusieurs arrêtés pour une commune : le nombre ne mesure donc pas le nombre d'inondations différentes. Les arrêtés « mouvement de terrain » ne sont pas comptés.</li>
       <li>Débits et hauteurs : Hub'Eau (API Hydrométrie), station de Louviers sur l'Eure, maximum des relevés mensuels de chaque année. Les stations de la Seine à Pont-de-l'Arche et à Poses sont récentes (depuis 2013 et 2018) : trop courtes pour cette comparaison.</li>
-      <li>Zones inondables : zones réglementées des six PPRI, publiées par la DDTM de l'Eure sur data.gouv.fr (précision de la parcelle, simplifiées à 6 m ici). Ce sont des zones réglementaires, pas des cartes de crue : elles combinent l'aléa (la crue de référence) et les enjeux, et ne montrent pas ce qui serait inondé par une crue exceptionnelle plus forte ni les remontées de nappe ou le ruissellement. Les plans de l'Eure aval et de la boucle de Poses sont en cours de révision : les zones pourront changer. Les cartes du territoire à risque important de Rouen-Louviers (trois scénarios de crue) ne sont pas reprises.</li>
+      <li>Zones inondables : zones réglementées des six PPRI, publiées par la DDTM de l'Eure sur data.gouv.fr (précision de la parcelle, simplifiées à 6 m ici). Ce sont des zones réglementaires, pas des cartes de crue : elles combinent l'aléa (la crue de référence) et les enjeux, et ne montrent pas ce qui serait inondé par une crue exceptionnelle plus forte ni les remontées de nappe ou le ruissellement. Les plans de l'Eure aval et de la boucle de Poses sont en cours de révision : les zones pourront changer. Les cartes de crue du territoire à risque important de Rouen-Louviers-Austreberthe (trois scénarios) et la carte des remontées de nappe sont présentées à part, dans les vues « Cartes de crue » et « Remontées de nappe ».</li>
       <li>Habitants en zone : estimation avec les carreaux INSEE de 200 m, au prorata de la surface recouverte ; l'ordre de grandeur est fiable, pas le chiffre exact d'une petite commune.</li>
       <li>Les Trois Lacs (commune nouvelle de 2016) n'a pas d'entrée dans la base GASPAR : elle est classée « aucun risque recensé », ce qui peut ne pas refléter les risques de ses anciennes communes.</li>
     </ul>
@@ -308,6 +368,23 @@ const dfr = s => s.split('-').reverse().join('/');
 .ca svg{width:100%;height:100%;display:block;cursor:grab}
 @media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
 .fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.nappe{display:none}
+.ca[data-mode=nappe] .nappe{display:block}
+.nappe path{stroke:none}
+.nappe path.n-deb{fill:#0b5f8c}
+.nappe path.n-cave{fill:#7dc3e1}
+.nappe path.survol,.crue path.survol{stroke:var(--ink);stroke-width:2px;vector-effect:non-scaling-stroke}
+.crue{display:none}
+.ca[data-mode=crue] .crue{display:block}
+.crue path{stroke:none}
+.crue path.c-extreme{fill:#cfe3f5}
+.crue path.c-moyen{fill:#6fa8dc}
+.crue path.c-frequent{fill:#1b5ea8}
+.ca[data-mode=crue] .cm-g,.ca[data-mode=nappe] .cm-g{pointer-events:none}
+.ca[data-mode=crue] .cm,.ca[data-mode=nappe] .cm{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
+.ca[data-mode=nappe] .cm{fill-opacity:0}
+.ca[data-mode=crue] .cm:hover{stroke:var(--ink)}
+.ca[data-mode=nappe] .cm:hover,.ca[data-mode=nappe] .cm.survol{stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
 .zones{pointer-events:none}
 .ca[data-mode=zones] .zones,.ca[data-mode=bassin] .zones{pointer-events:auto}
 .ca[data-mode=zones] .cm-g,.ca[data-mode=bassin] .cm-g{pointer-events:none}
@@ -324,7 +401,7 @@ const dfr = s => s.split('-').reverse().join('/');
 .zones path.p-poses{--p:#d9822b}
 .zones path.p-seine-eure{--p:#c8503c}
 .zones path.p-andelle{--p:#7d9a2e}
-.ca[data-mode=statut] .zones,.ca[data-mode=histoire] .zones{display:none}
+.ca[data-mode=statut] .zones,.ca[data-mode=histoire] .zones,.ca[data-mode=crue] .zones,.ca[data-mode=nappe] .zones{display:none}
 .ca[data-mode=zones].fond-on svg path.cm,.ca[data-mode=bassin].fond-on svg path.cm{fill-opacity:0!important}
 .ca[data-mode=zones].fond-on svg g.zones path,.ca[data-mode=bassin].fond-on svg g.zones path{fill-opacity:.6!important}
 .ca[data-mode=zones] .cm{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
@@ -370,6 +447,8 @@ const dfr = s => s.split('-').reverse().join('/');
 .hb-row .n:hover{text-decoration:underline}
 .hb-row .t{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--soft)}
 .hb-row .t b{display:block;height:100%}
+.cr-t{position:relative}
+.cr-t b{position:absolute;left:0;top:0}
 .hb-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .hb[data-mode=nombre] .t-p,.hb[data-mode=nombre] .v-p,.hb[data-mode=part] .t-n,.hb[data-mode=part] .v-n{display:none}
 .co-liste{display:flex;flex-direction:column;max-width:900px;margin-top:12px}
@@ -396,31 +475,19 @@ const dfr = s => s.split('-').reverse().join('/');
 </style>
 
 <script>
+import { infobulles } from '../lib/infobulle.js';
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
 
-for (const box of document.querySelectorAll('.box-rel')) {
-  const tip = box.querySelector(':scope > .tip');
-  if (!tip) continue;
-  const montre = (el, e) => {
-    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
-    const r = box.getBoundingClientRect();
-    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
-    const w = tip.offsetWidth;
-    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
-    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
-  };
-  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
-  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
-}
+infobulles();
 
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
-survol(ca.querySelector('svg'), '.cm, .zones path');
+survol(ca.querySelector('svg'), '.cm, .zones path, .crue path, .nappe path');
 segment(document.querySelector('.ca-mode'), v => {
   ca.dataset.mode = v;
-  document.querySelectorAll('.leg[data-m]').forEach(l => { l.hidden = l.dataset.m !== v; });
+  document.querySelectorAll('[data-m]').forEach(l => { l.hidden = !l.dataset.m.split(' ').includes(v); });
 });
 
 const hb = document.querySelector('.hb');

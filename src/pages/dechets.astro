@@ -336,23 +336,11 @@ const maxC = Math.max(...compare.map(c => c[1]));
 </style>
 
 <script>
+import { infobulles } from '../lib/infobulle.js';
 import { segment } from '../lib/segments.js';
 
 // Infobulles communes : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
-for (const box of document.querySelectorAll('.box-rel')) {
-  const tip = box.querySelector(':scope > .tip');
-  if (!tip) continue;
-  const montre = (el, e) => {
-    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
-    const r = box.getBoundingClientRect();
-    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
-    const w = tip.offsetWidth;
-    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
-    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
-  };
-  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
-  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
-}
+infobulles();
 
 // Poubelle : choix de l'année et mise en avant d'une famille.
 const svg = document.querySelector('.pb svg');
