@@ -4,8 +4,8 @@ import raw from '../data/entreprises.json';
 import { communes } from './data.js';
 
 export const releve = raw.releve;
-export const FIN = 2025; // dernière année civile complète
-export const AN_PARTIEL = 2026;
+export const AN_PARTIEL = +raw.releve.slice(0, 4); // année du relevé : incomplète
+export const FIN = AN_PARTIEL - 1; // dernière année civile complète
 
 // Sept familles de secteurs, une couleur chacune (même ordre partout).
 export const FAMILLES = {

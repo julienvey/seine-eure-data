@@ -4,12 +4,27 @@ des communes de la CA Seine-Eure, sans télécharger les 2 Go : lecture des seul
 d'octets (HTTP Range). Écrit scripts/sirene-extrait/etablissements.csv et unites.csv (non versionnés).
 Usage : python3 scripts/fetch-sirene.py   (nécessite pyarrow et requests ; ~10-20 min)
 Puis : python3 scripts/build-entreprises.py -> src/data/entreprises.json"""
-import io, json, os, sys, time
+import io, json, os, re, sys, time
 import requests, pyarrow as pa, pyarrow.compute as pc, pyarrow.parquet as pq, pyarrow.csv as pcsv
 
 BASE = 'https://static.data.gouv.fr/resources/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/'
+API = 'https://www.data.gouv.fr/api/1/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/'
+# Dernier relevé connu, utilisé si l'API data.gouv ne répond pas.
 ETAB = BASE + '20261201-075748/stock-stocketablissement-parquet.parquet'
 UL = BASE + '20261201-075253/stock-stockunitelegale-parquet.parquet'
+
+def derniers_fichiers():
+    """Cherche dans l'API data.gouv les fichiers parquet les plus récents (le chemin contient la date du relevé)."""
+    try:
+        res = requests.get(API, timeout=60).json()['resources']
+        def dernier(fin):
+            u = sorted(r['url'] for r in res if r['url'].endswith(fin) and re.search(r'/\d{8}-\d{6}/', r['url']))
+            return u[-1] if u else None
+        e, u = dernier('stock-stocketablissement-parquet.parquet'), dernier('stock-stockunitelegale-parquet.parquet')
+        if e and u: return e, u
+    except Exception as ex:
+        print('API data.gouv indisponible :', ex, file=sys.stderr)
+    return ETAB, UL
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'sirene-extrait'); os.makedirs(OUT, exist_ok=True)
 territoire = json.load(open(os.path.join(HERE, '..', 'src', 'data', 'territoire.json')))
@@ -46,6 +61,9 @@ def scan(url, cols, keep, out):
     pcsv.write_csv(res, os.path.join(OUT, out)); return res
 
 if __name__ == '__main__':
+    ETAB, UL = derniers_fichiers()
+    releve = re.search(r'/(\d{4})(\d{2})(\d{2})-\d{6}/', ETAB)
+    print('Relevé :', ETAB, file=sys.stderr)
     cols = ['siren', 'siret', 'dateCreationEtablissement', 'trancheEffectifsEtablissement', 'anneeEffectifsEtablissement',
             'etablissementSiege', 'codeCommuneEtablissement', 'coordonneeLambertAbscisseEtablissement',
             'coordonneeLambertOrdonneeEtablissement', 'dateDebut', 'etatAdministratifEtablissement', 'enseigne1Etablissement',
@@ -57,3 +75,4 @@ if __name__ == '__main__':
           'activitePrincipaleUniteLegale', 'statutDiffusionUniteLegale', 'economieSocialeSolidaireUniteLegale', 'categorieEntreprise',
           'dateCreationUniteLegale', 'etatAdministratifUniteLegale']
     scan(UL, ul, lambda t: pc.is_in(t['siren'], sir), 'unites.csv')
+    open(os.path.join(OUT, 'releve.txt'), 'w').write('-'.join(releve.groups()))
