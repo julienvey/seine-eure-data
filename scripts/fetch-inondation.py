@@ -44,14 +44,11 @@ for code in CODES:
     azi = [f"{a['libelle_azi']}|{iso(a['date_realisation'])}" for a in pages('azi', code)]
     tri = 1 if pages('tri', code) else 0
     ppr = []
-    pg = 0
-    while True:
-        j = get(f'{G}pprn?codeInsee={code}&page={pg}&page_size=100')
-        for p in j['content']:
-            ppr.append([p['libPpr'], p['modeleProcedure'], 1 if p['etatRevision'] else 0,
-                        ','.join(z['nom'] for z in (p.get('zonageReglementaire') or {}).get('listTypeReg') or []), iso(p['dateModification'])])
-        pg += 1
-        if pg >= j['totalPages']: break
+    j = get(f'{G}pprn?codeInsee={code}&page_size=100')  # quelques plans par commune au plus
+    assert j['totalPages'] <= 1, code
+    for p in j['content']:
+        ppr.append([p['libPpr'], p['modeleProcedure'], 1 if p['etatRevision'] else 0,
+                    ','.join(z['nom'] for z in (p.get('zonageReglementaire') or {}).get('listTypeReg') or []), iso(p['dateModification'])])
     c = {'r': r, 'ev': ev, 'azi': azi, 'tri': tri, 'ppr': ppr}
     if not risques: c['absent'] = 1
     communes[code] = c
