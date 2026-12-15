@@ -24,4 +24,13 @@ jobs:
       - run: ${{ matrix.cmd }}
       - name: Ce qui a changé
         if: always()
-        run: git status --short; git diff --stat | tail -20
+        run: git status --short; git diff --stat | tail -20; git diff -U0 scripts/bpe/comptes.txt | cut -c1-600
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          G=https://www.georisques.gouv.fr/api/v1
+          for u in "gaspar/risques?code_insee=27003" "gaspar/catnat?code_insee=27003&page_size=3&page=1" "gaspar/azi?code_insee=27003" "gaspar/tri?code_insee=27003" "gaspar/pprn?codeInsee=27003" "gaspar/pprn?codeInsee=27003&page_size=100"; do
+            echo "=== $u"; curl -sSL --max-time 60 "$G/$u" | head -c 2500; echo
+          done
+          echo "=== hubeau"; curl -sSL --max-time 60 "https://hubeau.eaufrance.fr/api/v2/hydrometrie/obs_elab?code_entite=H438021010&grandeur_hydro_elab=QIXM&size=3&sort=asc" | head -c 1500; echo
