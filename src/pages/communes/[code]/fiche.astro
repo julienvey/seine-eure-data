@@ -1,6 +1,6 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import { communes, fmt, dec, href, A1, data } from '../../../lib/data.js';
+import { communes, fmt, dec, href, A1, data, path, W, H } from '../../../lib/data.js';
 import { fiche } from '../../../lib/fiche.js';
 
 export function getStaticPaths() {
@@ -9,11 +9,14 @@ export function getStaticPaths() {
 const { c } = Astro.props;
 const lignes = fiche(c.code);
 const groupes = [...new Set(lignes.map(l => l.groupe))].map(g => ({ g, l: lignes.filter(x => x.groupe === g) }));
+const hero = ['pop', 'dens', 'maison', 'entr'].map(id => lignes.find(l => l.id === id)).filter(Boolean);
+const pos = l => (l.hi === l.lo ? 50 : (100 * (l.v - l.lo)) / (l.hi - l.lo));
+const posRef = l => (l.hi === l.lo ? 50 : (100 * (l.ref - l.lo)) / (l.hi - l.lo));
 const lecture = l => {
   if (l.ecart == null) return '';
   const a = Math.abs(l.ecart);
-  if (a < 3) return 'proche de l’agglo';
-  return `${dec(a, 0)} % ${l.ecart > 0 ? 'au-dessus' : 'en dessous'}`;
+  if (a < 3) return '≈ agglo';
+  return `${l.ecart > 0 ? '▲' : '▼'} ${dec(a, 0)} %`;
 };
 ---
 <Base title={`Fiche de ${c.nom} · Seine-Eure en données`} description={`${c.nom} en une page : ${fmt(c.population)} habitants, comparée à la moyenne de l'agglo Seine-Eure.`} image="communes">
@@ -26,9 +29,18 @@ const lecture = l => {
       </span>
     </div>
     <header>
-      <p class="kick">Fiche commune · comparée à l'agglo Seine-Eure</p>
-      <h1>{c.nom}</h1>
-      <p class="mut">{fmt(c.population)} habitants ({A1}) · {dec(c.km2)} km² · code INSEE {c.code}</p>
+      <svg class="mini" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${c.nom} sur la carte de l'agglo`}>
+        {communes.filter(x => x.code !== c.code).map(x => <path d={path(x.geo)} fill="#dfe4ea" stroke="#fff" stroke-width="1.5" />)}
+        <path d={path(c.geo)} fill="#2370cd" stroke="#0e3d7e" stroke-width="2.5" />
+      </svg>
+      <div class="id">
+        <p class="kick">Fiche commune · comparée à l'agglo Seine-Eure</p>
+        <h1>{c.nom}</h1>
+        <p class="mut">{fmt(c.population)} habitants ({A1}) · {dec(c.km2)} km² · code INSEE {c.code}</p>
+        <div class="hero">{hero.map(x => (
+          <div><strong>{x.texte}</strong><span>{x.label.toLowerCase()} <em class={x.ecart > 3 ? 'up' : x.ecart < -3 ? 'dn' : ''}>{lecture(x)}</em></span></div>
+        ))}</div>
+      </div>
     </header>
     <div class="grille">
       {groupes.map(({ g, l }) => (
@@ -36,20 +48,22 @@ const lecture = l => {
           <h2>{g}</h2>
           {l.map(x => (
             <div class="ind">
-              <div class="top"><span class="nom">{x.label}</span><span class="rang">{x.rang}<sup>{x.rang === 1 ? 'er' : 'e'}</sup> sur {x.sur}</span></div>
+              <div class="top"><span class="nom">{x.label}</span><em class={x.ecart > 3 ? 'up' : x.ecart < -3 ? 'dn' : ''}>{lecture(x)}</em></div>
               <div class="val"><strong>{x.texte}</strong><span class="u">{x.unite}</span></div>
-              <div class="bars" aria-hidden="true">
-                <i class="c" style={`width:${Math.max(1, (100 * Math.max(x.v, 0)) / (x.max || 1)).toFixed(1)}%`}></i>
-                {x.ref != null && <i class="a" style={`width:${Math.max(1, (100 * Math.max(x.ref, 0)) / (x.max || 1)).toFixed(1)}%`}></i>}
+              <div class="strip" role="img" aria-label={`${x.rang}e sur ${x.sur}`}>
+                <i class="axe"></i>
+                {x.tous.map(t => <i class="d" style={`left:${x.hi === x.lo ? 50 : (100 * (t - x.lo) / (x.hi - x.lo)).toFixed(1)}%`}></i>)}
+                {x.ref != null && <i class="a" style={`left:${Math.min(100, Math.max(0, posRef(x))).toFixed(1)}%`}><b>agglo {x.refTexte}</b></i>}
+                <i class="c" style={`left:${pos(x).toFixed(1)}%`}></i>
               </div>
-              <div class="cmp">{x.ref != null ? <>Agglo : <b>{x.refTexte}</b> · {lecture(x)}</> : 'Pas de référence pour l’agglo'}</div>
+              <div class="cmp">{x.rang}<sup>{x.rang === 1 ? 'er' : 'e'}</sup> sur {x.sur} communes</div>
             </div>
           ))}
         </section>
       ))}
     </div>
     <footer class="notes">
-      <p><span class="lg c"></span> {c.nom} <span class="lg a"></span> agglo. Le rang classe les communes de la plus haute valeur (1<sup>er</sup>) à la plus basse, parmi celles qui ont la donnée. La valeur de l'agglo est, selon l'indicateur, le rapport des totaux de l'agglo, la médiane ou la moyenne des communes.</p>
+      <p>Sur chaque ligne, un point gris est une commune de l'agglo, le point bleu est {c.nom}, le trait gris est l'agglo (de la valeur la plus basse à gauche à la plus haute à droite). Le rang classe les communes de la plus haute valeur (1<sup>er</sup>) à la plus basse, parmi celles qui ont la donnée. La valeur de l'agglo est, selon l'indicateur, le rapport des totaux de l'agglo, la médiane ou la moyenne des communes.</p>
       <p>Données ouvertes (INSEE, DVF, Sirene, GTFS SEMO, Atmo Normandie, ministère de l'Intérieur, Géoportail de l'urbanisme…), mises à jour le {data.meta.genere}. Détail et sources : julienvey.github.io/seine-eure-data. Site indépendant et non officiel.</p>
     </footer>
   </article>
@@ -69,30 +83,37 @@ b?.addEventListener('click', async () => {
 .actions button{font:inherit;font-weight:700;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
 .actions button:first-child{background:var(--y);color:#101418;border-color:var(--y)}
 .kick{font-size:13px;font-weight:700;color:var(--blue);margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}
-header{border-bottom:4px solid var(--y);margin-bottom:18px}
+header{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center;padding-bottom:18px;border-bottom:4px solid var(--y);margin-bottom:12px}
+.mini{width:100%;height:auto;background:var(--soft);border-radius:14px}
 header h1{margin-bottom:4px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.hero div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.hero strong{display:block;font-size:26px;font-weight:800;line-height:1.1}
+.hero span{font-size:12.5px;color:var(--mut)}
+em{font-style:normal;font-weight:700;font-size:12.5px;color:var(--mut)}
+em.up{color:#1757ac}em.dn{color:#c2570a}
 .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px;align-items:start}
 .fiche section{padding:12px 0;border:0;break-inside:avoid}
-.fiche h2{font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:8px}
-.ind{padding:6px 0 8px}
+.fiche h2{font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink);border-bottom:3px solid var(--y);padding-bottom:4px;margin-bottom:10px;display:inline-block}
+.ind{padding:6px 0 12px}
 .top{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
-.rang{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .val strong{font-size:26px;font-weight:800;line-height:1.15}
 .val .u{font-size:13px;color:var(--mut);margin-left:8px}
-.bars{display:grid;gap:3px;margin:4px 0}
-.bars i{display:block;height:7px;border-radius:4px;min-width:2px}
-.bars .c,.lg.c{background:var(--blue)}
-.bars .a,.lg.a{background:#8b96a3}
-.cmp{font-size:13px;color:var(--mut)}
-.cmp b{color:var(--ink)}
+.strip{position:relative;height:30px;margin:6px 6px 0}
+.strip i{position:absolute;top:50%;display:block}
+.strip .axe{left:-6px;right:-6px;height:2px;margin-top:-1px;background:var(--line)}
+.strip .d{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#8b96a3;opacity:.35}
+.strip .a{width:3px;height:20px;margin:-10px 0 0 -1.5px;background:#101418;border-radius:2px}
+.strip .a b{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;white-space:nowrap;color:var(--mut)}
+.strip .c{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 1.5px var(--blue)}
+.cmp{font-size:12.5px;color:var(--mut);margin-top:2px}
 .notes{background:none;color:var(--mut);padding:14px 0 0;margin:14px 0 0;border-top:1px solid var(--line);font-size:12.5px}
 .notes p{max-width:none;margin:0 0 6px}
-.lg{display:inline-block;width:12px;height:8px;border-radius:3px}
-@media(max-width:700px){.grille{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.grille{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:minmax(0,1fr)}.mini{max-width:260px}}
 </style>
 <style is:global>
 @media print{
-  @page{size:A4;margin:10mm}
+  @page{size:A4;margin:8mm}
   .menu,.contenu>footer,.actions{display:none!important}
   .shell{display:block}
   body{font-size:11px;background:#fff;color:#101418;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -100,13 +121,22 @@ header h1{margin-bottom:4px}
   .fiche h1{font-size:28px;margin:0}
   .fiche .grille{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
   .fiche header{margin-bottom:6px}
-  .fiche .bars i{height:5px}
-  .fiche .bars{margin:2px 0}
+  .fiche header{grid-template-columns:150px 1fr;gap:14px;padding-bottom:8px}
+  .fiche .hero{grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+  .fiche .hero strong{font-size:16px}.fiche .hero span{font-size:9px}.fiche .hero div{padding:5px 8px}
+  .fiche .strip{height:22px}.fiche .strip .a b{font-size:8px;top:-10px}
+  .fiche .strip .c{width:13px;height:13px;margin:-6.5px 0 0 -6.5px}
   .fiche h2{font-size:11px;margin-bottom:4px}
-  .fiche section{padding:5px 0}
-  .fiche .val strong{font-size:17px}
+  .fiche section{padding:3px 0}
+  .fiche .val strong{font-size:15px}
   .fiche .val .u{font-size:9.5px}
-  .fiche .ind{padding:3px 0 5px}
+  .fiche .ind{padding:2px 0 4px}
+  .fiche .cmp{margin:0;line-height:1.2}
+  .fiche .val{line-height:1}
+  .fiche .top{line-height:1.2}
+  .fiche .strip{margin-top:9px}
+  .fiche .val .u{display:block;margin:0}
+  .fiche h2{padding-bottom:1px;margin-bottom:2px}
   .fiche .top,.fiche .cmp{font-size:10px}
   .fiche .notes{font-size:8.5px}
 }

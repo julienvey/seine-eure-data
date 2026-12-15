@@ -54,6 +54,7 @@ export function fiche(code) {
       ecart: v != null && ref ? ((v - ref) / Math.abs(ref)) * 100 : null,
       rang: v == null ? null : tri.indexOf(v) + 1, sur: n,
       max: Math.max(v ?? 0, ref ?? 0),
+      tous: tri, lo: tri.at(-1), hi: tri[0],
     };
   }).filter(l => l.v != null);
 }
