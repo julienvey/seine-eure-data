@@ -33,6 +33,10 @@ def pages(endpoint, code):
         if p >= (j.get('total_pages') or 1): return res
         p += 1
 
+import re
+def nom_zone(n):  # « Zone bleu » / « zone bleue » selon le plan : on harmonise (minuscules, accord)
+    n = n.strip().lower()
+    return re.sub(r'\b(bleu|vert)$', r'\1e', n)
 iso = lambda d: '-'.join(reversed(d.split('/'))) if d else ''
 anciens = json.load(open(OUT)) if OUT.exists() else {}
 communes = {}
@@ -41,14 +45,14 @@ for code in CODES:
     r = [x['num_risque'] for e in risques for x in e['risques_detail'] if x['num_risque'] in ('11', '112', '116')]
     ev = [[iso(e['date_debut_evt']), iso(e['date_fin_evt']), 'N' if 'appe' in e['libelle_risque_jo'] else 'C']
           for e in pages('catnat', code) if 'nondation' in e['libelle_risque_jo']]
-    azi = [f"{a['libelle_azi']}|{iso(a['date_realisation'])}" for a in pages('azi', code)]
+    azi = [f"{a['libelle_azi'].strip(' ,')}|{iso(a['date_realisation'])}" for a in pages('azi', code)]
     tri = 1 if pages('tri', code) else 0
     ppr = []
     j = get(f'{G}pprn?codeInsee={code}&page_size=100')  # quelques plans par commune au plus
     assert j['totalPages'] <= 1, code
     for p in j['content']:
         ppr.append([p['libPpr'], p['modeleProcedure'], 1 if p['etatRevision'] else 0,
-                    ','.join(z['nom'] for z in (p.get('zonageReglementaire') or {}).get('listTypeReg') or []), iso(p['dateModification'])])
+                    ','.join(nom_zone(z['nom']) for z in (p.get('zonageReglementaire') or {}).get('listTypeReg') or []), iso(p['dateModification'])])
     c = {'r': r, 'ev': ev, 'azi': azi, 'tri': tri, 'ppr': ppr}
     if not risques: c['absent'] = 1
     communes[code] = c
