@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 
 const BASE = 'https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/MENS/';
 const FICHIERS = ['MENSQ_27_avant-1949.csv.gz', 'MENSQ_27_previous-1950-2024.csv.gz', 'MENSQ_27_latest-2025-2026.csv.gz'];
-const STATIONS = { 27347001: 'Évreux-Huest', 27016001: 'Les Andelys', 27375001: 'Louviers' };
+const STATIONS = { 27347001: 'Évreux-Huest', 27016001: 'Les Andelys', 27375001: 'Louviers', 27422001: 'Muids' };
 const CHAMPS = ['TM', 'TX', 'TN', 'RR', 'NBJTX30', 'NBJGELEE'];
 const AN_COURANT = new Date().getFullYear();
 

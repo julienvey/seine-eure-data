@@ -5,7 +5,7 @@ export const stations = raw.stations.map(s => ({ ...s, an: Object.fromEntries(Ob
 export const parNom = Object.fromEntries(stations.map(s => [s.nom, s]));
 // Stations dont la série est continue depuis les années 1970 : elles portent les comparaisons.
 export const SERIES = ['Évreux-Huest', 'Les Andelys'].map(n => parNom[n]);
-export const COULEURS_ST = { 'Évreux-Huest': '#c0562b', 'Les Andelys': '#1b64be', Louviers: '#7a8794' };
+export const COULEURS_ST = { 'Évreux-Huest': '#c0562b', 'Les Andelys': '#1b64be', Louviers: '#7a8794', Muids: '#2f8f5b' };
 export const AN_MAX = Math.max(...SERIES.map(s => Math.max(...Object.keys(s.an))));
 // Deux périodes de 20 ans pour mesurer le réchauffement.
 export const P0 = [1972, 1991], P1 = [AN_MAX - 19, AN_MAX];
