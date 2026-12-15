@@ -41,10 +41,13 @@ const carte = pts.map(({ s, xy }) => {
 
 // ---------- 2. Rayures climatiques ----------
 const SW = 1000, SH = 70;
+// Toutes les stations partagent le même axe des années : une année tombe toujours à la même abscisse, les années sans mesure restent vides.
+const RA0 = Math.min(...SERIES.map(s => +Object.keys(s.an)[0])), RN = AN_MAX - RA0 + 1, RW = SW / RN;
 const rayures = SERIES.map(s => {
-  const ans = Object.keys(s.an).map(Number), a0 = ans[0], n = ans.at(-1) - a0 + 1, ref = moyenne(s, 'tm', REF);
-  return { s, ref, n, w: SW / n, a0, bandes: ans.map(a => { const ec = s.an[a].tm - ref; return { a, ec, x: (a - a0) * (SW / n), c: couleurEcart(ec, 2), tip: `<b>${a}</b> · ${s.nom}<br>${sw(couleurEcart(ec, 2))}${deg(s.an[a].tm)} de moyenne<br>${signe(ec)} °C par rapport à la moyenne ${per(REF)}<br><small>${rang(s, a)}${rang(s, a) === 1 ? 'ʳᵉ' : 'ᵉ'} année la plus chaude sur ${ans.length}</small>` }; }) };
+  const ans = Object.keys(s.an).map(Number), ref = moyenne(s, 'tm', REF);
+  return { s, ref, a0: ans[0], bandes: ans.map(a => { const ec = s.an[a].tm - ref; return { a, ec, x: (a - RA0) * RW, c: couleurEcart(ec, 2), tip: `<b>${a}</b> · ${s.nom}<br>${sw(couleurEcart(ec, 2))}${deg(s.an[a].tm)} de moyenne<br>${signe(ec)} °C par rapport à la moyenne ${per(REF)}<br><small>${rang(s, a)}${rang(s, a) === 1 ? 'ʳᵉ' : 'ᵉ'} année la plus chaude sur ${ans.length}</small>` }; }) };
 });
+const rTicks = []; for (let a = Math.ceil(RA0 / 10) * 10; a <= AN_MAX; a += 10) rTicks.push({ a, x: (a - RA0 + 0.5) * RW });
 
 // ---------- 3. Courbes ----------
 const CW = 1000, CH = 360, CL = 44, CR = 120, CT = 16, CB = 30, C0 = annees[0], C1 = AN_MAX;
@@ -117,9 +120,10 @@ const noteLouviers = stations.find(s => s.nom === 'Louviers');
     <p class="mut">Chaque bande est une année. Bleu : plus froide que la moyenne {per(REF)} de la station, rouge : plus chaude. Les années 1970 et 1980 sont presque toutes bleues, les années 2010 et 2020 presque toutes rouges. Survolez une bande pour l'année.</p>
     {rayures.map(r => (
       <figure class="ra box-rel">
-        <figcaption class="sm"><b>{r.s.nom}</b> <span class="mut">· {r.a0} à {AN_MAX} · moyenne {per(REF)} : {deg(r.ref)}</span></figcaption>
-        <svg viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" role="img" aria-label={`Rayures climatiques de ${r.s.nom}`} class="ray">
-          {r.bandes.map(b => <rect x={b.x} y="0" width={r.w + 0.6} height={SH} fill={b.c} data-tip={b.tip} />)}
+        <figcaption class="sm"><b>{r.s.nom}</b> <span class="mut">· mesures de {r.a0} à {AN_MAX} · moyenne {per(REF)} : {deg(r.ref)}</span></figcaption>
+        <svg viewBox={`0 0 ${SW} ${SH + 22}`} role="img" aria-label={`Rayures climatiques de ${r.s.nom}`} class="ray">
+          {r.bandes.map(b => <rect x={b.x} y="0" width={RW + 0.6} height={SH} fill={b.c} data-tip={b.tip} />)}
+          {rTicks.map(t => <text class="xl" x={t.x} y={SH + 17} text-anchor="middle">{t.a}</text>)}
         </svg>
         <div class="tip" aria-hidden="true"></div>
       </figure>
@@ -199,7 +203,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 /* Rayures */
 .ra{margin:16px 0 0}
 .ra figcaption{margin-bottom:4px}
-.ray{height:110px;overflow:hidden;border-radius:6px}
+.ray{overflow:visible}
 .ray rect{cursor:pointer}
 .ray rect:hover{stroke:var(--ink);stroke-width:2px;vector-effect:non-scaling-stroke}
 /* Courbes */
