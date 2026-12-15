@@ -19,7 +19,6 @@ const lecture = l => {
     <div class="actions">
       <span class="kick">Fiche à partager</span>
       <span>
-        <button type="button" id="imprimer">Imprimer ou enregistrer en PDF</button>
         <button type="button" id="copier">Copier le lien</button>
       </span>
     </div>
@@ -63,7 +62,6 @@ const lecture = l => {
     </footer>
   </article>
 <script>
-document.getElementById('imprimer')?.addEventListener('click', () => print());
 const b = document.getElementById('copier');
 b?.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(location.href.split('#')[0]); b.textContent = 'Lien copié ✓'; } catch { b.textContent = location.href; }
@@ -75,7 +73,6 @@ b?.addEventListener('click', async () => {
 .actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;font-size:14px}
 .actions span{display:flex;gap:8px;flex-wrap:wrap}
 .actions button{font:inherit;font-weight:700;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
-.actions button:first-child{background:var(--y);color:#101418;border-color:var(--y)}
 .kick{font-size:13px;font-weight:700;color:var(--blue);margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}
 header{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center;padding-bottom:18px;border-bottom:4px solid var(--y);margin-bottom:12px}
 .mini{width:100%;height:auto;background:var(--soft);border-radius:14px}
@@ -104,34 +101,4 @@ em.up{color:#1757ac}em.dn{color:#c2570a}
 .notes{background:none;color:var(--mut);padding:14px 0 0;margin:14px 0 0;border-top:1px solid var(--line);font-size:12.5px}
 .notes p{max-width:none;margin:0 0 6px}
 @media(max-width:700px){.grille{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:minmax(0,1fr)}.mini{max-width:260px}}
-</style>
-<style is:global>
-@media print{
-  @page{size:A4;margin:7mm}
-  .menu,.contenu>footer,.actions{display:none!important}
-  .shell{display:block}
-  body{font-size:11px;background:#fff;color:#101418;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .fiche{padding:0;max-width:none}
-  .fiche h1{font-size:28px;margin:0}
-  .fiche .grille{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
-  .fiche header{margin-bottom:6px}
-  .fiche header{grid-template-columns:150px 1fr;gap:14px;padding-bottom:8px}
-  .fiche .hero{grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
-  .fiche .hero strong{font-size:16px}.fiche .hero span{font-size:9px}.fiche .hero div{padding:5px 8px}
-  .fiche .strip{height:22px}.fiche .strip .a b{font-size:8px;top:-10px}
-  .fiche .strip .c{width:13px;height:13px;margin:-6.5px 0 0 -6.5px}
-  .fiche h2{font-size:11px;margin-bottom:4px}
-  .fiche section{padding:3px 0}
-  .fiche .val strong{font-size:15px}
-  .fiche .val .u{font-size:9.5px}
-  .fiche .ind{padding:2px 0 4px}
-  .fiche .cmp{margin:0;line-height:1.2}
-  .fiche .val{line-height:1}
-  .fiche .top{line-height:1.2}
-  .fiche .strip{margin-top:4px;height:20px}
-  .fiche h2{padding-bottom:1px;margin-bottom:2px}
-  .fiche .top,.fiche .cmp{font-size:10px}
-  .fiche .notes{font-size:7.5px;margin-top:6px;padding-top:6px}
-  .fiche .notes p{margin:0 0 2px}
-}
 </style>
