@@ -1,8 +1,8 @@
 # Assemble src/data/equipements.json à partir du relevé de la Base permanente des équipements (BPE, INSEE) :
 #   comptes.txt : une ligne par commune de l'agglo, « code|TYPE:nombre TYPE:nombre … » (millésime 2025, au 1er janvier 2025) ;
-#   acces.txt   : une ligne par commune, la distance à vol d'oiseau (km) jusqu'à la commune la plus proche qui compte au moins un équipement de
-#                 chacun des services de SERVICES (0 = sur place, sinon « km@code INSEE de la commune »), dans l'ordre de SERVICES ;
-# Le relevé se refait avec le script du LISEZMOI.md (l'API de l'INSEE n'est pas joignable depuis le conteneur de développement).
+#   trajets.txt : une ligne par commune, le trajet en voiture depuis la mairie jusqu'à l'équipement le plus proche de chacun des services de SERVICES,
+#                 dans l'ordre de SERVICES : « minutes@km par la route@code INSEE de la commune de l'équipement@km à vol d'oiseau » (voir trajets.js) ;
+# Le relevé se refait avec les scripts du LISEZMOI.md (l'API de l'INSEE n'est pas joignable depuis le conteneur de développement).
 import json
 from pathlib import Path
 
@@ -179,18 +179,19 @@ for code, s in lis('comptes.txt'):
     communes[code] = {'t': int(TOTAUX[code]), 'n': n}
 
 acces = {}
-for code, s in lis('acces.txt'):
+for code, s in lis('trajets.txt'):
     liste = s.split(',')
     assert len(liste) == len(SERVICES), (code, len(liste))
+    assert code in communes, code
     acces[code] = {}
     for (sid, _, _), v in zip(SERVICES, liste):
-        if v != '0':
-            km, c = v.split('@')
-            acces[code][sid] = [float(km), c]
+        if v != '-':
+            mn, km, c, vo = v.split('@')
+            acces[code][sid] = [float(mn), float(km), c, float(vo)]
 
 out = {
     'releve': '2025',
-    'genere': '2026-12-14',
+    'genere': '2026-12-15',
     'labels': LABELS,
     'services': [{'id': a, 'label': b, 'types': c} for a, b, c in SERVICES],
     'communes': communes,

@@ -1,6 +1,7 @@
 // Équipements : Base permanente des équipements (BPE) de l'INSEE, millésime 2025, relevée pour les 60 communes
 // (src/data/equipements.json, fabriqué par scripts/bpe/build.py). Compte les équipements et services ouverts au public,
-// par commune. Les distances jusqu'au service le plus proche sont des distances à vol d'oiseau entre les centres des communes.
+// par commune. Les trajets jusqu'au service le plus proche sont calculés en voiture, de la mairie de la commune jusqu'à l'adresse géolocalisée
+// de l'équipement le plus proche (BPE géolocalisée, itinéraires OpenStreetMap par OSRM).
 import raw from '../data/equipements.json';
 import { communes, total } from './data.js';
 
@@ -39,7 +40,8 @@ export const lignes = communes.map(c => {
 });
 export const ligne = code => lignes.find(l => l.code === code);
 
-// Éloignement jusqu'au service le plus proche : 0 sur place, sinon { km, code } de la commune qui l'a.
+// Éloignement jusqu'au service le plus proche, en minutes de voiture : 0 sur place (la commune a l'équipement), sinon le trajet
+// depuis la mairie jusqu'à l'équipement le plus proche, { min, km (par la route), vol (à vol d'oiseau), code, nom } de sa commune.
 export const distance = (code, id) => {
   if (compte(code, id) > 0) return 0;
   const a = raw.acces[code]?.[id];
@@ -48,19 +50,20 @@ export const distance = (code, id) => {
 export const plusProche = (code, id) => {
   if (compte(code, id) > 0) return null;
   const a = raw.acces[code]?.[id];
-  return a ? { km: a[0], code: a[1], nom: nomDe(a[1]) } : null;
+  return a ? { min: a[0], km: a[1], code: a[2], nom: nomDe(a[2]), vol: a[3] } : null;
 };
 
-// Classes d'éloignement (bornes hautes en km, couleurs du bleu, proche, au rouge, loin).
+// Classes d'éloignement (bornes hautes en minutes de voiture, couleurs du bleu, proche, au rouge, loin).
 export const CLASSES = [
   { id: 0, max: 0, label: 'Sur place', couleur: '#1757ac' },
-  { id: 1, max: 3, label: 'À moins de 3 km', couleur: '#6aabf1' },
-  { id: 2, max: 6, label: 'De 3 à 6 km', couleur: '#ffd966' },
-  { id: 3, max: 10, label: 'De 6 à 10 km', couleur: '#f0a500' },
-  { id: 4, max: Infinity, label: 'À plus de 10 km', couleur: '#c8503c' },
+  { id: 1, max: 5, label: 'Moins de 5 min', couleur: '#6aabf1' },
+  { id: 2, max: 10, label: 'De 5 à 10 min', couleur: '#ffd966' },
+  { id: 3, max: 15, label: 'De 10 à 15 min', couleur: '#f0a500' },
+  { id: 4, max: Infinity, label: 'Plus de 15 min', couleur: '#c8503c' },
 ];
-export const classe = km => (km == null ? 4 : km <= 0 ? 0 : km <= 3 ? 1 : km <= 6 ? 2 : km <= 10 ? 3 : 4);
+export const classe = min => (min == null ? 4 : min <= 0 ? 0 : min <= 5 ? 1 : min <= 10 ? 2 : min <= 15 ? 3 : 4);
 export const km = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const minutes = v => `${Math.max(1, Math.round(v))} min`;
 
 // Résumé d'un service : communes qui l'ont, habitants éloignés.
 export function bilan(id) {
@@ -70,7 +73,7 @@ export function bilan(id) {
   return {
     id, label: SV[id].label, total: o.reduce((s, x) => s + x.n, 0),
     avec: o.length - sans.length, sans: sans.length,
-    popSans: pop(x => x.d !== 0), pop5: pop(x => x.d > 5), pop10: pop(x => x.d > 10),
+    popSans: pop(x => x.d !== 0), pop10: pop(x => x.d > 10), pop15: pop(x => x.d > 15),
     loin: [...sans].sort((a, b) => (b.d ?? 99) - (a.d ?? 99)).slice(0, 5).map(x => ({ nom: x.c.nom, code: x.c.code, km: x.d })),
   };
 }
