@@ -1,0 +1,23 @@
+name: Test bureaux de vote (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-5uygvj]
+    paths: ['scripts/fetch-elections-bureaux.py', '.github/workflows/bureaux-test.yml']
+permissions:
+  contents: write
+jobs:
+  bureaux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet duckdb
+      - run: REFRESH_BUREAUX=1 python scripts/fetch-elections-bureaux.py 2>&1 | tee /tmp/log.txt
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/log.txt bureaux-log.txt
+          git add -f src/data/bureaux.json src/data/elections-bureaux.json bureaux-log.txt
+          git commit -m "Test : données bureaux de vote" && git pull --rebase && git push
