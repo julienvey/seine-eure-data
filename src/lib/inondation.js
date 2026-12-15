@@ -1,10 +1,18 @@
 // Risque inondation : Géorisques (base GASPAR : risques par commune, plans de prévention, atlas, territoires à risque important,
 // arrêtés de catastrophe naturelle) et Hub'Eau (crues de l'Eure à Louviers depuis 1971). Fichier src/data/inondation.json.
 import raw from '../data/inondation.json';
+import zraw from '../data/inondation-zones.json';
 import { communes } from './data.js';
 import { parCode as urbParCode } from './urbanisme.js';
 
 export const releve = raw.releve;
+export const releveZones = zraw.releve;
+
+// Zones réglementées des PPRI, tracées en polygones (lon/lat) : interdiction (03) et constructible sous conditions (02).
+export const ZONES = [
+  { id: '03', label: 'Zone d’interdiction (rouge ou verte selon le plan)', court: 'Interdiction', couleur: '#1b5ea8', detail: 'Zone la plus exposée : on n’y construit pratiquement plus.', polygones: zraw.classes.find(c => c.id === '03').polygones },
+  { id: '02', label: 'Zone constructible sous prescriptions (bleue)', court: 'Sous conditions', couleur: '#79b6ea', detail: 'Exposée à un aléa plus faible : on peut y construire en respectant des règles (planchers surélevés, pas de sous-sol…).', polygones: zraw.classes.find(c => c.id === '02').polygones },
+];
 
 // Les six plans de prévention des risques d'inondation (PPRI) qui couvrent l'agglo.
 export const BASSINS = [
@@ -45,6 +53,7 @@ export const lignes = communes.map(c => {
     atlas: r.azi.some(a => a.startsWith('Atlas')),
     ev, crues, nappes, annees, nCrues: crues.length, nNappes: nappes.length, n: ev.length, auHa,
     absent: !!r.absent,
+    z: (() => { const s = zraw.communes[c.code]; return { ha03: s.z03, ha02: s.z02, p03: s.p03, p02: s.p02, p: s.p, pExp: s.p03 + s.p02, part: s.p ? ((s.p03 + s.p02) / s.p) * 100 : 0 }; })(),
   };
 });
 export const parCode = Object.fromEntries(lignes.map(l => [l.code, l]));
@@ -77,3 +86,6 @@ export const SERIE = Object.keys(raw.louviers.q).map(a => ({
 export const qMax = SERIE.reduce((a, b) => (b.q > a.q ? b : a));
 export const hMax = SERIE.reduce((a, b) => (b.h > a.h ? b : a));
 export const qMed = (() => { const v = SERIE.map(s => s.q).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; })();
+export const pExpTotal = lignes.reduce((s, l) => s + l.z.pExp, 0);
+export const pCartoTotal = lignes.reduce((s, l) => s + l.z.p, 0);
+export const haExpTotal = lignes.reduce((s, l) => s + l.z.ha03 + l.z.ha02, 0);
