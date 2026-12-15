@@ -1,11 +1,7 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import { communes, fmt, dec, href, A1, data, path, W, H } from '../../../lib/data.js';
-import { fiche } from '../../../lib/fiche.js';
+import { communes, fmt, dec, href, A1, data, path, W, H } from '../lib/data.js';
+import { fiche } from '../lib/fiche.js';
 
-export function getStaticPaths() {
-  return communes.map(c => ({ params: { code: c.code }, props: { c } }));
-}
 const { c } = Astro.props;
 const lignes = fiche(c.code);
 const groupes = [...new Set(lignes.map(l => l.groupe))].map(g => ({ g, l: lignes.filter(x => x.groupe === g) }));
@@ -19,10 +15,9 @@ const lecture = l => {
   return `${l.ecart > 0 ? '▲' : '▼'} ${dec(a, 0)} %`;
 };
 ---
-<Base title={`Fiche de ${c.nom} · Seine-Eure en données`} description={`${c.nom} en une page : ${fmt(c.population)} habitants, comparée à la moyenne de l'agglo Seine-Eure.`} image="communes">
-  <article class="fiche">
+<article class="fiche">
     <div class="actions">
-      <a href={href(`/communes/${c.code}/`)}>← Page complète de {c.nom}</a>
+      <span class="kick">Fiche à partager</span>
       <span>
         <button type="button" id="imprimer">Imprimer ou enregistrer en PDF</button>
         <button type="button" id="copier">Copier le lien</button>
@@ -67,7 +62,6 @@ const lecture = l => {
       <p>Données ouvertes (INSEE, DVF, Sirene, GTFS SEMO, Atmo Normandie, ministère de l'Intérieur, Géoportail de l'urbanisme…), mises à jour le {data.meta.genere}. Détail et sources : julienvey.github.io/seine-eure-data. Site indépendant et non officiel.</p>
     </footer>
   </article>
-</Base>
 <script>
 document.getElementById('imprimer')?.addEventListener('click', () => print());
 const b = document.getElementById('copier');
