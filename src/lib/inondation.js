@@ -2,6 +2,8 @@
 // arrêtés de catastrophe naturelle) et Hub'Eau (crues de l'Eure à Louviers depuis 1971). Fichier src/data/inondation.json.
 import raw from '../data/inondation.json';
 import zraw from '../data/inondation-zones.json';
+import craw from '../data/inondation-crue.json';
+import nraw from '../data/inondation-nappe.json';
 import { communes } from './data.js';
 import { parCode as urbParCode } from './urbanisme.js';
 
@@ -91,3 +93,27 @@ export const qMed = (() => { const v = SERIE.map(s => s.q).sort((a, b) => a - b)
 export const pExpTotal = lignes.reduce((s, l) => s + l.z.pExp, 0);
 export const pCartoTotal = lignes.reduce((s, l) => s + l.z.p, 0);
 export const haExpTotal = lignes.reduce((s, l) => s + l.z.ha03 + l.z.ha02, 0);
+
+// Cartes de crue du TRI de Rouen-Louviers (trois scénarios emboîtés) et remontées de nappe (BRGM).
+export const releveCrue = craw.releve;
+export const CRUES = [
+  { id: 'extreme', court: 'Extrême', label: 'Crue extrême (rare, de l’ordre de 1 chance sur 1 000 par an)', couleur: '#cfe3f5', detail: 'Crue exceptionnelle, bien plus forte que celles connues. C’est l’enveloppe maximale.' },
+  { id: 'moyen', court: 'Moyenne', label: 'Crue moyenne (de l’ordre de 1 chance sur 100 par an)', couleur: '#6fa8dc', detail: 'Crue centennale : environ 1 chance sur 100 de se produire chaque année.' },
+  { id: 'frequent', court: 'Fréquente', label: 'Crue fréquente (de l’ordre de 1 chance sur 10 par an)', couleur: '#1b5ea8', detail: 'Crue décennale : environ 1 chance sur 10 de se produire chaque année.' },
+];
+export const CRUE_POLYGONES = craw.scenarios.map(s => ({ id: s.id, polygones: s.polygones }));
+export const crueParCode = craw.communes;
+export const crueLignes = lignes
+  .map(l => ({ l, c: craw.communes[l.code] }))
+  .filter(({ c }) => c && c.p_extreme >= 20)
+  .map(({ l, c }) => ({ code: l.code, nom: l.nom, p: c.p, pf: c.p_frequent, pm: c.p_moyen, pe: c.p_extreme, hf: c.h_frequent, hm: c.h_moyen, he: c.h_extreme, ha: c.ha }));
+export const crueTotal = Object.values(craw.communes).reduce((t, c) => ({ p: t.p + c.p, pf: t.pf + c.p_frequent, pm: t.pm + c.p_moyen, pe: t.pe + c.p_extreme, he: t.he + c.h_extreme }), { p: 0, pf: 0, pm: 0, pe: 0, he: 0 });
+export const releveNappe = nraw.releve;
+export const nappeParCode = nraw.communes;
+export const nappeTotal = Object.values(nraw.communes).reduce((t, c) => ({ p: t.p + c.p, pdeb: t.pdeb + c.pdeb, pcave: t.pcave + c.pcave, ha: t.ha + c.ha, deb: t.deb + c.deb, cave: t.cave + c.cave }), { p: 0, pdeb: 0, pcave: 0, ha: 0, deb: 0, cave: 0 });
+export const NAPPES = [
+  { id: 'deb', label: 'Débordement de nappe possible', court: 'Débordement', couleur: '#0b5f8c', detail: 'La nappe peut affleurer, voire sortir du sol, quand elle est très haute.' },
+  { id: 'cave', label: 'Inondation de cave possible', court: 'Cave', couleur: '#7dc3e1', detail: 'La nappe peut monter jusque dans les sous-sols sans sortir du sol.' },
+];
+export const nappeLignes = lignes.map(l => ({ l, n: nraw.communes[l.code] })).filter(({ n }) => n.pdeb + n.pcave >= 20)
+  .map(({ l, n }) => ({ code: l.code, nom: l.nom, p: n.p, pdeb: n.pdeb, pcave: n.pcave, ha: n.ha, deb: n.deb, cave: n.cave }));
