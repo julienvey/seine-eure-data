@@ -4,7 +4,7 @@ import Source from '../components/Source.astro';
 import Voir from '../components/Voir.astro';
 import { fmt, dec, communes, data, path, W, H, total, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
-import { THEMES, SV, SERVICES, lignes, GRILLE, COURT, CARTE, CLASSES, classe, km, compte, distance, plusProche, bilan, sansAlimentaire, densites, totalBpe, totalRetenu, releve, LABELS } from '../lib/equipements.js';
+import { THEMES, SV, SERVICES, lignes, GRILLE, COURT, CARTE, CLASSES, classe, km, minutes, compte, distance, plusProche, bilan, sansAlimentaire, densites, totalBpe, totalRetenu, releve, LABELS } from '../lib/equipements.js';
 
 const pc = (a, b) => dec((a / b) * 100, 0) + ' %';
 const pl = (n, s, p = s + 's') => (n > 1 ? p : s);
@@ -14,7 +14,7 @@ const popAlim = sansAlimentaire.reduce((s, c) => s + c.population, 0);
 const kpis = [
   [fmt(totalBpe), `équipements et services recensés par l'INSEE dans les ${communes.length} communes : de la mairie au gymnase, du boulanger au cardiologue`, 'hl'],
   [fmt(med.total), `médecins généralistes, soit ${dec(dMed.agglo, 1)} pour 10 000 habitants contre ${dec(dMed.reste, 1)} dans le reste de l'Eure`],
-  [`${med.sans} communes`, `n'ont aucun médecin généraliste ; ${fmt(med.pop5)} habitants vivent à plus de 5 km du plus proche`],
+  [`${med.sans} communes`, `n'ont aucun médecin généraliste ; ${fmt(med.pop10)} habitants en sont à plus de 10 minutes en voiture`],
   [`${sansAlimentaire.length} communes`, `n'ont ni boulangerie, ni épicerie, ni supermarché, ni boucherie (${fmt(popAlim)} habitants)`],
 ];
 
@@ -23,7 +23,7 @@ const cle = c => ({ code: c.code, nom: c.nom, pop: c.population });
 const grille = lignes.map(l => {
   const cells = GRILLE.map(id => {
     const d = distance(l.code, id), n = compte(l.code, id), p = plusProche(l.code, id);
-    const tip = `<b>${l.nom}</b><br>${sw(CLASSES[classe(d)].couleur)}${SV[id].label} : ` + (d === 0 ? `sur place (${n})` : p ? `à ${km(p.km)} km, à ${p.nom}` : 'à plus de 15 km');
+    const tip = `<b>${l.nom}</b><br>${sw(CLASSES[classe(d)].couleur)}${SV[id].label} : ` + (d === 0 ? `sur place (${n})` : p ? `à ${minutes(p.min)} en voiture (${km(p.km)} km), à ${p.nom}` : 'à plus de 30 minutes');
     return { id, k: classe(d), tip };
   });
   const ok = cells.filter(x => x.k === 0).length;
@@ -47,7 +47,7 @@ const carteData = {
   services: Object.fromEntries(CARTE.map(id => [id, {
     label: SV[id].label,
     total: bilan(id).total,
-    c: Object.fromEntries(communes.map(c => { const p = plusProche(c.code, id); return [c.code, [compte(c.code, id), distance(c.code, id), p ? p.nom : '']]; })),
+    c: Object.fromEntries(communes.map(c => { const p = plusProche(c.code, id); return [c.code, [compte(c.code, id), distance(c.code, id), p ? p.nom : '', p ? p.km : null]]; })),
   }])),
 };
 const SERVICE_LABEL = { generaliste: 'Médecin généraliste', pharmacie: 'Pharmacie', dentiste: 'Dentiste', ophtalmo: 'Ophtalmologue', boulangerie: 'Boulangerie', supermarche: 'Supermarché', poste: 'Poste', banque: 'Banque', creche: 'Crèche', college: 'Collège', lycee: 'Lycée', gymnase: 'Gymnase', piscine: 'Piscine', biblio: 'Bibliothèque', cinema: 'Cinéma', urgences: 'Urgences', gare: 'Gare' };
@@ -66,17 +66,17 @@ const ecarts = densites.map(d => ({ ...d, e: (d.agglo / d.reste - 1) * 100 }));
 const ecMax = Math.ceil(Math.max(...ecarts.map(d => Math.abs(d.e))) / 10) * 10;
 const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 1)} pour 10 000 habitants (${fmt(d.n)})<br>${sw('#8b96a3')}Reste de l'Eure : ${dec(d.reste, 1)} pour 10 000 habitants (${fmt(d.nReste)})`;
 ---
-<Base title="Équipements · Seine-Eure en données" description="Écoles, médecins, commerces, équipements sportifs : ce que chaque commune de l'agglomération Seine-Eure possède, et à quelle distance se trouve le plus proche quand elle ne l'a pas. Base permanente des équipements de l'INSEE.">
+<Base title="Équipements · Seine-Eure en données" description="Écoles, médecins, commerces, équipements sportifs : ce que chaque commune de l'agglomération Seine-Eure possède, et à combien de minutes en voiture se trouve le plus proche quand elle ne l'a pas. Base permanente des équipements de l'INSEE.">
   <div class="w intro">
     <p class="sm mut" style="margin:0 0 6px">Thème</p>
     <h1>{sansAlimentaire.length} communes sur {communes.length} n'ont ni boulangerie ni épicerie, {med.sans} n'ont pas de médecin</h1>
-    <p class="mut">La base permanente des équipements de l'INSEE recense, commune par commune, les écoles, les professionnels de santé, les commerces, les équipements sportifs et les services publics. Trois cartes pour voir ce qu'une commune a sur place, ce qu'il faut aller chercher ailleurs, et à quelle distance.</p>
+    <p class="mut">La base permanente des équipements de l'INSEE recense, commune par commune, les écoles, les professionnels de santé, les commerces, les équipements sportifs et les services publics. Trois cartes pour voir ce qu'une commune a sur place, ce qu'il faut aller chercher ailleurs, et à combien de minutes en voiture.</p>
     <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
   </div>
 
   <section id="grille"><div class="w">
     <h2>Ma commune a-t-elle une école, un médecin, une boulangerie ?<Source ids={['bpe']} /></h2>
-    <p class="mut">Une ligne par commune, une colonne par service du quotidien. Un carré bleu foncé veut dire que le service existe dans la commune ; les autres couleurs indiquent la distance à vol d'oiseau jusqu'à la commune voisine la plus proche qui l'a. {nbOk > 1 ? `Seules ${nbOk} communes` : nbOk === 1 ? 'Une seule commune' : 'Aucune commune'} sur {communes.length} {nbOk > 1 ? 'ont' : nbOk === 1 ? 'a' : 'n\'a'} les {GRILLE.length} services sur place. Survolez un carré pour savoir où aller.</p>
+    <p class="mut">Une ligne par commune, une colonne par service du quotidien. Un carré bleu foncé veut dire que le service existe dans la commune ; les autres couleurs indiquent le temps de trajet en voiture jusqu'à l'équipement le plus proche, dans une commune voisine. {nbOk > 1 ? `Seules ${nbOk} communes` : nbOk === 1 ? 'Une seule commune' : 'Aucune commune'} sur {communes.length} {nbOk > 1 ? 'ont' : nbOk === 1 ? 'a' : 'n\'a'} les {GRILLE.length} services sur place. Survolez un carré pour savoir où aller.</p>
     <div class="seg petit gr-tri" role="group" aria-label="Ordre des communes">{TRI_G.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
     <div class="gr box-rel">
       <div class="scroll"><div class="gr-tab" role="table" aria-label="Services présents ou éloignés, par commune">
@@ -100,12 +100,12 @@ const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 
   </div></section>
 
   <section id="carte"><div class="w">
-    <h2>À quelle distance est le plus proche ?<Source ids={['bpe', 'geo']} /></h2>
-    <p class="mut">Choisissez un service : chaque commune est colorée selon la distance jusqu'au plus proche, que ce soit dans l'agglo, dans l'Eure ou en Seine-Maritime (Elbeuf, Oissel, Saint-Pierre-lès-Elbeuf, Evreux, Vernon...). Les médecins spécialistes sont souvent hors de l'agglo.</p>
+    <h2>À combien de minutes est le plus proche ?<Source ids={['bpe', 'geo']} /></h2>
+    <p class="mut">Choisissez un service : chaque commune est colorée selon le temps de trajet en voiture, depuis sa mairie, jusqu'au plus proche, que ce soit dans l'agglo, dans l'Eure ou en Seine-Maritime (Elbeuf, Oissel, Saint-Pierre-lès-Elbeuf, Evreux, Vernon...). Les médecins spécialistes sont souvent hors de l'agglo.</p>
     <div class="seg petit ca-svc" role="group" aria-label="Service à afficher">{CARTE.map((id, i) => <button type="button" data-v={id} aria-pressed={String(i === 0)}>{SERVICE_LABEL[id]}</button>)}</div>
     <div class="cartes">
       <div class="ca box-rel" data-w={W} data-h={H}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte de la distance au plus proche service, par commune">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du temps de trajet jusqu'au plus proche service, par commune">
           <g class="fond">{fond.map(d => <path d={d} />)}</g>
           <g class="cm-g">{cm.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-code={c.code} data-cible={c.code} d={c.d} /></a>)}</g>
         </svg>
@@ -172,7 +172,7 @@ const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 
     <ul class="sm mut notes">
       <li>La base permanente des équipements (BPE) est un répertoire de l'INSEE, au 1er janvier {releve}, qui compte les équipements et services ouverts au public : {fmt(totalBpe)} dans les {communes.length} communes, dont les artisans du bâtiment, les coiffeurs et les agences immobilières, non détaillés ici. Fichier relevé le {data.meta.genere} dans l'API Melodi de l'INSEE (jeu DS_BPE) ; il est publié chaque année.</li>
       <li>La BPE compte des équipements, pas des capacités : une pharmacie ou un gymnase compte pour un, quelle que soit sa taille ; un généraliste compte une fois par praticien. Un cabinet de radiologie peut ainsi compter des dizaines de médecins : cette catégorie est écartée des totaux.</li>
-      <li>Les distances sont à vol d'oiseau entre les centres des communes (API Géo), jusqu'à la commune la plus proche, dans l'agglo ou autour (Eure et Seine-Maritime), qui compte au moins un équipement du service. La route est plus longue, et ne dit rien du temps réel ni des horaires de bus. Une commune « sur place » peut être très étendue.</li>
+      <li>Les temps de trajet sont calculés en voiture, sur le réseau routier d'OpenStreetMap (calculateur OSRM, circulation fluide, limitations de vitesse), depuis la mairie de la commune jusqu'à l'adresse géolocalisée de l'équipement le plus proche, dans l'agglo ou autour (Eure et Seine-Maritime). Les positions viennent de la BPE géolocalisée de l'INSEE (millésime 2026, diffusée sur data.gouv.fr) ; environ 4 % des équipements n'y ont pas de coordonnées et sont ignorés. Les embouteillages, les horaires d'ouverture et les bus ne sont pas pris en compte. « Sur place » veut dire que la commune a l'équipement, même si la mairie en est éloignée dans une commune étendue ou nouvelle.</li>
       <li>Les équipements sont localisés à la commune actuelle : pour les communes nouvelles (Les Trois Lacs, Le Val d'Hazey, Clef Vallée d'Eure, Terres de Bord, Porte-de-Seine), le total regroupe les anciennes communes. Les services des professionnels de santé exerçant dans plusieurs communes ne sont comptés qu'une fois, à leur adresse principale.</li>
       <li>Le « reste de l'Eure » est l'ensemble des 585 communes du département moins les {communes.length} de l'agglo ; les habitants viennent des populations municipales de l'API Géo.</li>
     </ul>
@@ -277,7 +277,8 @@ segment(document.querySelector('.gr-tri'), v => {
 // 2. Carte d'éloignement
 const D = JSON.parse(document.getElementById('eq-data').textContent);
 const couleurs = D.classes;
-const classe = km => (km == null ? 4 : km <= 0 ? 0 : km <= 3 ? 1 : km <= 6 ? 2 : km <= 10 ? 3 : 4);
+const classe = min => (min == null ? 4 : min <= 0 ? 0 : min <= 5 ? 1 : min <= 10 ? 2 : min <= 15 ? 3 : 4);
+const mn = v => Math.max(1, Math.round(v)) + ' min';
 const carte = document.querySelector('.ca');
 const svg = carte.querySelector('svg');
 const paths = [...svg.querySelectorAll('path.cm')];
@@ -288,19 +289,19 @@ const base = document.querySelector('.gr-tab a.n').getAttribute('href').replace(
 const tip = carte.querySelector('.tip');
 function afficher(id) {
   const s = D.services[id];
-  let sans = 0, popSans = 0, pop5 = 0, avec = 0;
+  let sans = 0, popSans = 0, pop10 = 0, avec = 0;
   const rows = [];
   for (const p of paths) {
-    const code = p.dataset.code, [n, d, ou] = s.c[code], c = D.communes[code];
+    const code = p.dataset.code, [n, d, ou, kr] = s.c[code], c = D.communes[code];
     p.style.fill = couleurs[classe(d)];
-    p.dataset.tip = `<b>${c.nom}</b> · ${fmt(c.pop)} habitants<br>` + (d === 0 ? `${s.label} : ${n} sur place` : `${s.label} : à ${d == null ? 'plus de 15' : dec(d)} km${ou ? ', à ' + ou : ''}`);
-    if (d === 0) avec++; else { sans++; popSans += c.pop; if (d == null || d > 5) pop5 += c.pop; rows.push({ code, nom: c.nom, d: d ?? 99 }); }
+    p.dataset.tip = `<b>${c.nom}</b> · ${fmt(c.pop)} habitants<br>` + (d === 0 ? `${s.label} : ${n} sur place` : `${s.label} : à ${d == null ? 'plus de 30 min' : mn(d)} en voiture${kr != null ? ' (' + dec(kr) + ' km)' : ''}${ou ? ', à ' + ou : ''}`);
+    if (d === 0) avec++; else { sans++; popSans += c.pop; if (d == null || d > 10) pop10 += c.pop; rows.push({ code, nom: c.nom, d: d ?? 99 }); }
   }
   titre.textContent = s.label;
   texte.innerHTML = `<b>${fmt(s.total)}</b> dans l'agglo, répartis dans <b>${avec}</b> communes. ` + (sans
-    ? `<b>${sans}</b> commune${sans > 1 ? 's' : ''} n'en ${sans > 1 ? 'ont' : 'a'} pas (${fmt(popSans)} habitants) ; ${pop5 ? `<b>${fmt(pop5)}</b> habitants vivent à plus de 5 km du plus proche.` : 'tous vivent à moins de 5 km du plus proche.'}`
+    ? `<b>${sans}</b> commune${sans > 1 ? 's' : ''} n'en ${sans > 1 ? 'ont' : 'a'} pas (${fmt(popSans)} habitants) ; ${pop10 ? `<b>${fmt(pop10)}</b> habitants sont à plus de 10 minutes en voiture du plus proche.` : 'tous sont à moins de 10 minutes en voiture du plus proche.'}`
     : 'Toutes les communes en ont.');
-  loin.innerHTML = rows.sort((a, b) => b.d - a.d).slice(0, 5).map(r => `<li><a href="${base}${r.code}/">${r.nom}</a><b>${r.d === 99 ? '> 15' : dec(r.d)} km</b></li>`).join('') || '<li class="mut">Aucune</li>';
+  loin.innerHTML = rows.sort((a, b) => b.d - a.d).slice(0, 5).map(r => `<li><a href="${base}${r.code}/">${r.nom}</a><b>${r.d === 99 ? '> 30' : mn(r.d)}</b></li>`).join('') || '<li class="mut">Aucune</li>';
 }
 const svc = segment(document.querySelector('.ca-svc'), afficher);
 afficher(svc.value);

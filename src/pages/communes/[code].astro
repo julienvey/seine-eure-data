@@ -10,7 +10,7 @@ import { parCode as entr, total as entTotal } from '../../lib/entreprises.js';
 import { municipales } from '../../lib/elections.js';
 import { parCode as airParCode, AN as AN_AIR, ANS as ANS_AIR } from '../../lib/air.js';
 import { parCode as inondParCode, STATUTS as STATUTS_INOND } from '../../lib/inondation.js';
-import { ligne as eqLigne, compte as eqCompte, plusProche as eqProche, SV as eqSV, GRILLE as eqGrille, km as eqKm } from '../../lib/equipements.js';
+import { ligne as eqLigne, compte as eqCompte, plusProche as eqProche, SV as eqSV, GRILLE as eqGrille, km as eqKm, minutes as eqMin } from '../../lib/equipements.js';
 import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -134,7 +134,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     {eqManque.length > 0 ? (
       <>
         <p class="mut">Ce qui n'est pas sur place, et où aller :</p>
-        <ul class="sm">{eqManque.map(x => <li><b>{eqSV[x.id].label}</b> : {x.p ? <>à {eqKm(x.p.km)} km, à {x.p.nom}</> : 'à plus de 15 km'}</li>)}</ul>
+        <ul class="sm">{eqManque.map(x => <li><b>{eqSV[x.id].label}</b> : {x.p ? <>à {eqMin(x.p.min)} en voiture ({eqKm(x.p.km)} km), à {x.p.nom}</> : 'à plus de 30 minutes'}</li>)}</ul>
       </>
     ) : <p class="mut">Les {eqGrille.length} services du quotidien suivis (école, médecin, pharmacie, boulangerie, poste, banque...) sont tous sur place.</p>}
     <p class="sm"><a href={href(`/equipements/?commune=${c.code}#grille`)}>Voir {c.nom} dans la grille des équipements</a></p>
