@@ -113,6 +113,10 @@ def contours():
 
 def dp(pts, tol):
     # Douglas-Peucker sur des coordonnées corrigées de la latitude, itératif.
+    # Un anneau est fermé (premier point = dernier) : on le coupe d'abord au point le plus éloigné du départ.
+    if pts[0] == pts[-1] and len(pts) > 3:
+        m = max(range(1, len(pts) - 1), key=lambda i: (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2)
+        return dp(pts[:m + 1], tol)[:-1] + dp(pts[m:], tol)
     k = math.cos(math.radians(pts[0][1]))
     p = [(x * k, y) for x, y in pts]
     garde = [False] * len(p)
