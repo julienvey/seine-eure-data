@@ -64,7 +64,7 @@ const courbes = SERIES.map(s => {
 }
 const cticks = [9, 10, 11, 12, 13].map(t => ({ t, y: cy(t) }));
 const cans = annees.filter(a => a % 10 === 0 || a === C0);
-const ccols = annees.map(a => ({ a, x: cx(a), tip: `<b>${a}</b><br>` + SERIES.map(s => `${sw(COULEURS_ST[s.nom])}${s.nom} : ${deg(s.an[a].tm)}`).join('<br>') + (muids.an[a] ? `<br>${sw(COULEURS_ST.Muids)}Muids : ${deg(muids.an[a].tm)}` : '') }));
+const ccols = annees.map(a => ({ a, x: cx(a), tip: `<b>${a}</b><br>` + SERIES.map(s => `${sw(COULEURS_ST[s.nom])}${s.nom} : ${deg(s.an[a].tm)}`).join('<br>') }));
 
 // ---------- 4. Jours chauds et jours de gel ----------
 const JW = 1000, JH = 300, JL = 40, JR = 20, JT = 16, JB = 30;
@@ -101,7 +101,7 @@ const noteLouviers = stations.find(s => s.nom === 'Louviers');
         {carte.map(c => (
           <g class="st" data-tip={c.tip}>
             <circle cx={c.x} cy={c.y} r="26" fill={c.couleur} class={c.continu ? 'pl' : 'vd'} />
-            <text x={c.x} y={c.y + 5} text-anchor="middle" class="st-v" style={c.recent ? 'font-size:12px' : undefined}>{c.continu ? signe(c.ec) : c.recent ? '2005+' : '?'}</text>
+            <text x={c.x} y={c.y + 5} text-anchor="middle" class="st-v">{c.continu ? signe(c.ec) : '?'}</text>
             <text x={c.x} y={c.y + c.dy + (c.dy > 0 ? 4 : 0)} text-anchor="middle" class="st-n">{c.s.nom}</text>
           </g>
         ))}
