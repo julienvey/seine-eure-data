@@ -11,6 +11,7 @@ const ICONES = {
   elections: 'M4 20.5h16M6 20.5V11h12v9.5M9 11V4.5h6V11M10.5 7.5l1 1 2-2',
   dechets: 'M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1.2 13.5h9.6L18 6.5M10 10v6.5M14 10v6.5',
   budget: 'M4 7.5h16v11H4zM4 11h16M16 15h1.5M7 7.5l9-3.5 1.4 3.5',
+  pluviometrie: 'M7 15.5a4 4 0 0 1-.5-7.9A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 7M8.5 18.5l-1 2M12.5 18.5l-1 2M16.5 18.5l-1 2',
   temperatures: 'M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0ZM12 9v7',
   climat: 'M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
   urbanisme: 'M4 20.5h16M6 20.5V9l6-4.5 6 4.5v11.5M9.5 20.5v-5h5v5M9.5 11.5h5',
@@ -27,7 +28,7 @@ const GROUPES = [
   ['Habitants', [['/population/', 'Population', 'population'], ['/equipements/', 'Équipements', 'equipements'], ['/elections/', 'Élections', 'elections']]],
   ['Logement et mobilité', [['/immobilier/', 'Immobilier', 'immobilier'], ['/urbanisme/', 'Urbanisme', 'urbanisme'], ['/transports/', 'Transports', 'transports']]],
   ['Économie et finances', [['/entreprises/', 'Entreprises', 'entreprises'], ['/budget/', 'Budget', 'budget']]],
-  ['Environnement', [['/climat/', 'Plan climat', 'climat'], ['/temperatures/', 'Températures', 'temperatures'], ['/air/', 'Qualité de l\'air', 'air'], ['/eau/', 'Eau', 'eau'], ['/dechets/', 'Déchets', 'dechets'], ['/inondation/', 'Risque inondation', 'inondation']]],
+  ['Environnement', [['/climat/', 'Plan climat', 'climat'], ['/temperatures/', 'Températures', 'temperatures'], ['/pluviometrie/', 'Pluviométrie', 'pluviometrie'], ['/air/', 'Qualité de l\'air', 'air'], ['/eau/', 'Eau', 'eau'], ['/dechets/', 'Déchets', 'dechets'], ['/inondation/', 'Risque inondation', 'inondation']]],
 ];
 const OUTILS = [['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
 const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget, énergie et climat." } = Astro.props;
