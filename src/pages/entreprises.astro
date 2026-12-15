@@ -300,6 +300,7 @@ const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000
 .cm{fill:var(--bg);stroke:var(--line);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
 .ca[data-mode=communes] .cm{fill:var(--f);stroke:var(--bg)}
 .cm:hover{stroke:#1f6fe5;stroke-width:3px}
+.cm.survol{stroke:#1f6fe5;stroke-width:3px}
 .bulles circle{fill:#2370cd;fill-opacity:.55;pointer-events:none}
 .emp circle{fill:var(--c);fill-opacity:.75;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
 .emp circle:hover{stroke:var(--ink);stroke-width:2.5px}
@@ -337,6 +338,7 @@ const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000
 <script>
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 
 // Infobulles : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
 for (const box of document.querySelectorAll('.box-rel')) {
@@ -361,6 +363,7 @@ segment(document.querySelector('.se-mode'), v => {
 // Carte : zoom et trois affichages.
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+survol(ca.querySelector('svg'), '.cm');
 segment(document.querySelector('.ca-mode'), v => {
   ca.dataset.mode = v;
   document.querySelectorAll('.leg-m').forEach(l => { l.hidden = l.dataset.m !== v; });
