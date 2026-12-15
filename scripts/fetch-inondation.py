@@ -69,5 +69,6 @@ vieux = anciens.get('communes', {})
 for champ in ('r', 'ev', 'azi', 'tri', 'ppr', 'absent'):
     diff = [c for c in CODES if vieux.get(c, {}).get(champ) != communes[c].get(champ)]
     print(f'{champ} : {len(diff)} communes différentes', diff[:5], file=sys.stderr)
+    for c in diff[:3]: print('   ', c, 'avant', vieux.get(c, {}).get(champ), '| après', communes[c].get(champ), file=sys.stderr)
 print('Louviers q', anciens.get('louviers', {}).get('q') == q, 'h', anciens.get('louviers', {}).get('h') == h, len(q), 'années', file=sys.stderr)
 OUT.write_text(json.dumps(neuf, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
