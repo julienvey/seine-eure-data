@@ -89,6 +89,10 @@ jobs:
         if: steps.rythme.outputs.mensuel == 'true'
         continue-on-error: true
         run: python scripts/fetch-equipements.py
+      - name: Récupérer les médecins généralistes (BPE géolocalisée, recherche par adresse)
+        if: steps.rythme.outputs.mensuel == 'true'
+        continue-on-error: true
+        run: python scripts/fetch-medecins.py
       - name: Récupérer les entreprises (Sirene, INSEE)
         id: entreprises
         if: steps.rythme.outputs.mensuel == 'true'
