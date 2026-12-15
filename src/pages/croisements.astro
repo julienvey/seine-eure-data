@@ -1,0 +1,244 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import Voir from '../components/Voir.astro';
+import { fmt, dec, communes, data, path, W, H, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { ZONES_PAR_PLAN, ZONES } from '../lib/inondation.js';
+import { carte as urbCarte, CLASSES as URB } from '../lib/urbanisme.js';
+import { AU, total, morceaux, lignesAu, concernees, parType, lignesAge, SERVICES_AGE, bilans, partSeniors, partJeunes, popAge, fragiles, MIN_ABSENT, releve } from '../lib/croisements.js';
+
+const ha = v => dec(v, v < 10 ? 1 : 0) + ' ha';
+const pc = (a, b) => dec((a / b) * 100, 0) + ' %';
+const nom = Object.fromEntries(communes.map(c => [c.code, c.nom]));
+const urb = Object.fromEntries(URB.map(k => [k.id, k]));
+
+// ---------- 1. Zones à urbaniser en zone inondable ----------
+const exposeTotal = total.ppri_ou_extreme;
+const kpis = [
+  [ha(total.ppri), `de terrains « à urbaniser » (sur ${fmt(total.au)} ha) sont en zone réglementée d'un plan de prévention des inondations : ${ha(total.z03)} en zone d'interdiction, ${ha(total.z02)} constructibles sous conditions`, 'hl'],
+  [ha(parType.au2[1]), `de ces terrains en zone d'interdiction sont des réserves « 2AU » (constructibles seulement après modification du plan), soit ${pc(parType.au2[1], total.z03)} des terrains à urbaniser en zone d'interdiction`],
+  [ha(total.extreme), `de terrains à urbaniser seraient sous l'eau lors d'une crue extrême (territoire de Rouen-Louviers seulement), dont ${ha(parType.aueco[5])} de zones d'activités`],
+  [`${concernees.length} communes`, `ont au moins ½ hectare à urbaniser en zone inondable (plan de prévention ou crue extrême)`],
+];
+const fond = data.voisins.map(g => path(g));
+const cm = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo) }));
+const zonesPpri = ZONES.map(z => ({ ...z, d: path(ZONES_PAR_PLAN.filter(p => p.id === z.id).flatMap(p => p.polygones)) }));
+const auCouches = AU.map(a => ({ ...a, d: path(urbCarte.find(k => k.id === a.id).polygones) }));
+const ZN = { '03': 'zone d’interdiction du plan de prévention', '02': 'zone constructible sous conditions du plan de prévention', ext: 'zone inondable en crue extrême' };
+const morcs = morceaux.map(m => ({ ...m, d: path([[m.poly]]), tip: `<b>${nom[m.c] || ''}</b><br>${sw(AU.find(a => a.id === m.au).couleur)}${AU.find(a => a.id === m.au).label} : ${ha(m.ha)} en ${ZN[m.z]}` }));
+const maxCom = Math.max(...concernees.map(l => Math.max(l.ppri, l.extreme)));
+const tipLigne = l => `<b>${l.nom}</b> · ${ha(l.ha)} à urbaniser<br>${ha(l.z03)} en zone d'interdiction, ${ha(l.z02)} sous conditions<br>Crue fréquente ${ha(l.frequent)}, moyenne ${ha(l.moyen)}, extrême ${ha(l.extreme)}`;
+
+// ---------- 2. Accès aux soins et âge ----------
+const DEF = 'generaliste';
+const g0 = bilans[DEF];
+const sg = lignesAge.filter(l => l.ps >= partSeniors + 0.03);
+const kpisAge = [
+  [pc(popAge.seniors, popAge.pop), `des habitants ont 65 ans ou plus (environ ${fmt(popAge.seniors)} personnes), ${pc(popAge.jeunes, popAge.pop)} ont moins de 18 ans`, 'hl'],
+  [`${dec(g0.seniors.moy, 1)} min`, `en voiture jusqu'au médecin généraliste le plus proche, en moyenne, pour un habitant de 65 ans ou plus (${dec(g0.tous.moy, 1)} min pour l'ensemble des habitants)`],
+  [fmt(g0.seniors.sans), `habitants de 65 ans ou plus vivent dans une commune sans médecin généraliste, dont ${fmt(g0.seniors.loin)} à plus de 10 minutes du plus proche`],
+  [`${sg.length} communes`, `comptent au moins 3 points de plus que l'agglo de 65 ans et plus (${dec(partSeniors * 100, 0)} %)`],
+];
+const donnees = {
+  moy: { s: partSeniors, j: partJeunes },
+  communes: lignesAge.map(l => ({ code: l.code, nom: l.nom, pop: l.pop, ps: l.ps, pj: l.pj, seniors: l.seniors, jeunes: l.jeunes, d: Object.fromEntries(SERVICES_AGE.map(s => [s.id, [l.d[s.id].min, l.d[s.id].sur ? 1 : 0, l.d[s.id].ou]])) })),
+  services: SERVICES_AGE.map(s => ({ id: s.id, label: s.label, groupe: s.groupe, b: bilans[s.id] })),
+  absent: MIN_ABSENT,
+  base: href('/').replace(/\/$/, ''),
+};
+const lignesBil = SERVICES_AGE.map(s => ({ ...s, b: bilans[s.id] }));
+const maxMin = Math.max(...lignesBil.flatMap(l => [l.b.tous.moy, l.b.seniors.moy, l.b.jeunes.moy]));
+---
+<Base title="Croisements · Seine-Eure en données" image="accueil" description="Des analyses qui croisent plusieurs jeux de données de l'agglomération Seine-Eure : terrains à urbaniser en zone inondable, accès aux soins et à l'école selon l'âge des habitants.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Analyses croisées</p>
+    <h1>{ha(total.ppri)} à urbaniser en zone inondable ; des seniors plus loin de leur médecin ?</h1>
+    <p class="mut">Chaque thème du site a sa page. Ici, on en croise deux à deux pour répondre à des questions qu'aucun jeu de données ne traite seul : les terrains que les plans d'urbanisme ouvrent à la construction sont-ils épargnés par les crues ? Les habitants les plus âgés vivent-ils plus loin des soins ?</p>
+    <ul class="ancres"><li><a href="#inondable">Urbaniser en zone inondable</a></li><li><a href="#ages">Accès aux soins et âge</a></li><li><a href="#methode">D'où viennent ces chiffres</a></li></ul>
+  </div>
+
+  <section id="inondable"><div class="w">
+    <h2>Des terrains à urbaniser en zone inondable<Source ids={['urbanisme', 'ppri', 'tri']} /></h2>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+    <p class="mut">En rouge, les morceaux de zones « à urbaniser » du PLUiH qui recouvrent une zone inondable. Les contours ambrés sont les zones à urbaniser, les bleus les zones réglementées par les plans de prévention (foncé : interdiction ; clair : constructible sous conditions). Survolez un morceau rouge pour le détail.</p>
+    <div class="ca box-rel" data-w={W} data-h={H}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des zones à urbaniser situées en zone inondable">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="cm-g">{cm.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-code={c.code} d={c.d} /></a>)}</g>
+        <g class="ppri">{zonesPpri.slice().reverse().map(z => <path d={z.d} fill={z.couleur} fill-opacity={z.id === '03' ? 0.55 : 0.4} />)}</g>
+        <g class="au">{auCouches.map(a => <path d={a.d} fill={a.couleur} fill-opacity="0.35" stroke={a.couleur} stroke-width="1" vector-effect="non-scaling-stroke" />)}</g>
+        <g class="morc">{morcs.map(m => <path d={m.d} data-tip={m.tip} />)}</g>
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+        <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+      </div>
+      <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">
+      {AU.map(a => <li><i style={`background:${a.couleur}`}></i>{a.label}</li>)}
+      {zonesPpri.map(z => <li><i style={`background:${z.couleur}`}></i>PPRI : {z.court.toLowerCase()}</li>)}
+      <li><i style="background:#d6291c"></i>À urbaniser et inondable</li>
+    </ul>
+
+    <h3>Commune par commune</h3>
+    <p class="mut">Hectares à urbaniser (habitat, activités et réserves) qui tombent en zone inondable. Les trois premières colonnes viennent des plans de prévention ; la dernière du scénario de crue extrême, connu seulement pour les communes du territoire à risque de Rouen-Louviers.</p>
+    <div class="scroll box-rel"><div class="tab" role="table">
+      <div class="lg lg-t" role="row"><span>Commune</span><span>À urbaniser (ha)</span><span>Zone d'interdiction</span><span>Sous conditions</span><span>Crue extrême</span></div>
+      {concernees.map(l => (
+        <div class="lg" role="row" data-tip={tipLigne(l)}>
+          <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
+          <span class="v">{dec(l.ha, 0)}</span>
+          <span class="b"><b style={`width:${(l.z03 / maxCom) * 100}%;background:#1b5ea8`}></b><em>{l.z03 >= 0.05 ? dec(l.z03, 1) : '–'}</em></span>
+          <span class="b"><b style={`width:${(l.z02 / maxCom) * 100}%;background:#79b6ea`}></b><em>{l.z02 >= 0.05 ? dec(l.z02, 1) : '–'}</em></span>
+          <span class="b"><b style={`width:${(l.extreme / maxCom) * 100}%;background:#c8503c`}></b><em>{l.extreme >= 0.05 ? dec(l.extreme, 1) : '–'}</em></span>
+        </div>
+      ))}
+    </div><div class="tip" aria-hidden="true"></div></div>
+    <p class="sm mut">Colonnes en hectares ; les zones d'interdiction et sous conditions ne se recouvrent pas, la crue extrême recoupe les deux. Les communes avec moins d'un demi-hectare concerné ne sont pas listées.</p>
+    <Voir>Les zones, une à une : <a href={href('/urbanisme/')}>la page Urbanisme</a> et <a href={href('/inondation/')}>la page Risque inondation</a>.</Voir>
+  </div></section>
+
+  <section id="ages"><div class="w">
+    <h2>Accès aux soins, à l'école et âge des habitants<Source ids={['bpe', 'carreaux']} /></h2>
+    <div class="kpis">{kpisAge.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+    <h3>Combien de minutes jusqu'au plus proche ?</h3>
+    <p class="mut">Temps moyen en voiture jusqu'au service le plus proche, pour tous les habitants, pour les 65 ans et plus et pour les moins de 18 ans. Un habitant d'une commune qui a le service compte pour 0 minute ; au-delà de 30 minutes, on compte {MIN_ABSENT}. Les services pour les seniors sont en haut, ceux pour les enfants en bas.</p>
+    <div class="cmp box-rel">
+      <ul class="leg"><li><i style="background:#8b96a3"></i>Tous les habitants</li><li><i style="background:#8e5fb5"></i>65 ans et plus</li><li><i style="background:#f0a500"></i>Moins de 18 ans</li></ul>
+      {lignesBil.map(l => (
+        <div class="cmp-l" data-tip={`<b>${l.label}</b><br>${sw('#8b96a3')}Tous : ${dec(l.b.tous.moy, 1)} min<br>${sw('#8e5fb5')}65 ans et plus : ${dec(l.b.seniors.moy, 1)} min, ${fmt(l.b.seniors.sans)} sans le service sur place<br>${sw('#f0a500')}Moins de 18 ans : ${dec(l.b.jeunes.moy, 1)} min, ${fmt(l.b.jeunes.sans)} sans le service sur place`}>
+          <span class="n">{l.label}</span>
+          <span class="bs">
+            {[['tous', '#8b96a3'], ['seniors', '#8e5fb5'], ['jeunes', '#f0a500']].map(([g, c]) => <span class="r"><b style={`width:${(l.b[g].moy / maxMin) * 100}%;background:${c}`}></b><em>{dec(l.b[g].moy, 1)} min</em></span>)}
+          </span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Les écarts entre les trois groupes sont faibles : les communes les plus âgées ne sont pas systématiquement les plus éloignées. Ce qui compte surtout, c'est le service lui-même (le médecin est sur place dans la plupart des communes peuplées, l'urgence ou le cardiologue jamais) et la capacité de chacun à conduire, que les données ne mesurent pas.</p>
+
+    <h3>Les communes âgées et éloignées</h3>
+    <p class="mut">Chaque cercle est une commune (sa taille suit la population). Plus il est à droite, plus il compte de personnes de 65 ans et plus ; plus il est haut, plus le service est loin. Les communes en haut à droite cumulent les deux.</p>
+    <div class="seg petit sc-svc" role="group" aria-label="Service à afficher">{SERVICES_AGE.map((s, i) => <button type="button" data-v={s.id} aria-pressed={String(s.id === DEF)}>{s.label}</button>)}</div>
+    <div class="sc-box box-rel">
+      <svg class="sc" viewBox="0 0 760 420" role="img" aria-label="Part des 65 ans et plus et temps de trajet jusqu'au service, par commune"></svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sc-texte mut" aria-live="polite"></p>
+    <script type="application/json" id="age-data" set:html={JSON.stringify(donnees)}></script>
+    <Voir>Le détail des services : <a href={href('/equipements/')}>la page Équipements</a> ; la pyramide des âges de chaque commune : <a href={href('/communes/')}>les fiches commune</a>.</Voir>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="notes">
+      <li><b>Zones à urbaniser.</b> Zones AU (habitat et activités) et 2AU du Géoportail de l'Urbanisme, version du 5 février 2026, polygones simplifiés à 6 m. Les 2AU sont des réserves à long terme, constructibles seulement après modification du plan.</li>
+      <li><b>Zones inondables.</b> Zones réglementées des six plans de prévention (DDTM de l'Eure, hors zone jaune non tracée), et surfaces inondables du scénario de crue extrême du territoire à risque important de Rouen-Louviers-Austreberthe. Cette dernière couche ne couvre pas tout l'Eure ni l'Iton : une absence de « crue extrême » n'est pas une absence de risque.</li>
+      <li><b>Croisement.</b> Intersection des polygones en Lambert 93 (script <code>scripts/build-croisements.py</code>). Un terrain classé à urbaniser n'est pas forcément construit : le plan de prévention encadre ou interdit ce qui peut s'y bâtir, et les plans d'urbanisme sont mis en cohérence avec lui lors de leurs révisions. Les chiffres signalent les endroits à regarder, pas des erreurs.</li>
+      <li><b>Âge des habitants.</b> Part des 65 ans et plus et des moins de 18 ans dans les carreaux de 200 m de l'INSEE (Filosofi 2021), regroupés par commune puis appliqués à la population de la commune ({fmt(popAge.pop)} habitants) : ce sont des estimations arrondies, pas un recensement par âge.</li>
+      <li><b>Temps d'accès.</b> Trajet en voiture depuis la mairie jusqu'à l'équipement le plus proche (BPE 2025, itinéraires OpenStreetMap), le même calcul que sur <a href={href('/equipements/')}>la page Équipements</a>. Il ne tient pas compte des transports en commun ni des personnes qui ne conduisent pas, ni des soins à domicile.</li>
+    </ul>
+    <p class="sm mut">Croisement des zones calculé le {releve.split('-').reverse().join('/')}.</p>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.ancres{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;padding:0;margin:14px 0 0;font-size:15px}
+.ancres a{color:var(--blue)}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+h3{margin:36px 0 6px;font-size:20px}
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(420px,72vh,780px);margin-top:12px}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{fill:#eef0f2;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke}
+.ppri path,.au path{pointer-events:none}
+.morc path{fill:#d6291c;stroke:#7d120a;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.morc path:hover{fill:#ff5a4d}
+.scroll{overflow-x:auto}
+.tab{display:flex;flex-direction:column;min-width:640px;max-width:900px;margin-top:8px}
+.lg{display:grid;grid-template-columns:minmax(0,10em) 5.5em repeat(3,minmax(0,1fr));gap:12px;align-items:center;padding:3px 6px;border-radius:8px}
+.lg:not(.lg-t):hover{background:var(--soft)}
+.lg-t{font-size:13px;color:var(--mut);font-weight:600}
+.lg .n{color:var(--ink);text-decoration:none;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg a.n:hover{text-decoration:underline}
+.lg .v{text-align:right;font-variant-numeric:tabular-nums}
+.lg .b{position:relative;display:flex;align-items:center;height:20px;background:var(--soft);border-radius:5px;overflow:hidden}
+.lg .b b{position:absolute;left:0;top:0;bottom:0;border-radius:5px 0 0 5px;min-width:0}
+.lg .b em{position:relative;font-style:normal;font-size:13px;font-weight:700;padding-left:6px;font-variant-numeric:tabular-nums;mix-blend-mode:normal}
+.cmp{max-width:900px;position:relative}
+.cmp-l{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:12px;align-items:center;padding:5px 6px;border-radius:8px}
+.cmp-l:hover{background:var(--soft)}
+.cmp-l .n{font-weight:600}
+.bs{display:grid;gap:2px}
+.bs .r{display:flex;align-items:center;gap:8px;height:11px}
+.bs .r b{display:block;height:100%;border-radius:0 3px 3px 0;min-width:1px}
+.bs .r em{font-style:normal;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-box{max-width:900px;margin-top:6px}
+.sc{width:100%;height:auto;display:block;background:var(--soft);border-radius:14px}
+.sc :global(text){font-size:12px;fill:var(--mut)}
+.sc :global(circle){fill:#8e5fb5;fill-opacity:.55;stroke:#5b3a7a;stroke-width:1px;cursor:pointer;transition:cy .35s}
+.sc :global(circle:hover){fill-opacity:.9}
+.sc :global(line){stroke:var(--line)}
+.sc :global(line.moy){stroke:var(--mut);stroke-dasharray:4 4}
+.notes{padding-left:20px;display:grid;gap:8px;max-width:78ch}
+@media(prefers-reduced-motion:reduce){.sc :global(circle){transition:none}}
+</style>
+
+<script>
+import { infobulles } from '../lib/infobulle.js';
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const dec = (n, d = 1) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+infobulles();
+
+const carte = document.querySelector('.ca');
+const svg = carte.querySelector('svg');
+zoomable(carte, svg, +carte.dataset.w, +carte.dataset.h);
+survol(svg, '.morc path');
+
+// Nuage de points : part des 65+ (x), minutes jusqu'au service (y)
+const D = JSON.parse(document.getElementById('age-data').textContent);
+const sc = document.querySelector('svg.sc'), NS = 'http://www.w3.org/2000/svg';
+const L = 56, R = 744, T = 16, B = 380, X0 = 10, X1 = 40, Y1 = 35;
+const X = v => L + ((v * 100 - X0) / (X1 - X0)) * (R - L);
+const Y = m => B - (m / Y1) * (B - T);
+const el = (n, a, p = sc) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+for (let m = 0; m <= 30; m += 10) { el('line', { x1: L, x2: R, y1: Y(m), y2: Y(m) }); el('text', { x: L - 8, y: Y(m) + 4, 'text-anchor': 'end' }).textContent = m + ' min'; }
+for (let p = 10; p <= 40; p += 5) el('text', { x: X(p / 100), y: B + 20, 'text-anchor': 'middle' }).textContent = p + ' %';
+el('text', { x: (L + R) / 2, y: 412, 'text-anchor': 'middle' }).textContent = 'Part des habitants de 65 ans et plus';
+el('line', { class: 'moy', x1: X(D.moy.s), x2: X(D.moy.s), y1: T, y2: B });
+el('text', { x: X(D.moy.s) + 6, y: T + 10 }).textContent = 'moyenne de l’agglo';
+const rMax = Math.sqrt(Math.max(...D.communes.map(c => c.pop)));
+const pts = D.communes.map(c => {
+  const circ = el('circle', { cx: X(Math.min(c.ps, X1 / 100)), r: 4 + (Math.sqrt(c.pop) / rMax) * 22, cy: B });
+  circ.addEventListener('click', () => { location.href = `${D.base}/communes/${c.code}/`; });
+  return { c, circ };
+});
+const texte = document.querySelector('.sc-texte');
+function afficher(id) {
+  const s = D.services.find(x => x.id === id), g = s.groupe === 'jeunes' ? 'jeunes' : 'seniors';
+  for (const { c, circ } of pts) {
+    const [min, sur, ou] = c.d[id];
+    circ.setAttribute('cy', Y(Math.min(min, Y1)));
+    circ.dataset.tip = `<b>${c.nom}</b> · ${fmt(c.pop)} habitants<br>${dec(c.ps * 100, 0)} % de 65 ans et plus (environ ${fmt(c.seniors)}), ${dec(c.pj * 100, 0)} % de moins de 18 ans<br>${s.label} : ` + (sur ? 'sur place' : `à ${min >= D.absent ? 'plus de 30' : Math.round(min)} min${ou ? ', à ' + ou : ''}`);
+    circ.setAttribute('aria-label', c.nom);
+  }
+  const b = s.b, loin = D.communes.filter(c => c.d[id][0] > 10 && c.ps >= D.moy.s).sort((a, b) => b.seniors - a.seniors).slice(0, 4).map(c => c.nom);
+  texte.innerHTML = `<b>${s.label}</b> : ${b.tous.sans ? `${fmt(b.tous.sans)} habitants (${fmt(b.seniors.sans)} de 65 ans et plus, ${fmt(b.jeunes.sans)} de moins de 18 ans) vivent dans une commune qui n'en a pas.` : 'toutes les communes en ont un.'} Temps moyen : ${dec(b.tous.moy, 1)} min pour tous, ${dec(b.seniors.moy, 1)} min pour les 65 ans et plus, ${dec(b.jeunes.moy, 1)} min pour les moins de 18 ans.` + (loin.length ? ` Communes plus âgées que la moyenne à plus de 10 minutes : ${loin.join(', ')}.` : ' Aucune commune plus âgée que la moyenne n’est à plus de 10 minutes.');
+}
+const seg = segment(document.querySelector('.sc-svc'), afficher);
+afficher(seg.value);
+</script>
