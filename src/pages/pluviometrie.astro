@@ -1,0 +1,253 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec, data, path, project, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { stations, MOIS, MOIS_C, AN_MAX, NORMALE, P0, P1, COULEURS_ST, SAISONS, annees, moyenne, tot, normale, glissante, extreme, moisMoyen, saison, records, couleurEcart, couleurRapport, signe } from '../lib/pluviometrie.js';
+
+const per = ([a, b]) => `${a}-${b}`;
+const mm = v => fmt(Math.round(v)) + ' mm';
+const [louviers, andelys, huest] = stations;
+const sec = extreme(louviers, false), humide = extreme(louviers, true);
+const j10 = s => moyenne(s, a => a.j10, NORMALE);
+const rec = records(louviers, 1)[0];
+
+const kpis = [
+  [mm(normale(louviers)), `de pluie par an à Louviers en moyenne ${per(NORMALE)} (Les Andelys : ${fmt(Math.round(normale(andelys)))}, Évreux-Huest : ${fmt(Math.round(normale(huest)))}). Paris reçoit environ 640 mm`, 'hl'],
+  [`${fmt(Math.round(sec[1]))} → ${fmt(Math.round(humide[1]))} mm`, `de l'année la plus sèche (${sec[0]}) à la plus humide (${humide[0]}) à Louviers : une année peut recevoir plus de deux fois et demie la pluie d'une autre`],
+  [dec(j10(louviers), 0) + ' jours', `par an avec au moins 10 mm de pluie à Louviers, sur un total d'environ ${dec(moyenne(louviers, a => a.j1, NORMALE), 0)} jours avec au moins 1 mm`],
+  [`${dec(rec[1], 0)} mm`, `tombés en une seule journée de ${rec[0]} à Louviers, la plus forte pluie journalière relevée depuis ${annees(louviers)[0]}`],
+];
+
+// ---------- 1. Carte des stations ----------
+const fond = data.voisins.map(g => path(g));
+const agglo = data.communes.map(c => path(c.geo));
+const pts = stations.map(s => ({ s, xy: project(s.lon, s.lat) }));
+const marge = 60;
+const bx0 = Math.min(...pts.map(p => p.xy[0])) - marge * 2, bx1 = Math.max(...pts.map(p => p.xy[0])) + marge * 2;
+const by0 = Math.min(...pts.map(p => p.xy[1])) - marge * 2.2, by1 = Math.max(...pts.map(p => p.xy[1])) + marge * 2.2;
+const vb = `${bx0.toFixed(0)} ${by0.toFixed(0)} ${(bx1 - bx0).toFixed(0)} ${(by1 - by0).toFixed(0)}`;
+const NMIN = 550, NMAX = 800;
+const couleurNorm = v => { const t = Math.max(0, Math.min(1, (v - NMIN) / (NMAX - NMIN))); const a = [226, 238, 250], b = [27, 100, 190]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
+const carte = pts.map(({ s, xy }) => {
+  const n = normale(s), ans = annees(s);
+  return { s, x: xy[0], y: xy[1], n, couleur: couleurNorm(n), tip: `${sw(couleurNorm(n))}<b>${s.nom}</b> · ${s.alt} m<br><b>${mm(n)}</b> par an en moyenne ${per(NORMALE)}<br>${dec(j10(s), 0)} jours par an à 10 mm ou plus<br><small>Mesures annuelles complètes de ${ans[0]} à ${ans.at(-1)}</small>` };
+});
+
+// ---------- 2. Station par station : barres, carte de chaleur, saisons, jours ----------
+const BW = 1000, BH = 340, BL = 52, BR = 90, BT = 16, BB = 30;
+const parStation = stations.map(s => {
+  const ans = annees(s), a0 = ans[0], n = normale(s), nbCol = AN_MAX - a0 + 1;
+  // Barres : écart de chaque année à la normale.
+  const emax = 400, cy = e => BT + (1 - (e + emax) / (2 * emax)) * (BH - BT - BB);
+  const cw = (BW - BL - BR) / nbCol, cx = a => BL + (a - a0) * cw;
+  const barres = ans.map(a => { const e = s.an[a].tot - n; return { a, x: cx(a), y: e >= 0 ? cy(e) : cy(0), h: Math.abs(cy(e) - cy(0)), c: couleurEcart(e, 250), tip: `<b>${a}</b> · ${s.nom}<br>${sw(couleurEcart(e, 250))}${mm(s.an[a].tot)} de pluie<br><b>${signe(e)} mm</b> par rapport à la moyenne ${per(NORMALE)}<small><br>${s.an[a].j10} jours à 10 mm ou plus</small>` }; });
+  const lisse = ans.map(a => [a, glissante(s, a)]).filter(p => p[1] != null);
+  const ligne = 'M' + lisse.map(([a, v]) => `${(cx(a) + cw / 2).toFixed(1)},${cy(v - n).toFixed(1)}`).join('L');
+  const ticks = [-300, -200, -100, 0, 100, 200, 300].map(e => ({ e, y: cy(e) }));
+  const decennies = []; for (let a = Math.ceil(a0 / 10) * 10; a <= AN_MAX; a += 10) decennies.push({ a, x: cx(a) + cw / 2 });
+  // Carte de chaleur année x mois : pluie du mois rapportée à la moyenne de ce mois.
+  const HL = 84, HR = 8, HT = 8, HH = 24, HB = 28, hw = (BW - HL - HR) / nbCol;
+  const normMois = MOIS.map((_, i) => moisMoyen(s, i, NORMALE));
+  const cases = ans.flatMap(a => s.an[a].m.map((v, i) => ({ x: HL + (a - a0) * hw, y: HT + i * HH, c: couleurRapport(v / normMois[i]), tip: `<b>${MOIS[i][0].toUpperCase() + MOIS[i].slice(1)} ${a}</b> · ${s.nom}<br>${sw(couleurRapport(v / normMois[i]))}${dec(v, 0)} mm<br>${v >= normMois[i] ? 'soit ' + dec(v / normMois[i], 1) + ' fois' : 'soit ' + dec(v / normMois[i], 1) + ' fois'} la moyenne du mois (${dec(normMois[i], 0)} mm)` })));
+  // Saisons et mois : deux périodes de trente ans.
+  const MW = 1000, MH = 280, ML = 40, MR = 10, MT = 14, MB = 30;
+  const mmax = Math.ceil(Math.max(...MOIS.map((_, i) => Math.max(moisMoyen(s, i, P0), moisMoyen(s, i, P1)))) / 10) * 10 + 10;
+  const my = v => MT + (1 - v / mmax) * (MH - MT - MB), gw = (MW - ML - MR) / 12;
+  const mois = MOIS.map((nm, i) => { const v0 = moisMoyen(s, i, P0), v1 = moisMoyen(s, i, P1), x = ML + i * gw; return { i, x, v0, v1, y0: my(v0), y1: my(v1), tip: `<b>${nm[0].toUpperCase() + nm.slice(1)}</b> · ${s.nom}<br>${sw('#9aa5b0')}${dec(v0, 0)} mm en ${per(P0)}<br>${sw('#1b64be')}${dec(v1, 0)} mm en ${per(P1)}` }; });
+  const mticks = []; for (let t = 0; t <= mmax; t += 20) mticks.push({ t, y: my(t) });
+  const sais = SAISONS.map(([nom, ms]) => ({ nom, v0: saison(s, ms, P0), v1: saison(s, ms, P1) }));
+  // Jours de pluie forte (10 mm et plus).
+  const jmax = Math.ceil(Math.max(...ans.map(a => s.an[a].j10)) / 10) * 10 + 5;
+  const jy = v => BT + (1 - v / jmax) * (BH - BT - BB);
+  const jb = ans.map(a => ({ a, x: cx(a), y: jy(s.an[a].j10), h: BH - BB - jy(s.an[a].j10), tip: `<b>${a}</b> · ${s.nom}<br>${s.an[a].j10} jours à 10 mm ou plus<small><br>dont ${s.an[a].j30} à 30 mm ou plus · plus forte pluie du jour : ${s.an[a].ab ? dec(s.an[a].ab[0], 0) + ' mm' : '—'}</small>` }));
+  const jticks = []; for (let t = 0; t <= jmax; t += 10) jticks.push({ t, y: jy(t) });
+  const paliers = [P0, P1].map(p => { const v = moyenne(s, a => a.j10, p), a0p = Math.max(p[0], a0); return { p, v, x0: cx(a0p), x1: cx(p[1]) + cw }; });
+  return { s, n, a0, barres, ligne, ticks, decennies, cy, HL, HT, HH, HB, hw, cases, nbCol, mois, mticks, gw, my, sais, jb, jticks, paliers, jy, MW, MH, ML, MT, MB, MR, jmax, rec: records(s, 5) };
+});
+
+---
+<Base title="Pluviométrie · Seine-Eure en données" description="Combien il pleut autour de l'Agglomération Seine-Eure depuis les années 1950 : pluie annuelle, mois par mois, saisons, jours de pluie forte et plus fortes pluies, d'après les stations Météo-France.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{mm(normale(louviers))} de pluie par an, mais jamais deux années pareilles</h1>
+    <p class="mut">Il tombe en moyenne {mm(normale(louviers))} d'eau par an à Louviers, soit {dec(normale(louviers), 0)} litres sur chaque mètre carré. Mais d'une année à l'autre l'écart est énorme : {fmt(Math.round(sec[1]))} mm en {sec[0]}, {fmt(Math.round(humide[1]))} mm en {humide[0]}. Et, contrairement à la température, rien n'indique une hausse ou une baisse du total annuel depuis les années 1960 : ce qui change, c'est la saison où il pleut.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Où on mesure, et combien il pleut<Source ids={['meteo']} /></h2>
+    <p class="mut">Chaque rond est une station météo. Plus il est foncé, plus il pleut. Louviers et Les Andelys, en fond de vallée de la Seine, reçoivent environ {fmt(Math.round((normale(louviers) + normale(andelys)) / 2))} mm par an ; Évreux-Huest, sur le plateau au sud, un peu moins de {fmt(Math.round(normale(huest) / 50) * 50)} mm. Louviers est la seule des trois dans l'agglo.</p>
+    <div class="ct box-rel">
+      <svg viewBox={vb} role="img" aria-label="Carte des stations météo autour de l'agglo, colorées selon la pluie annuelle moyenne">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="agg">{agglo.map(d => <path d={d} />)}</g>
+        {carte.map(c => (
+          <g class="st" data-tip={c.tip} tabindex="0">
+            <circle cx={c.x} cy={c.y} r="58" class="hit" />
+            <circle cx={c.x} cy={c.y} r="40" fill={c.couleur} class="pl" />
+            <text x={c.x} y={c.y + 7} text-anchor="middle" class="st-v" style={c.n > 700 ? 'fill:#fff' : ''}>{Math.round(c.n)}</text>
+            <text x={c.x} y={c.y - 56} text-anchor="middle" class="st-n">{c.s.nom}</text>
+          </g>
+        ))}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style={`background:${couleurNorm(NMIN)}`}></i>550 mm par an</li><li><i style={`background:${couleurNorm(675)}`}></i>675 mm</li><li><i style={`background:${couleurNorm(NMAX)}`}></i>800 mm</li></ul>
+  </div></section>
+
+  <section id="annees"><div class="w">
+    <h2>Une année après l'autre<Source ids={['meteo']} /></h2>
+    <p class="mut">Choisissez une station : les graphiques de cette partie et des trois suivantes changent avec elle.</p>
+    <div class="seg st-q" role="group" aria-label="Station">{stations.map((s, i) => <button type="button" data-v={s.nom} aria-pressed={String(i === 0)}>{s.nom}</button>)}</div>
+
+    <h3>Plus ou moins de pluie que d'habitude</h3>
+    <p class="mut">Chaque barre est une année. Bleu : plus de pluie que la moyenne {per(NORMALE)} de la station, brun : moins. Le trait noir est la moyenne des dix dernières années : il oscille autour de zéro sans jamais s'en écarter durablement.</p>
+    {parStation.map((p, i) => (
+      <div class="box-rel st1" data-q={p.s.nom} hidden={i !== 0}>
+        <svg viewBox={`0 0 ${BW} ${BH}`} role="img" aria-label={`Pluie annuelle de ${p.s.nom} par rapport à la moyenne`}>
+          {p.ticks.map(t => <g><line class={t.e === 0 ? 'zero' : 'grid'} x1={BL} x2={BW - BR} y1={t.y} y2={t.y} /><text class="xl" x={BL - 8} y={t.y + 4} text-anchor="end">{t.e > 0 ? '+' : t.e < 0 ? '−' : ''}{Math.abs(t.e)}</text></g>)}
+          {p.decennies.map(d => <text class="xl" x={d.x} y={BH - 8} text-anchor="middle">{d.a}</text>)}
+          {p.barres.map(b => <rect x={b.x + 0.5} y={b.y} width={(BW - BL - BR) / p.nbCol - 1} height={Math.max(b.h, 1)} fill={b.c} class="bar" data-tip={b.tip} />)}
+          <path d={p.ligne} class="lisse" />
+          <text class="nm" x={BW - BR + 8} y={p.cy(0) + 4}>moy. {dec(p.n, 0)}</text>
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+    ))}
+
+    <h3>Mois par mois, depuis {parStation[0].a0}</h3>
+    <p class="mut">Chaque case est un mois. Bleu : plus de pluie que d'habitude à cette période de l'année, brun : moins, blanc : dans la moyenne. On y lit les épisodes secs (le printemps et l'été 1976, l'été 2022) et les périodes très arrosées (l'automne 2000, mars 2001).</p>
+    {parStation.map((p, i) => (
+      <div class="box-rel st1" data-q={p.s.nom} hidden={i !== 0}>
+        <svg viewBox={`0 0 ${BW} ${p.HT + 12 * p.HH + p.HB}`} role="img" aria-label={`Pluie de chaque mois à ${p.s.nom} rapportée à la moyenne du mois`}>
+          {MOIS.map((m, k) => <text class="xl" x={p.HL - 8} y={p.HT + k * p.HH + p.HH / 2 + 4} text-anchor="end">{m.slice(0, 4)}{m.length > 4 ? '.' : ''}</text>)}
+          {p.cases.map(c => <rect x={c.x} y={c.y} width={p.hw + 0.4} height={p.HH - 1} fill={c.c} data-tip={c.tip} />)}
+          {p.decennies.map(d => <text class="xl" x={d.x} y={p.HT + 12 * p.HH + 18} text-anchor="middle">{d.a}</text>)}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+    ))}
+    <ul class="leg"><li><i style={`background:${couleurRapport(0.15)}`}></i>très sec (cinq fois moins)</li><li><i style={`background:${couleurRapport(0.5)}`}></i>deux fois moins</li><li><i style={`background:${couleurRapport(1)};box-shadow:inset 0 0 0 1px var(--line)`}></i>moyenne</li><li><i style={`background:${couleurRapport(2)}`}></i>deux fois plus</li><li><i style={`background:${couleurRapport(6)}`}></i>très humide (cinq fois plus)</li></ul>
+  </div></section>
+
+  <section id="saisons"><div class="w">
+    <h2>Quand il pleut<Source ids={['meteo']} /></h2>
+    <p class="mut">Pluie moyenne de chaque mois sur deux périodes de trente ans : {per(P0)} en gris, {per(P1)} en bleu. Le total annuel bouge peu, mais la pluie se déplace : plus d'eau en hiver, un peu moins au printemps. Survolez un mois pour les chiffres.</p>
+    {parStation.map((p, i) => (
+      <div class="box-rel st1" data-q={p.s.nom} hidden={i !== 0}>
+        <svg viewBox={`0 0 ${p.MW} ${p.MH}`} role="img" aria-label={`Pluie moyenne de chaque mois à ${p.s.nom}, deux périodes`}>
+          {p.mticks.map(t => <g><line class="grid" x1={p.ML} x2={p.MW - p.MR} y1={t.y} y2={t.y} /><text class="xl" x={p.ML - 8} y={t.y + 4} text-anchor="end">{t.t}</text></g>)}
+          {p.mois.map(m => (
+            <g data-tip={m.tip} class="mo">
+              <rect x={m.x} y={p.MT} width={p.gw} height={p.MH - p.MT - p.MB} fill="transparent" />
+              <rect x={m.x + p.gw * 0.14} y={m.y0} width={p.gw * 0.34} height={p.MH - p.MB - m.y0} fill="#9aa5b0" />
+              <rect x={m.x + p.gw * 0.52} y={m.y1} width={p.gw * 0.34} height={p.MH - p.MB - m.y1} fill="#1b64be" />
+              <text class="xl" x={m.x + p.gw / 2} y={p.MH - 10} text-anchor="middle">{MOIS_C[m.i]}</text>
+            </g>
+          ))}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+        <div class="sais">{p.sais.map(x => <div><b>{x.nom}</b><span>{dec(x.v0, 0)} → {dec(x.v1, 0)} mm</span><small class={x.v1 >= x.v0 ? 'plus' : 'moins'}>{signe(x.v1 - x.v0)} mm</small></div>)}</div>
+      </div>
+    ))}
+  </div></section>
+
+  <section id="fortes"><div class="w">
+    <h2>Les jours de forte pluie<Source ids={['meteo']} /></h2>
+    <p class="mut">Nombre de jours par an où il tombe au moins 10 mm, soit dix litres par mètre carré : une vraie averse. Les traits horizontaux donnent la moyenne de {per(P0)} et celle de {per(P1)}. Le tableau liste les cinq plus fortes pluies relevées en une journée.</p>
+    {parStation.map((p, i) => (
+      <div class="box-rel st1" data-q={p.s.nom} hidden={i !== 0}>
+        <svg viewBox={`0 0 ${BW} ${BH}`} role="img" aria-label={`Jours à 10 mm ou plus par année à ${p.s.nom}`}>
+          {p.jticks.map(t => <g><line class="grid" x1={BL} x2={BW - BR} y1={t.y} y2={t.y} /><text class="xl" x={BL - 8} y={t.y + 4} text-anchor="end">{t.t}</text></g>)}
+          {p.decennies.map(d => <text class="xl" x={d.x} y={BH - 8} text-anchor="middle">{d.a}</text>)}
+          {p.jb.map(b => <rect x={b.x + 0.5} y={b.y} width={(BW - BL - BR) / p.nbCol - 1} height={b.h} class="bar j" data-tip={b.tip} />)}
+          {p.paliers.map(q => <g><line class="palier" x1={q.x0} x2={q.x1} y1={p.jy(q.v)} y2={p.jy(q.v)} /><text class="pal-t" x={(q.x0 + q.x1) / 2} y={p.jy(q.v) - 6} text-anchor="middle">{dec(q.v, 0)} j</text></g>)}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+        <table class="rec"><caption class="sm mut">Plus fortes pluies en une journée à {p.s.nom}</caption><tbody>{p.rec.map(([a, v]) => <tr><th>{a}</th><td><b>{dec(v, 1)} mm</b></td><td class="mut">{dec(v, 0)} litres par m², soit {dec(v / normale(p.s) * 100, 0)} % d'une année moyenne en un jour</td></tr>)}</tbody></table>
+      </div>
+    ))}
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Météo-France publie sur data.gouv.fr les relevés mensuels de toutes ses stations. Le site garde trois stations qui ont mesuré la pluie sur de longues périodes : Louviers (25 m, dans l'agglo, depuis 1959), Les Andelys (16 m, depuis 1950) et Évreux-Huest (138 m, depuis 1968).</p>
+    <ul class="sm mut notes">
+      <li>Seules les années complètes (douze mois mesurés) sont comptées : {AN_MAX} est la dernière. Louviers n'a pas d'année 2007 : la base ne contient pas ses mesures de septembre à décembre, l'année est laissée vide.</li>
+      <li>Un pluviomètre mesure un point précis, et la pluie varie beaucoup sur quelques kilomètres, surtout lors des orages. Évreux-Huest mesure environ 15 à 20 % de moins que Louviers : ce n'est pas forcément un écart réel, car un pluviomètre exposé au vent sur un plateau capte moins bien la pluie. Seule l'évolution se compare.</li>
+      <li>La moyenne de référence est {per(NORMALE)}, la « normale » trentenaire utilisée par Météo-France. Les deux périodes comparées pour les mois et les jours de forte pluie sont {per(P0)} et {per(P1)}, trente ans chacune ; Évreux-Huest n'a mesuré qu'à partir de 1968, sa première période est donc plus courte.</li>
+      <li>Les séries brutes n'ont pas été homogénéisées : un changement de pluviomètre ou de lieu de mesure peut créer un petit saut. Les différences de quelques pour cent entre deux périodes sont à prendre avec prudence ; celles de la saison hivernale, visibles sur les trois stations, sont plus solides.</li>
+      <li>La plus forte pluie d'une journée est celle de la journée de relevé, de 6 h à 6 h le lendemain pour Météo-France : un orage peut être coupé en deux jours. Les cumuls sur une heure ou quelques minutes, qui comptent pour le ruissellement, ne figurent pas dans cette base mensuelle.</li>
+    </ul>
+    <Voir>Les années de pluie et leurs effets : <a href={href('/inondation/')}>le risque d'inondation</a> ; l'autre grandeur du climat local : <a href={href('/temperatures/')}>les températures</a> ; et la ressource qu'on en tire : <a href={href('/eau/')}>l'eau</a>.</Voir>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+h3{margin:28px 0 4px;font-size:1.1rem}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.xl,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.grid{stroke:var(--line)}
+.zero{stroke:var(--ink);stroke-width:1.2}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;padding:0;margin:10px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ct{background:var(--soft);border-radius:14px;padding:8px}
+.ct svg{overflow:hidden;height:clamp(380px,62vh,540px)}
+.hit{fill:transparent}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.agg path{fill:var(--bg);stroke:var(--line);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.st{cursor:pointer}
+.st circle.pl{stroke:var(--ink);stroke-width:1.5px}
+.st-v{font-size:22px;font-weight:800;fill:#101418;pointer-events:none}
+.st-n{font-size:22px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.st:hover circle{stroke-width:3px}
+.bar{cursor:pointer}
+.bar.j{fill:#1b64be}
+.bar:hover{opacity:.7}
+.lisse{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.nm{font-size:14px;font-weight:800;fill:var(--ink)}
+.mo{cursor:pointer}
+.mo:hover rect:first-child{fill:var(--ink);fill-opacity:.06}
+.palier{stroke:var(--ink);stroke-width:2.5}
+.pal-t{font-size:14px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.sais{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.sais div{background:var(--soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.sais span{font-variant-numeric:tabular-nums}
+.sais small.plus{color:#1b64be;font-weight:700}
+.sais small.moins{color:#a8641a;font-weight:700}
+.rec{margin-top:16px;border-collapse:collapse;font-size:15px}
+.rec caption{text-align:left;padding-bottom:4px}
+.rec th,.rec td{padding:4px 14px 4px 0;text-align:left;font-weight:400;vertical-align:top}
+.rec th{font-variant-numeric:tabular-nums}
+.notes{max-width:80ch}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+segment(document.querySelector('.st-q'), v => {
+  document.querySelectorAll('.st1').forEach(el => { el.hidden = el.dataset.q !== v; });
+});
+</script>
