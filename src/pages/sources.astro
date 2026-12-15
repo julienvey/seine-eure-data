@@ -4,6 +4,9 @@ import { data, aBus } from '../lib/data.js';
 import { aElections } from '../lib/elections.js';
 import { aBudget } from '../lib/budget.js';
 import { aClimat } from '../lib/climat.js';
+// Fraîcheur : écrit par scripts/garde-donnees.mjs lors de la mise à jour automatique (absent tant qu'elle n'a pas tourné).
+const maj = Object.values(Object.values(import.meta.glob('../data/maj-statut.json', { eager: true }))[0]?.default ?? {});
+const jour = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jamais');
 const has = k => Object.keys(data[k] || {}).length > 0;
 const pt = id => (data.points?.[id]?.items?.length ? 'ok' : 'todo');
 const SRC = [
@@ -48,6 +51,14 @@ const SRC = [
       <thead><tr><th>Source</th><th>Producteur</th><th>Ce qu'on en tire</th><th>Statut</th></tr></thead>
       <tbody>{SRC.map(([a, b, c, s, u]) => <tr><td><a href={u} target="_blank" rel="noopener">{a}</a></td><td>{b}</td><td>{c}</td><td><span class={`tag ${s}`}>{s === 'ok' ? 'Intégré' : 'À brancher'}</span></td></tr>)}</tbody>
     </table></div>
+    {maj.length > 0 && <>
+      <h2 style="margin-top:32px">Fraîcheur des données</h2>
+      <p class="mut">Mise à jour automatique chaque lundi. Si une source ne répond pas, la dernière version valide est conservée : rien ne disparaît du site, la date ci-dessous indique simplement quand elle a été relue pour la dernière fois.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Données</th><th>Dernière mise à jour réussie</th><th>État</th></tr></thead>
+        <tbody>{maj.map(m => <tr><td>{m.nom}</td><td>{jour(m.ok_le)}</td><td><span class={`tag ${m.statut === 'ok' ? 'ok' : 'todo'}`}>{m.statut === 'ok' ? 'À jour' : 'Version précédente conservée'}</span></td></tr>)}</tbody>
+      </table></div>
+    </>}
     <p class="sm mut" style="margin-top:16px">Dernière mise à jour : {data.meta.genere}.</p>
   </div></section>
 </Base>
