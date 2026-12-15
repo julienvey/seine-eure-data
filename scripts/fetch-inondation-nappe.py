@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Remontées de nappe -> public/inondation-nappe.png (calque transparent aligné sur la carte) + src/data/inondation-nappe.json
+"""Remontées de nappe -> src/data/inondation-nappe.json (polygones par classe et par commune, survolables sur la carte, + chiffres par commune)
 
 Source : BRGM, carte des zones sensibles aux remontées de nappes (service WMS de Géorisques, couche REMNAPPE), image prise à la volée.
 Deux classes : zones potentiellement sujettes aux débordements de nappe (rouge dans le service) et aux inondations de cave (orange).
 L'image est demandée dans le cadre exact de la carte du site (projection équirectangulaire de src/lib/data.js, 1000 x 912 unités, doublées en pixels).
-Sortie : calque recolorié (bleu foncé = débordement, bleu clair = cave, le reste transparent) et, par commune, hectares et habitants (carreaux INSEE de 200 m, classe du centre du carreau).
+Sortie : les blocs de chaque classe, découpés par commune (lon/lat), et par commune hectares et habitants (carreaux INSEE de 200 m, classe du centre du carreau).
 Usage : python3 scripts/fetch-inondation-nappe.py [nappe.png déjà téléchargée]   (pip install pillow numpy shapely pyproj)
 """
 import json, math, os, subprocess, sys
@@ -38,10 +38,31 @@ deb = (r > 200) & (g < 80)           # rouge : débordement de nappe
 cave = (r > 200) & (g > 100) & (g < 190) & (b < 90)  # orange : inondation de cave
 cls = np.zeros((PY, PX), np.uint8); cls[cave] = 2; cls[deb] = 1  # débordement prioritaire
 
-pal = {1: (11, 95, 140, 255), 2: (125, 195, 225, 255)}
-out = np.zeros((PY, PX, 4), np.uint8)
-for k, c in pal.items(): out[cls == k] = c
-Image.fromarray(out).quantize(colors=4, method=Image.Quantize.FASTOCTREE).save(os.path.join(ROOT, 'public/inondation-nappe.png'), optimize=True)
+# Vectorisation : un bloc = une zone d'une classe, d'un seul tenant, découpée par commune.
+from shapely.affinity import affine_transform
+from shapely.geometry import box
+V = 2  # un pixel sur deux (≈ 20 m) : assez fin pour les cellules de 250 m
+def blocs(k):
+    sub = (cls[::V, ::V] == k)
+    rects = []
+    for i, row in enumerate(sub):
+        d = np.diff(np.concatenate(([0], row.astype(np.int8), [0])))
+        for a0, b0 in zip(np.where(d == 1)[0], np.where(d == -1)[0]):
+            rects.append(box(a0, i, b0, i + 1))
+    g = unary_union(rects)
+    # pixels de la grille réduite -> lon/lat
+    return affine_transform(g, [V * (LON1 - LON0) / PX, 0, 0, -V * (LAT1 - LAT0) / PY, LON0, LAT1])
+def anneaux(g):
+    return [[[ [round(x, 5), round(y, 5)] for x, y in ring.coords] for ring in [pl.exterior, *pl.interiors]] for pl in (g.geoms if hasattr(g, 'geoms') else [g]) if not pl.is_empty and pl.geom_type == 'Polygon']
+polys_com = {c['code']: unary_union([make_valid(Polygon(p[0], p[1:])) for p in c['geo']]) for c in terr['communes']}
+blocs_nappe = []
+for k, nom in ((2, 'cave'), (1, 'deb')):
+    g = blocs(k).simplify(0.00003)
+    for code, pg in polys_com.items():
+        z = g.intersection(pg)
+        if z.is_empty: continue
+        polys = [q for q in (z.geoms if hasattr(z, 'geoms') else [z]) if q.geom_type == 'Polygon' and q.area > 2e-9]
+        for q in polys: blocs_nappe.append({'id': nom, 'code': code, 'poly': anneaux(q)[0]})
 
 to93 = Transformer.from_crs(4326, 2154, always_xy=True).transform
 t3035 = Transformer.from_crs(3035, 4326, always_xy=True).transform
@@ -59,7 +80,7 @@ for c in terr['communes']:
     tot = int(m.sum())
     stats[c['code']] = {'ha': round(tot * cell_ha, 1), 'deb': round(int((m & (sub == 1)).sum()) * cell_ha, 1), 'cave': round(int((m & (sub == 2)).sum()) * cell_ha, 1), 'p': 0, 'pdeb': 0, 'pcave': 0}
 car = json.load(open(os.path.join(ROOT, 'src/data/carreaux.json')))
-polys = {c['code']: unary_union([make_valid(Polygon(p[0], p[1:])) for p in c['geo']]) for c in terr['communes']}
+polys = polys_com
 from shapely.geometry import Point
 for x, y, ind, *_ in car['cells']:
     lo, la = t3035(x + 100, y + 100)
@@ -72,6 +93,6 @@ for x, y, ind, *_ in car['cells']:
     if k == 2: s['pcave'] += ind
 for s in stats.values():
     for k in ('p', 'pdeb', 'pcave'): s[k] = round(s[k])
-json.dump({'releve': '2026-12-15', 'note': "Carte de sensibilité aux remontées de nappe du BRGM (cellules d'environ 250 m) ; population = carreaux INSEE de 200 m, classe au centre du carreau.", 'communes': stats},
+json.dump({'releve': '2026-12-15', 'blocs': blocs_nappe, 'note': "Carte de sensibilité aux remontées de nappe du BRGM (cellules d'environ 250 m) ; population = carreaux INSEE de 200 m, classe au centre du carreau.", 'communes': stats},
           open(os.path.join(ROOT, 'src/data/inondation-nappe.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
 print('ok', file=sys.stderr)
