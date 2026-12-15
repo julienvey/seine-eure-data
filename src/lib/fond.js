@@ -54,9 +54,14 @@ export function fondDeCarte(root, svg, P) {
   const nettoyer = () => { for (const [cle, im] of tuiles) if (!voulu.has(cle)) { im.remove(); tuiles.delete(cle); } };
 
   const vue = () => {
+    // Le cadre est plus large (ou plus haut) que le viewBox : le SVG affiche alors du fond de part et d'autre
+    // (preserveAspectRatio « meet »). On calcule donc la zone réellement visible, pas seulement le viewBox.
     const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
+    const e = r.width && r.height && vb.width && vb.height ? Math.min(r.width / vb.width, r.height / vb.height) : 0;
+    const w = e ? r.width / e : vb.width, h = e ? r.height / e : vb.height;
+    const vx = vb.x - (w - vb.width) / 2, vy = vb.y - (h - vb.height) / 2;
     const lonDe = px => (px / P.sc + P.x0 - P.pad) / P.k, latDe = py => P.y1 + P.pad - py / P.sc;
-    return { lon0: lonDe(vb.x), lon1: lonDe(vb.x + vb.width), lat1: latDe(vb.y), lat0: latDe(vb.y + vb.height), largeurPx: r.width };
+    return { lon0: lonDe(vx), lon1: lonDe(vx + w), lat1: latDe(vy), lat0: latDe(vy + h), largeurPx: r.width };
   };
   const maj = () => {
     if (actuel === 'simple') return;
@@ -123,6 +128,7 @@ export function fondDeCarte(root, svg, P) {
   };
   const planifier = () => { clearTimeout(planifier.t); planifier.t = setTimeout(maj, 120); };
   new MutationObserver(planifier).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(planifier).observe(svg);
 
   const choisir = (k, diffuse = true) => {
     actuel = k;
