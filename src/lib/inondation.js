@@ -7,11 +7,13 @@ import { parCode as urbParCode } from './urbanisme.js';
 
 export const releve = raw.releve;
 export const releveZones = zraw.releve;
+// Polygones (lon/lat) par plan de prévention et par famille de zone.
+export const ZONES_PAR_PLAN = zraw.plans.flatMap(p => p.z.map(z => ({ plan: p.plan, id: z.id, polygones: z.polygones })));
 
 // Zones réglementées des PPRI, tracées en polygones (lon/lat) : interdiction (03) et constructible sous conditions (02).
 export const ZONES = [
-  { id: '03', label: 'Zone d’interdiction (rouge ou verte selon le plan)', court: 'Interdiction', couleur: '#1b5ea8', detail: 'Zone la plus exposée : on n’y construit pratiquement plus.', polygones: zraw.classes.find(c => c.id === '03').polygones },
-  { id: '02', label: 'Zone constructible sous prescriptions (bleue)', court: 'Sous conditions', couleur: '#79b6ea', detail: 'Exposée à un aléa plus faible : on peut y construire en respectant des règles (planchers surélevés, pas de sous-sol…).', polygones: zraw.classes.find(c => c.id === '02').polygones },
+  { id: '03', label: 'Zone d’interdiction (rouge ou verte selon le plan)', court: 'Interdiction', couleur: '#1b5ea8', detail: 'Zone la plus exposée : on n’y construit pratiquement plus.' },
+  { id: '02', label: 'Zone constructible sous prescriptions (bleue)', court: 'Sous conditions', couleur: '#79b6ea', detail: 'Exposée à un aléa plus faible : on peut y construire en respectant des règles (planchers surélevés, pas de sous-sol…).' },
 ];
 
 // Les six plans de prévention des risques d'inondation (PPRI) qui couvrent l'agglo.

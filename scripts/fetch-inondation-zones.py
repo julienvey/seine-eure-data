@@ -64,6 +64,7 @@ def charge(plan, aid):
 
 # Familles : 03 interdiction (zone rouge ou verte selon le plan), 02 constructible sous prescriptions (bleue), 01 hors aléa avec prescriptions (jaune)
 fam = {'03': [], '02': [], '01': []}
+par_plan = {}  # plan -> famille -> géométries
 for plan, aid in PLANS.items():
     r = shapefile.Reader(charge(plan, aid))
     names = [f[0] for f in r.fields[1:]]
@@ -74,7 +75,8 @@ for plan, aid in PLANS.items():
         g = geom(sr.shape)
         if g is None: continue
         if not g.intersects(zone_de_travail): continue
-        fam[t].append(g.intersection(zone_de_travail)); n += 1
+        gi = g.intersection(zone_de_travail)
+        fam[t].append(gi); par_plan.setdefault(plan, {}).setdefault(t, []).append(gi); n += 1
     print(plan, n, 'zones retenues', file=sys.stderr)
 u = {t: unary_union([g.buffer(0.01) for g in gs]) for t, gs in fam.items()}
 # Priorité : interdiction > bleue > jaune, sans recouvrement
@@ -91,6 +93,13 @@ def anneaux(g, tol=6.0):
     return out
 
 classes = [{'id': t, 'polygones': anneaux(u[t])} for t in ('03', '02')]
+# Même découpage par plan (pour colorer la carte selon le cours d'eau) : chaque plan garde ses zones 03 et 02, sans recouvrement entre familles
+par = []
+for plan, d in par_plan.items():
+    g3 = unary_union([g.buffer(0.01) for g in d.get('03', [])]) if d.get('03') else None
+    g2 = unary_union([g.buffer(0.01) for g in d.get('02', [])]) if d.get('02') else None
+    if g3 is not None and g2 is not None: g2 = g2.difference(g3)
+    par.append({'plan': plan, 'z': [{'id': t, 'polygones': anneaux(g)} for t, g in (('03', g3), ('02', g2)) if g is not None]})
 
 # Hectares par commune
 stats = {}
@@ -120,7 +129,8 @@ for s in stats.values():
 out = {
     'releve': '2026-12-15',
     'note': "Zones réglementées des PPRI (DDTM de l'Eure, data.gouv.fr), simplifiées à 6 m ; population = carreaux INSEE de 200 m (Filosofi 2021) au prorata de la surface recouverte.",
-    'classes': classes,
+
+    'plans': par,
     'communes': stats,
 }
 dest = os.path.join(ROOT, 'src/data/inondation-zones.json')

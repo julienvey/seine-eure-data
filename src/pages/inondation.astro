@@ -5,7 +5,7 @@ import Source from '../components/Source.astro';
 import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { communes } from '../lib/data.js';
-import { BASSINS, STATUTS, ZONES, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station } from '../lib/inondation.js';
+import { BASSINS, STATUTS, ZONES, ZONES_PAR_PLAN, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station } from '../lib/inondation.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const quand = d => `${MOIS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -54,7 +54,7 @@ const tipCommune = l => {
   }
   return b.join('<br>');
 };
-const zoneChemins = ZONES.map(z => ({ ...z, d: path(z.polygones) }));
+const zoneChemins = ZONES_PAR_PLAN.map(z => ({ ...z, d: path(z.polygones) })).sort((a, b) => b.id.localeCompare(a.id));
 const cmunes = communes.map(c => {
   const l = parCode[c.code];
   return { code: c.code, nom: c.nom, d: path(c.geo), statut: l.statut, bassin: l.ppr[0]?.bassin.id || 'aucun', tr: tranche(l.n), tip: tipCommune(l) };
@@ -142,13 +142,13 @@ const dfr = s => s.split('-').reverse().join('/');
 
   <section id="carte"><div class="w">
     <h2>Quelles communes sont exposées<Source ids={['georisques']} /></h2>
-    <p class="mut">Quatre façons de lire la même carte. La première dessine les zones réglementées des six plans de prévention, au tracé de la parcelle : zoomez jusqu'à votre rue. Les trois autres colorent la commune entière : son statut, le cours d'eau dont elle dépend, et le nombre d'arrêtés de catastrophe naturelle obtenus. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
+    <p class="mut">Quatre façons de lire la même carte. Les deux premières dessinent les zones réglementées des six plans de prévention, au tracé de la parcelle : zoomez jusqu'à votre rue. Les deux autres colorent la commune entière, parce que l'information est communale : son statut, et le nombre d'arrêtés de catastrophe naturelle obtenus. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
     <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du risque inondation par commune">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
         <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} d={c.d} data-tip={c.tip} /></a>)}</g>
-        <g class="zones" aria-hidden="true">{zoneChemins.slice().reverse().map(z => <path d={z.d} style={`--c:${z.couleur}`} />)}</g>
+        <g class="zones" aria-hidden="true">{zoneChemins.map(z => <path class={`z${z.id} p-${z.plan}`} d={z.d} />)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
         <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
@@ -160,9 +160,9 @@ const dfr = s => s.split('-').reverse().join('/');
     </div>
     <ul class="leg" data-m="zones">{ZONES.map(z => <li data-tip={`${sw(z.couleur)}<b>${z.label}</b><br><small>${z.detail}</small>`}><i style={`background:${z.couleur}`}></i>{z.label}</li>)}</ul>
     <ul class="leg" data-m="statut" hidden>{STATUTS.map(s => <li><i style={`background:${s.couleur}`}></i>{s.label} · {nb(l => l.statut === s.id)}</li>)}</ul>
-    <ul class="leg" data-m="bassin" hidden>{BASSINS.filter(b => nb(l => l.ppr[0]?.bassin.id === b.id)).map(b => <li><i style={`background:${b.couleur}`}></i>{b.nom} · {nb(l => l.ppr[0]?.bassin.id === b.id)}</li>)}<li><i style="background:var(--nb);box-shadow:inset 0 0 0 1px var(--line)"></i>Sans PPRI</li></ul>
+    <ul class="leg" data-m="bassin" hidden>{plans.map(b => <li><i style={`background:${b.couleur}`}></i>{b.nom} · {b.communes.length} communes</li>)}</ul>
     <ul class="leg" data-m="histoire" hidden>{TRANCHES.map((t, i) => <li><i style={`background:${t.couleur};box-shadow:inset 0 0 0 1px var(--line)`}></i>{t.label} · {nb(l => (l.n === 0 ? 0 : l.n <= 2 ? 1 : l.n <= 4 ? 2 : l.n <= 6 ? 3 : 4) === i)}</li>)}</ul>
-    <p class="sm mut">Zones : plans de prévention approuvés (DDTM de l'Eure), relevés le {dfr(releveZones)}, simplifiés à 6 m ; la zone jaune, hors aléa, n'est pas tracée, et les cours d'eau eux-mêmes ne sont pas zonés (ils restent en blanc). Dans les trois autres vues, la commune est colorée en entier. {multi.length} communes sont dans deux plans ({multi.map(l => l.nom).join(', ')}) : la carte montre le premier. {nAucun} communes n'ont aucun risque d'inondation recensé. Données Géorisques relevées le {dfr(releve)}.</p>
+    <p class="sm mut">Zones : plans de prévention approuvés (DDTM de l'Eure), relevés le {dfr(releveZones)}, simplifiés à 6 m ; la zone jaune, hors aléa, n'est pas tracée, et les cours d'eau eux-mêmes ne sont pas zonés (ils restent en blanc). Dans les vues « Plans de prévention » et « Catastrophes passées », la commune est colorée en entier. {multi.length} communes sont dans deux plans ({multi.map(l => l.nom).join(', ')}) : la carte montre le premier. {nAucun} communes n'ont aucun risque d'inondation recensé. Données Géorisques relevées le {dfr(releve)}.</p>
   </div></section>
 
   <section id="habitants"><div class="w">
@@ -304,10 +304,20 @@ const dfr = s => s.split('-').reverse().join('/');
 @media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
 .fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .zones{pointer-events:none}
-.zones path{fill:var(--c);stroke:none}
-.ca:not([data-mode=zones]) .zones{display:none}
-.ca[data-mode=zones].fond-on svg path.cm{fill-opacity:0!important}
-.ca[data-mode=zones].fond-on svg g.zones path{fill-opacity:.6!important}
+.zones path{stroke:none}
+.zones path.z03{fill:#1b5ea8}
+.zones path.z02{fill:#79b6ea}
+.ca[data-mode=bassin] .zones path.z03{fill:var(--p)}
+.ca[data-mode=bassin] .zones path.z02{fill:var(--p);opacity:.55}
+.zones path.p-eure-aval{--p:#1d6fa5}
+.zones path.p-eure-moy{--p:#3aa6a0}
+.zones path.p-iton{--p:#7a5fb0}
+.zones path.p-poses{--p:#d9822b}
+.zones path.p-seine-eure{--p:#c8503c}
+.zones path.p-andelle{--p:#7d9a2e}
+.ca[data-mode=statut] .zones,.ca[data-mode=histoire] .zones{display:none}
+.ca[data-mode=zones].fond-on svg path.cm,.ca[data-mode=bassin].fond-on svg path.cm{fill-opacity:0!important}
+.ca[data-mode=zones].fond-on svg g.zones path,.ca[data-mode=bassin].fond-on svg g.zones path{fill-opacity:.6!important}
 .ca[data-mode=zones] .cm{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
 .ca[data-mode=zones] .cm:hover{fill:var(--soft);stroke:var(--ink)}
 .cm-g .cm{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
@@ -315,13 +325,7 @@ const dfr = s => s.split('-').reverse().join('/');
 .ca[data-mode=statut] .cm.s-ppri{fill:#1d6fa5}
 .ca[data-mode=statut] .cm.s-risque{fill:#9cc4e8}
 .ca[data-mode=statut] .cm.s-aucun{fill:#d7dce1}
-.ca[data-mode=bassin] .cm{fill:var(--nb)}
-.ca[data-mode=bassin] .cm.b-eure-aval{fill:#1d6fa5}
-.ca[data-mode=bassin] .cm.b-eure-moy{fill:#3aa6a0}
-.ca[data-mode=bassin] .cm.b-iton{fill:#7a5fb0}
-.ca[data-mode=bassin] .cm.b-poses{fill:#d9822b}
-.ca[data-mode=bassin] .cm.b-seine-eure{fill:#c8503c}
-.ca[data-mode=bassin] .cm.b-andelle{fill:#7d9a2e}
+.ca[data-mode=bassin] .cm{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
 .ca[data-mode=histoire] .cm.t-0{fill:var(--nb)}
 .ca[data-mode=histoire] .cm.t-1{fill:#d5e6f6}
 .ca[data-mode=histoire] .cm.t-2{fill:#92bde6}
