@@ -16,6 +16,7 @@ const lecture = l => {
 };
 ---
 <article class="fiche">
+    <p class="retour"><a href={href('/communes/')}>← Toutes les communes</a></p>
     <header>
       <svg class="mini" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${c.nom} sur la carte de l'agglo`}>
         {communes.filter(x => x.code !== c.code).map(x => <path d={path(x.geo)} fill="#dfe4ea" stroke="#fff" stroke-width="1.5" />)}
@@ -57,6 +58,7 @@ const lecture = l => {
   </article>
 <style>
 .fiche{max-width:1000px;margin:0 auto;padding:24px 20px 48px}
+.retour{font-size:14px;margin-bottom:14px}
 .kick{font-size:13px;font-weight:700;color:var(--blue);margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}
 header{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center;padding-bottom:18px;border-bottom:4px solid var(--y);margin-bottom:12px}
 .mini{width:100%;height:auto;background:var(--soft);border-radius:14px}
