@@ -49,11 +49,9 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       <a class="brand" href={href('/')}>Seine-Eure<br><span>en données</span></a>
       <nav aria-label="Menu principal">
         {[ACCUEIL].map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
-        {GROUPES.map(([nom, pages]) => <div class="grp" data-actif={pages.some(([u]) => actif(u)) ? 'oui' : 'non'}>
-          <button type="button" class="gt" aria-expanded="false" aria-haspopup="true">{nom}</button>
-          <div class="gi">
+        {GROUPES.map(([nom, pages]) => <div class="grp">
+          <p class="t">{nom}</p>
           {pages.map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
-          </div>
         </div>)}
         <p class="t">Explorer</p>
         {OUTILS.map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
@@ -68,24 +66,6 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       </div></footer>
     </div>
   </div>
-  <script>
-    // Groupes du menu : le survol (ou le clic / le clavier) ouvre un volet avec les pages du thème. Sur mobile, tout est affiché dans la barre horizontale.
-    const groupes = [...document.querySelectorAll('.menu .grp')];
-    const ouvrir = g => {
-      groupes.forEach(o => { if (o !== g) fermer(o); });
-      const b = g.querySelector('.gt'), v = g.querySelector('.gi');
-      v.style.top = Math.max(8, Math.min(b.getBoundingClientRect().top - 6, innerHeight - v.offsetHeight - 8)) + 'px';
-      g.classList.add('ouvert'); b.setAttribute('aria-expanded', 'true');
-    };
-    const fermer = g => { g.classList.remove('ouvert'); g.querySelector('.gt').setAttribute('aria-expanded', 'false'); };
-    groupes.forEach(g => {
-      g.addEventListener('mouseenter', () => ouvrir(g));
-      g.addEventListener('mouseleave', () => fermer(g));
-      g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget)) fermer(g); });
-      g.querySelector('.gt').addEventListener('click', () => g.classList.contains('ouvert') ? fermer(g) : ouvrir(g));
-      g.addEventListener('keydown', e => { if (e.key === 'Escape') { fermer(g); g.querySelector('.gt').focus(); } });
-    });
-  </script>
   <script>
     // Lien venu d'une fiche commune (?commune=27375) : la ligne ou la zone de cette commune est mise en avant et amenée à l'écran.
     const code = new URLSearchParams(location.search).get('commune');
@@ -112,13 +92,7 @@ a{color:var(--blue)}
 .menu .brand span{color:var(--blue)}
 .menu nav{display:flex;flex-direction:column;gap:2px}
 .menu .t{margin:14px 10px 4px;font-size:13px;font-weight:700;color:var(--mut)}
-.menu .grp{display:flex;flex-direction:column}
-.menu .gi{display:none;position:fixed;left:226px;z-index:30;min-width:230px;padding:6px;margin-left:0;border:1px solid var(--line);border-left-width:8px;border-left-color:transparent;background:var(--bg);background-clip:padding-box;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14);flex-direction:column;gap:2px}
-.menu .grp.ouvert .gi{display:flex}
-.menu .gt{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:start;min-height:44px}
-.menu .gt::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:3px;opacity:.55}
-.menu .gt:hover,.menu .grp.ouvert .gt{background:var(--soft)}
-.menu .grp[data-actif=oui] .gt{box-shadow:inset 3px 0 0 var(--ink)}
+.menu .grp{display:flex;flex-direction:column;gap:2px}
 .menu nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
 .menu nav a:hover{background:var(--soft)}
 .menu nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
@@ -131,8 +105,8 @@ a{color:var(--blue)}
   .menu .brand{display:none}
   .menu nav{flex-direction:row;overflow-x:auto;gap:4px;flex:1;scrollbar-width:none}
   .menu nav::-webkit-scrollbar{display:none}
-  .menu .t,.menu .gt{display:none}
-  .menu .grp,.menu .gi,.menu .grp.ouvert .gi{display:contents;position:static}
+  .menu .t{display:none}
+  .menu .grp{display:contents}
   .menu nav a{flex:none;padding:6px 12px;white-space:nowrap}
 }
 h1{font-size:clamp(30px,4.4vw,48px);line-height:1.06;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
