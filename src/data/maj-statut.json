@@ -41,6 +41,24 @@
   "essai_le": "2026-12-15",
   "statut": "ok"
  },
+ "inondation": {
+  "nom": "Risque inondation (Géorisques, Hub’Eau)",
+  "ok_le": "2026-12-15",
+  "essai_le": "2026-12-15",
+  "statut": "ok"
+ },
+ "equipements": {
+  "nom": "Équipements (BPE, INSEE)",
+  "ok_le": "2026-12-15",
+  "essai_le": "2026-12-15",
+  "statut": "ok"
+ },
+ "entreprises": {
+  "nom": "Entreprises (Sirene, INSEE)",
+  "ok_le": "2026-12-15",
+  "essai_le": "2026-12-15",
+  "statut": "ok"
+ },
  "urbanisme_zones": {
   "nom": "Zonages d’urbanisme (GPU)",
   "ok_le": "2026-12-15",
