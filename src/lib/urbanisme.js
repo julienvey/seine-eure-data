@@ -1,7 +1,8 @@
 // Urbanisme : zonages des plans locaux d'urbanisme de l'agglo (src/data/urbanisme.json), d'après le Géoportail de l'Urbanisme,
 // et objectifs de logements du programme d'orientations et d'actions (POA) du PLUiH.
 import raw from '../data/urbanisme.json';
-import { communes, data, project } from './data.js';
+import zraw from '../data/urbanisme-zones.json';
+import { communes, data } from './data.js';
 
 export const releve = raw.releve;
 export const note = raw.note;
@@ -18,7 +19,6 @@ export const CLASSES = [
   { id: 'hameau', lettre: 'h', label: 'Hameaux en zone agricole ou naturelle', court: 'Hameaux', groupe: 'hameau', couleur: '#e58a4f', detail: 'Petits secteurs bâtis isolés, en zone agricole ou naturelle, où l’on peut tout de même construire quelques logements.' },
   { id: 'nat', lettre: 'i', label: 'Naturelle', court: 'Naturelle', groupe: 'nat', couleur: '#4e9a68', detail: 'Bois, prairies humides, berges, carrières et jardins : protégés de la construction.' },
 ];
-const parLettre = Object.fromEntries(CLASSES.map((c, i) => [c.lettre, i]));
 
 // Cinq grands ensembles pour les graphiques.
 export const GROUPES = [
@@ -29,10 +29,10 @@ export const GROUPES = [
   { id: 'nat', label: 'Naturelles', couleur: '#4e9a68', ids: ['nat'] },
 ];
 
-// Surface par commune et par famille de zone, en hectares : on répartit la surface officielle de la commune
-// au prorata des pixels classés (le zonage ne couvre ni les cours d'eau ni quelques bordures).
+// Surface par commune et par famille de zone, en hectares : surfaces exactes des polygones du zonage découpés à la commune
+// (le zonage ne couvre ni les cours d'eau ni quelques bordures).
 const idx = Object.fromEntries(communes.map(c => [c.code, c]));
-const codes = data.communes.map(c => c.code); // l'ordre de territoire.json, celui des pixels (communes est trié par nom)
+const codes = data.communes.map(c => c.code);
 const DOC = {
   A: { id: 'A', label: 'PLUiH (ex-agglo Seine-Eure, 40 communes)', court: 'PLUiH', couleur: '#2f6fbd' },
   B: { id: 'B', label: 'PLUi valant SCoT (secteur de Gaillon, 17 communes)', court: 'PLUi valant SCoT', couleur: '#e58a4f' },
@@ -43,14 +43,14 @@ const gaillon = new Set(raw.documents.secteurGaillon);
 export const docDe = code => (gaillon.has(code) ? 'B' : raw.documents.autres[code] ? 'C' : 'A');
 
 export const lignes = codes.map((code, i) => {
-  const c = idx[code], px = raw.pixels[i], zones = px.slice(0, 9), tot = zones.reduce((a, b) => a + b, 0);
-  const ha = Object.fromEntries(CLASSES.map((k, j) => [k.id, tot ? (zones[j] / tot) * c.ha : 0]));
+  const c = idx[code], zones = zraw.communes[code], tot = zones.reduce((a, b) => a + b, 0);
+  const ha = Object.fromEntries(CLASSES.map((k, j) => [k.id, zones[j]]));
   const g = Object.fromEntries(GROUPES.map(G => [G.id, G.ids.reduce((s, id) => s + ha[id], 0)]));
   const log = raw.logements.communes[code] || null;
   return {
-    code, nom: c.nom, population: c.population, ha: c.ha, zonee: tot > 0 && px[0] + px[1] + px[2] + px[6] + px[8] > 200, // la Harengère n'a pas de zonage
+    code, nom: c.nom, population: c.population, ha: c.ha, zonee: tot > 0, // la Harengère n'a pas de zonage
     docId: docDe(code), docNote: raw.documents.autres[code] || null, zones: ha, g,
-    part: Object.fromEntries(GROUPES.map(G => [G.id, c.ha ? (g[G.id] / c.ha) * 100 : 0])),
+    part: Object.fromEntries(GROUPES.map(G => [G.id, tot ? (g[G.id] / tot) * 100 : 0])),
     log: log ? { cat: log[0], n: log[1], lls: log[2] } : null,
   };
 }).filter(l => l.zonee);
@@ -62,29 +62,13 @@ export const haZone = lignes.reduce((s, l) => s + Object.values(l.g).reduce((a, 
 export const totalGroupe = id => haTotal(id);
 export const partGroupe = id => (haTotal(id) / haZone) * 100;
 
-// ---------- Carte : cases de 125 m ----------
-const { cellM, lon0, lat0, rangs } = raw.carte;
-const kx = 111320 * Math.cos((49.2 * Math.PI) / 180), ky = 110574;
-const dLon = cellM / kx, dLat = cellM / ky;
-// Pour chaque famille : un chemin SVG avec un rectangle par série de cases voisines.
-export const carte = (() => {
-  const chemins = CLASSES.map(() => []);
-  const cases = CLASSES.map(() => 0);
-  rangs.split('/').forEach((r, y) => {
-    let x = 0;
-    for (const [, l, n] of r.matchAll(/([.a-i])(\d*)/g)) {
-      const w = n ? +n : 1;
-      if (l !== '.') {
-        const k = parLettre[l];
-        const [xa, ya] = project(lon0 + x * dLon, lat0 - y * dLat), [xb, yb] = project(lon0 + (x + w) * dLon, lat0 - (y + 1) * dLat);
-        chemins[k].push(`M${xa} ${ya}H${xb}V${yb}H${xa}Z`);
-        cases[k] += w;
-      }
-      x += w;
-    }
-  });
-  return CLASSES.map((c, k) => ({ ...c, d: chemins[k].join(''), cases: cases[k], ha: (cases[k] * cellM * cellM) / 1e4 }));
-})();
+// ---------- Carte : polygones des zones ----------
+// Pour chaque famille : les polygones (lon/lat) du zonage. On peint d'abord l'agricole et le naturel, puis l'urbain, et les zones à urbaniser par-dessus.
+const PEINTURE = ['nat', 'agri', 'hameau', 'uhab', 'ueco', 'uequ', 'au2', 'auhab', 'aueco'];
+export const carte = PEINTURE.map(id => {
+  const k = CLASSES.find(c => c.id === id), z = zraw.carte.find(c => c.id === id);
+  return { ...k, polygones: z.polygones, ha: haTotal(id) };
+});
 
 // ---------- Logements du programme d'orientations et d'actions (POA) ----------
 export const CATEGORIES = [
