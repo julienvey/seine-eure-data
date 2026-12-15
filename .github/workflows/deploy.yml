@@ -19,6 +19,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      echecs: ${{ steps.garde.outputs.echecs }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,23 +28,71 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Chaque récupération est indépendante et ne bloque jamais la publication (continue-on-error).
+      # Ensuite scripts/garde-donnees.mjs remet la dernière version valide de toute source en échec
+      # ou dont le résultat est vide ou tronqué : le site n'a donc jamais de « trou ».
       - name: Récupérer les données ouvertes
+        id: data
+        continue-on-error: true
         run: npm run data
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Installer les outils Python
+        run: pip install --quiet duckdb pyshp shapely pyproj
       - name: Récupérer les résultats électoraux
-        run: pip install --quiet duckdb && python scripts/fetch-elections.py
+        id: elections
+        continue-on-error: true
+        run: python scripts/fetch-elections.py
       - name: Récupérer les contours et résultats par bureau de vote
+        id: bureaux
+        continue-on-error: true
         run: python scripts/fetch-elections-bureaux.py
       - name: Récupérer les comptes de l'agglo (OFGL)
+        id: budget
+        continue-on-error: true
         run: python scripts/fetch-budget.py
+      - name: Récupérer les températures (Météo-France)
+        id: temperatures
+        continue-on-error: true
+        run: node scripts/fetch-temperatures.mjs
+      - name: Récupérer la pluviométrie (Météo-France)
+        id: pluviometrie
+        continue-on-error: true
+        run: node scripts/fetch-pluviometrie.mjs
+      - name: Récupérer les zones inondables (PPRI)
+        id: inondation_zones
+        continue-on-error: true
+        run: python scripts/fetch-inondation-zones.py
+      - name: Récupérer les zonages d'urbanisme (GPU)
+        id: urbanisme_zones
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/gpu
+          base='https://apicarto.ign.fr/api/gpu/zone-urba?_limit=1000&partition='
+          curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/A.json "${base}DU_200089456_A"
+          curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/B.json "${base}DU_200089456_B"
+          curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/mandeville.json "${base}DU_27382"
+          curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/saussaye.json "${base}DU_27616"
+          python scripts/fetch-urbanisme-zones.py /tmp/gpu
+      - name: Vérifier les données (remet la dernière version valide si besoin)
+        id: garde
+        run: node scripts/garde-donnees.mjs
+        env:
+          STEP_DATA: ${{ steps.data.outcome }}
+          STEP_ELECTIONS: ${{ steps.elections.outcome }}
+          STEP_BUREAUX: ${{ steps.bureaux.outcome }}
+          STEP_BUDGET: ${{ steps.budget.outcome }}
+          STEP_TEMPERATURES: ${{ steps.temperatures.outcome }}
+          STEP_PLUVIOMETRIE: ${{ steps.pluviometrie.outcome }}
+          STEP_INONDATION_ZONES: ${{ steps.inondation_zones.outcome }}
+          STEP_URBANISME_ZONES: ${{ steps.urbanisme_zones.outcome }}
       - name: Enregistrer les données mises à jour dans le dépôt
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/territoire.json src/data/transports.json src/data/carreaux.json src/data/iris.json src/data/dvf-grille.json src/data/elections.json src/data/bureaux.json src/data/elections-bureaux.json src/data/budget.json
-          git diff --cached --quiet || (git commit -m "Mise à jour des données" && git push)
+          git add src/data
+          git diff --cached --quiet || (git commit -m "Mise à jour des données" && git pull --rebase && git push)
       - name: Construire le site
         run: npm run build
         env:
@@ -61,3 +111,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Le site est publié quoi qu'il arrive ; si une source n'a pas pu être mise à jour, ce job échoue
+  # pour que GitHub envoie un e-mail (le détail est dans le résumé de l'exécution).
+  alerte:
+    needs: [build, deploy]
+    if: ${{ always() && needs.build.outputs.echecs != '' && needs.build.outputs.echecs != '0' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "${{ needs.build.outputs.echecs }} source(s) de données n'ont pas pu être mises à jour : voir le résumé de l'exécution. Le site garde la dernière version valide."
+          exit 1
