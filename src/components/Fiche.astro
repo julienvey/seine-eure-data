@@ -16,12 +16,6 @@ const lecture = l => {
 };
 ---
 <article class="fiche">
-    <div class="actions">
-      <span class="kick">Fiche à partager</span>
-      <span>
-        <button type="button" id="copier">Copier le lien</button>
-      </span>
-    </div>
     <header>
       <svg class="mini" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${c.nom} sur la carte de l'agglo`}>
         {communes.filter(x => x.code !== c.code).map(x => <path d={path(x.geo)} fill="#dfe4ea" stroke="#fff" stroke-width="1.5" />)}
@@ -61,18 +55,8 @@ const lecture = l => {
       <p>Données ouvertes (INSEE, DVF, Sirene, GTFS SEMO, Atmo Normandie, ministère de l'Intérieur, Géoportail de l'urbanisme…), mises à jour le {data.meta.genere}. Détail et sources : julienvey.github.io/seine-eure-data. Site indépendant et non officiel.</p>
     </footer>
   </article>
-<script>
-const b = document.getElementById('copier');
-b?.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(location.href.split('#')[0]); b.textContent = 'Lien copié ✓'; } catch { b.textContent = location.href; }
-  setTimeout(() => (b.textContent = 'Copier le lien'), 2500);
-});
-</script>
 <style>
 .fiche{max-width:1000px;margin:0 auto;padding:24px 20px 48px}
-.actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;font-size:14px}
-.actions span{display:flex;gap:8px;flex-wrap:wrap}
-.actions button{font:inherit;font-weight:700;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
 .kick{font-size:13px;font-weight:700;color:var(--blue);margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}
 header{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center;padding-bottom:18px;border-bottom:4px solid var(--y);margin-bottom:12px}
 .mini{width:100%;height:auto;background:var(--soft);border-radius:14px}
