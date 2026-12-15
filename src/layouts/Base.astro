@@ -21,7 +21,13 @@ const ICONES = {
   communes: 'M4 6h16M4 12h16M4 18h16',
   sources: 'M12 11v5.5M12 7.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
 };
-const THEMES = [['/', 'Vue d\'ensemble', 'accueil'], ['/population/', 'Population', 'population'], ['/immobilier/', 'Immobilier', 'immobilier'], ['/transports/', 'Transports', 'transports'], ['/elections/', 'Élections', 'elections'], ['/dechets/', 'Déchets', 'dechets'], ['/eau/', 'Eau', 'eau'], ['/budget/', 'Budget', 'budget'], ['/climat/', 'Plan climat', 'climat'], ['/air/', 'Qualité de l\'air', 'air'], ['/urbanisme/', 'Urbanisme', 'urbanisme'], ['/entreprises/', 'Entreprises', 'entreprises'], ['/inondation/', 'Risque inondation', 'inondation'], ['/equipements/', 'Équipements', 'equipements']];
+const ACCUEIL = ['/', 'Vue d\'ensemble', 'accueil'];
+const GROUPES = [
+  ['Habitants', [['/population/', 'Population', 'population'], ['/equipements/', 'Équipements', 'equipements'], ['/elections/', 'Élections', 'elections']]],
+  ['Logement et mobilité', [['/immobilier/', 'Immobilier', 'immobilier'], ['/urbanisme/', 'Urbanisme', 'urbanisme'], ['/transports/', 'Transports', 'transports']]],
+  ['Économie et finances', [['/entreprises/', 'Entreprises', 'entreprises'], ['/budget/', 'Budget', 'budget']]],
+  ['Environnement', [['/climat/', 'Plan climat', 'climat'], ['/air/', 'Qualité de l\'air', 'air'], ['/eau/', 'Eau', 'eau'], ['/dechets/', 'Déchets', 'dechets'], ['/inondation/', 'Risque inondation', 'inondation']]],
+];
 const OUTILS = [['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
 const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget, énergie et climat." } = Astro.props;
 ---
@@ -42,8 +48,13 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
     <aside class="menu">
       <a class="brand" href={href('/')}>Seine-Eure<br><span>en données</span></a>
       <nav aria-label="Menu principal">
-        <p class="t">Thèmes</p>
-        {THEMES.map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
+        {[ACCUEIL].map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
+        {GROUPES.map(([nom, pages]) => <div class="grp" data-open={chemin === '/' || pages.some(([u]) => actif(u)) ? 'oui' : 'non'}>
+          <button type="button" class="gt" aria-expanded={chemin === '/' || pages.some(([u]) => actif(u)) ? 'true' : 'false'}>{nom}</button>
+          <div class="gi">
+          {pages.map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
+          </div>
+        </div>)}
         <p class="t">Explorer</p>
         {OUTILS.map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
       </nav>
@@ -57,6 +68,14 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
       </div></footer>
     </div>
   </div>
+  <script>
+    // Groupes du menu : un clic sur le titre déplie ou replie la liste. Sur mobile, tout est affiché dans la barre horizontale.
+    document.querySelectorAll('.menu .gt').forEach(b => b.addEventListener('click', () => {
+      const ouvert = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(ouvert));
+      b.parentElement.dataset.open = ouvert ? 'oui' : 'non';
+    }));
+  </script>
   <script>
     // Lien venu d'une fiche commune (?commune=27375) : la ligne ou la zone de cette commune est mise en avant et amenée à l'écran.
     const code = new URLSearchParams(location.search).get('commune');
@@ -83,6 +102,13 @@ a{color:var(--blue)}
 .menu .brand span{color:var(--blue)}
 .menu nav{display:flex;flex-direction:column;gap:2px}
 .menu .t{margin:14px 10px 4px;font-size:13px;font-weight:700;color:var(--mut)}
+.menu .grp{display:flex;flex-direction:column;gap:2px}
+.menu .gi{display:flex;flex-direction:column;gap:2px}
+.menu .grp[data-open=non] .gi{display:none}
+.menu .gt{display:flex;align-items:center;justify-content:space-between;width:100%;margin:10px 0 2px;padding:6px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--mut);cursor:pointer;text-align:start;min-height:36px}
+.menu .gt::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:3px;transition:transform .15s}
+.menu .gt[aria-expanded=true]::after{transform:rotate(-135deg)}
+.menu .gt:hover{background:var(--soft);color:var(--ink)}
 .menu nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
 .menu nav a:hover{background:var(--soft)}
 .menu nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
@@ -95,7 +121,8 @@ a{color:var(--blue)}
   .menu .brand{display:none}
   .menu nav{flex-direction:row;overflow-x:auto;gap:4px;flex:1;scrollbar-width:none}
   .menu nav::-webkit-scrollbar{display:none}
-  .menu .t{display:none}
+  .menu .t,.menu .gt{display:none}
+  .menu .grp,.menu .gi,.menu .grp[data-open=non] .gi{display:contents}
   .menu nav a{flex:none;padding:6px 12px;white-space:nowrap}
 }
 h1{font-size:clamp(30px,4.4vw,48px);line-height:1.06;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
