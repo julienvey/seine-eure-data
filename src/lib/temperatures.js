@@ -3,10 +3,19 @@ import raw from '../data/temperatures.json';
 
 export const stations = raw.stations.map(s => ({ ...s, an: Object.fromEntries(Object.entries(s.annees).map(([a, v]) => [+a, { tm: v[0], tx: v[1], tn: v[2], rr: v[3], chauds: v[4], gel: v[5] }])) }));
 export const parNom = Object.fromEntries(stations.map(s => [s.nom, s]));
-// Stations dont la série est continue depuis les années 1970 : elles portent les comparaisons.
-export const SERIES = ['Évreux-Huest', 'Les Andelys'].map(n => parNom[n]);
-export const COULEURS_ST = { 'Évreux-Huest': '#c0562b', 'Les Andelys': '#1b64be', Louviers: '#7a8794' };
+// Louviers a mesuré la température jusqu'en 2006 puis depuis 2023 ; Muids (8 km plus à l'est, même vallée, altitude voisine) prend le relais depuis 2005.
+// Sur les deux premières années où les deux stations mesurent (2005 et 2006), elles diffèrent de moins de 0,1 °C en moyenne : on les raccorde en une série « Louviers–Muids ».
+export const RACCORD = 2005;
+export const LM = {
+  nom: 'Louviers–Muids', num: 'Louviers 27375001 + Muids 27422001', lat: parNom.Louviers.lat, lon: parNom.Louviers.lon, alt: parNom.Louviers.alt,
+  an: Object.fromEntries([...Object.entries(parNom.Louviers.an).filter(([a]) => +a < RACCORD), ...Object.entries(parNom.Muids.an).filter(([a]) => +a >= RACCORD)]),
+};
+// Séries continues qui portent les comparaisons.
+export const SERIES = [parNom['Évreux-Huest'], parNom['Les Andelys'], LM];
+export const COULEURS_ST = { 'Évreux-Huest': '#c0562b', 'Les Andelys': '#1b64be', 'Louviers–Muids': '#2f8f5b', Louviers: '#7a8794', Muids: '#7a8794' };
 export const AN_MAX = Math.max(...SERIES.map(s => Math.max(...Object.keys(s.an))));
+// Écart moyen Louviers / Muids sur les années communes.
+export const ECART_RACCORD = (() => { const c = Object.keys(parNom.Louviers.an).filter(a => parNom.Muids.an[a] && +a <= 2006); return c.reduce((s, a) => s + parNom.Muids.an[a].tm - parNom.Louviers.an[a].tm, 0) / c.length; })();
 // Deux périodes de 20 ans pour mesurer le réchauffement.
 export const P0 = [1972, 1991], P1 = [AN_MAX - 19, AN_MAX];
 export const REF = [1981, 2010];
