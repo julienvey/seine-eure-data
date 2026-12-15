@@ -1,0 +1,231 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { fmt, dec, data, path, project, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { stations, SERIES, COULEURS_ST, AN_MAX, P0, P1, REF, moyenne, ecart, ecartMoyen, annees, duo, moyDuo, glissante, extreme, rang, couleurEcart, signe } from '../lib/temperatures.js';
+
+const deg = v => dec(v, 1) + ' °C';
+const per = ([a, b]) => `${a}-${b}`;
+const [huest, andelys] = SERIES;
+const e = ecartMoyen();
+
+const kpis = [
+  [signe(e) + ' °C', `de température moyenne annuelle entre ${per(P0)} et ${per(P1)}, en moyenne sur les stations d'Évreux-Huest (${signe(ecart(huest))}) et des Andelys (${signe(ecart(andelys))})`, 'hl'],
+  [`${dec(moyDuo('chauds', P0), 0)} → ${dec(moyDuo('chauds', P1), 0)}`, `jours par an à 30 °C ou plus (maximum de la journée), entre ${per(P0)} et ${per(P1)}`],
+  [`${dec(moyDuo('gel', P0), 0)} → ${dec(moyDuo('gel', P1), 0)}`, `jours de gel par an (minimum sous 0 °C) sur les mêmes périodes`],
+  [`${extreme(andelys)[0]}`, `année la plus chaude aux Andelys (${deg(extreme(andelys)[1])} de moyenne) ; ${extreme(huest)[0]} à Évreux-Huest (${deg(extreme(huest)[1])})`],
+];
+
+// ---------- 1. Carte des stations ----------
+const fond = data.voisins.map(g => path(g));
+const agglo = data.communes.map(c => path(c.geo));
+const pts = stations.map(s => ({ s, xy: project(s.lon, s.lat) }));
+const marge = 60;
+const bx0 = Math.min(...pts.map(p => p.xy[0])) - marge * 2, bx1 = Math.max(...pts.map(p => p.xy[0])) + marge * 2;
+const by0 = Math.min(...pts.map(p => p.xy[1])) - marge * 2.2, by1 = Math.max(...pts.map(p => p.xy[1])) + marge * 2.2;
+const vb = `${bx0.toFixed(0)} ${by0.toFixed(0)} ${(bx1 - bx0).toFixed(0)} ${(by1 - by0).toFixed(0)}`;
+const carte = pts.map(({ s, xy }) => {
+  const ans = Object.keys(s.an).map(Number);
+  const continu = SERIES.includes(s);
+  const ec = continu ? ecart(s) : null;
+  const tip = continu
+    ? `${sw(couleurEcart(ec, 2))}<b>${s.nom}</b> · ${s.alt} m<br>${deg(moyenne(s, 'tm', P0))} en ${per(P0)}, ${deg(moyenne(s, 'tm', P1))} en ${per(P1)}<br><b>${signe(ec)} °C</b><br><small>Mesures annuelles complètes de ${ans[0]} à ${ans.at(-1)}</small>`
+    : `${sw('#9aa5b0', true)}<b>${s.nom}</b> · ${s.alt} m<br>Mesures de ${ans[0]} à 2006, puis depuis 2023 seulement<br><small>Série interrompue : pas de comparaison sur ${per(P0)} / ${per(P1)}</small>`;
+  return { s, x: xy[0], y: xy[1], ec, continu, couleur: continu ? couleurEcart(ec, 2) : 'none', tip, dy: s.nom === 'Louviers' ? 40 : -22 };
+});
+
+// ---------- 2. Rayures climatiques ----------
+const SW = 1000, SH = 70;
+const rayures = SERIES.map(s => {
+  const ans = Object.keys(s.an).map(Number), a0 = ans[0], n = ans.at(-1) - a0 + 1, ref = moyenne(s, 'tm', REF);
+  return { s, ref, n, w: SW / n, a0, bandes: ans.map(a => { const ec = s.an[a].tm - ref; return { a, ec, x: (a - a0) * (SW / n), c: couleurEcart(ec, 2), tip: `<b>${a}</b> · ${s.nom}<br>${sw(couleurEcart(ec, 2))}${deg(s.an[a].tm)} de moyenne<br>${signe(ec)} °C par rapport à la moyenne ${per(REF)}<br><small>${rang(s, a)}${rang(s, a) === 1 ? 'ʳᵉ' : 'ᵉ'} année la plus chaude sur ${ans.length}</small>` }; }) };
+});
+
+// ---------- 3. Courbes ----------
+const CW = 1000, CH = 360, CL = 44, CR = 70, CT = 16, CB = 30, C0 = annees[0], C1 = AN_MAX;
+const cx = a => CL + ((a - C0) / (C1 - C0)) * (CW - CL - CR);
+const TMIN = 9, TMAX = 13.5;
+const cy = v => CT + (1 - (v - TMIN) / (TMAX - TMIN)) * (CH - CT - CB);
+const courbes = SERIES.map(s => {
+  const brut = annees.map(a => ({ a, v: s.an[a].tm }));
+  const lisse = annees.map(a => ({ a, v: glissante(s, a) })).filter(p => p.v != null);
+  return { s, brut: 'M' + brut.map(p => `${cx(p.a).toFixed(1)},${cy(p.v).toFixed(1)}`).join('L'), lisse: 'M' + lisse.map(p => `${cx(p.a).toFixed(1)},${cy(p.v).toFixed(1)}`).join('L'), fin: lisse.at(-1) };
+});
+const cticks = [9, 10, 11, 12, 13].map(t => ({ t, y: cy(t) }));
+const cans = annees.filter(a => a % 10 === 0 || a === C0);
+const ccols = annees.map(a => ({ a, x: cx(a), tip: `<b>${a}</b><br>` + SERIES.map(s => `${sw(COULEURS_ST[s.nom])}${s.nom} : ${deg(s.an[a].tm)}`).join('<br>') }));
+
+// ---------- 4. Jours chauds et jours de gel ----------
+const JW = 1000, JH = 300, JL = 40, JR = 20, JT = 16, JB = 30;
+const jbw = (JW - JL - JR) / annees.length;
+const jours = ['chauds', 'gel'].map(k => {
+  const max = Math.ceil(Math.max(...annees.map(a => duo(a, k))) / 10) * 10 + 10;
+  const y = v => JT + (1 - v / max) * (JH - JT - JB);
+  const moyenne10 = [P0, P1];
+  return {
+    k, max, y, ticks: Array.from({ length: max / 10 + 1 }, (_, i) => i * 10).filter(t => t % (max > 60 ? 20 : 10) === 0).map(t => ({ t, y: y(t) })),
+    barres: annees.map((a, i) => { const v = duo(a, k); return { a, x: JL + i * jbw, y: y(v), h: JH - JB - y(v), tip: `<b>${a}</b><br>${SERIES.map(s => `${sw(COULEURS_ST[s.nom])}${s.nom} : ${s.an[a][k]} jours`).join('<br>')}<small><br>${k === 'chauds' ? 'Jours où la température maximale atteint 30 °C ou plus' : 'Jours où la température minimale passe sous 0 °C'}</small>` }; }),
+    paliers: moyenne10.map(p => ({ p, v: moyDuo(k, p), x0: JL + (annees.indexOf(Math.max(p[0], annees[0]))) * jbw, x1: JL + (annees.indexOf(p[1]) + 1) * jbw })),
+  };
+});
+const JLAB = { chauds: 'Jours à 30 °C ou plus', gel: 'Jours de gel' };
+
+const noteLouviers = stations.find(s => s.nom === 'Louviers');
+---
+<Base title="Températures · Seine-Eure en données" description={`L'évolution des températures autour de l'Agglomération Seine-Eure depuis les années 1970 : moyenne annuelle, rayures climatiques, jours de forte chaleur et jours de gel, d'après les stations Météo-France.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{signe(e)} °C en cinquante ans</h1>
+    <p class="mut">La température moyenne annuelle relevée autour de l'agglo a gagné {dec(e, 1)} °C entre {per(P0)} et {per(P1)}. Les stations Météo-France d'Évreux-Huest et des Andelys encadrent le territoire au sud et à l'est, et celle de Louviers est dans l'agglo : voici ce qu'elles mesurent depuis les années 1960 et 1970, année par année.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Où on mesure, et de combien ça a chauffé<Source ids={['meteo']} /></h2>
+    <p class="mut">Chaque rond est une station météo. Sa couleur dit de combien sa température moyenne annuelle a augmenté entre {per(P0)} et {per(P1)}. Le même réchauffement s'observe à l'est comme au sud du territoire. La station de Louviers, la seule dans l'agglo, est restée muette de 2007 à 2022 : elle n'entre pas dans la comparaison.</p>
+    <div class="ct box-rel">
+      <svg viewBox={vb} role="img" aria-label="Carte des stations météo autour de l'agglo, colorées selon la hausse de température">
+        <g class="fond">{fond.map(d => <path d={d} />)}</g>
+        <g class="agg">{agglo.map(d => <path d={d} />)}</g>
+        {carte.map(c => (
+          <g class="st" data-tip={c.tip}>
+            <circle cx={c.x} cy={c.y} r="26" fill={c.couleur} class={c.continu ? 'pl' : 'vd'} />
+            <text x={c.x} y={c.y + 5} text-anchor="middle" class="st-v">{c.continu ? signe(c.ec) : '?'}</text>
+            <text x={c.x} y={c.y + c.dy + (c.dy > 0 ? 4 : 0)} text-anchor="middle" class="st-n">{c.s.nom}</text>
+          </g>
+        ))}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style={`background:${couleurEcart(0.3, 2)}`}></i>+0 °C</li><li><i style={`background:${couleurEcart(1, 2)}`}></i>+1 °C</li><li><i style={`background:${couleurEcart(1.5, 2)}`}></i>+1,5 °C</li><li><i style={`background:${couleurEcart(2, 2)}`}></i>+2 °C ou plus</li><li><i class="vd" style="background:transparent"></i>Série interrompue</li></ul>
+  </div></section>
+
+  <section id="rayures"><div class="w">
+    <h2>Une bande par année<Source ids={['meteo']} /></h2>
+    <p class="mut">Chaque bande est une année. Bleu : plus froide que la moyenne {per(REF)} de la station, rouge : plus chaude. Les années 1970 et 1980 sont presque toutes bleues, les années 2010 et 2020 presque toutes rouges. Survolez une bande pour l'année.</p>
+    {rayures.map(r => (
+      <figure class="ra box-rel">
+        <figcaption class="sm"><b>{r.s.nom}</b> <span class="mut">· {r.a0} à {AN_MAX} · moyenne {per(REF)} : {deg(r.ref)}</span></figcaption>
+        <svg viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" role="img" aria-label={`Rayures climatiques de ${r.s.nom}`} class="ray">
+          {r.bandes.map(b => <rect x={b.x} y="0" width={r.w + 0.6} height={SH} fill={b.c} data-tip={b.tip} />)}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </figure>
+    ))}
+    <ul class="leg"><li><i style={`background:${couleurEcart(-2, 2)}`}></i>−2 °C</li><li><i style={`background:${couleurEcart(-1, 2)}`}></i>−1 °C</li><li><i style={`background:${couleurEcart(0, 2)};box-shadow:inset 0 0 0 1px var(--line)`}></i>moyenne</li><li><i style={`background:${couleurEcart(1, 2)}`}></i>+1 °C</li><li><i style={`background:${couleurEcart(2, 2)}`}></i>+2 °C</li></ul>
+  </div></section>
+
+  <section id="courbes"><div class="w">
+    <h2>La courbe des moyennes annuelles<Source ids={['meteo']} /></h2>
+    <p class="mut">Température moyenne de chaque année (trait fin) et moyenne des dix dernières années (trait épais). La hausse n'est pas régulière : 1996 et 2010 ont été froides, et 2023 a battu le record des deux stations.</p>
+    <div class="box-rel">
+      <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Température moyenne annuelle aux stations d'Évreux-Huest et des Andelys">
+        {cticks.map(t => <g><line class="grid" x1={CL} x2={CW - CR} y1={t.y} y2={t.y} /><text class="xl" x={CL - 8} y={t.y + 4} text-anchor="end">{t.t} °C</text></g>)}
+        {cans.map(a => <text class="xl" x={cx(a)} y={CH - 8} text-anchor="middle">{a}</text>)}
+        {courbes.map(c => <g><path d={c.brut} class="brut" style={`stroke:${COULEURS_ST[c.s.nom]}`} /><path d={c.lisse} class="lisse" style={`stroke:${COULEURS_ST[c.s.nom]}`} /><text class="nm" x={cx(c.fin.a) + 8} y={cy(c.fin.v) + 4} style={`fill:${COULEURS_ST[c.s.nom]}`}>{c.s.nom.replace('Évreux-', '')}</text></g>)}
+        {ccols.map((c, k) => <rect class="col" x={c.x - (CW - CL - CR) / (C1 - C0) / 2} y={CT} width={(CW - CL - CR) / (C1 - C0)} height={CH - CT - CB} data-tip={c.tip} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="jours"><div class="w">
+    <h2>Plus de jours de chaleur, moins de jours de gel<Source ids={['meteo']} /></h2>
+    <p class="mut">Nombre de jours par an, en moyenne des deux stations. Les traits horizontaux donnent la moyenne de {per(P0)} et celle de {per(P1)}.</p>
+    <div class="seg jr-q" role="group" aria-label="Indicateur">{jours.map((j, i) => <button type="button" data-v={j.k} aria-pressed={String(i === 0)}>{JLAB[j.k]}</button>)}</div>
+    {jours.map((j, i) => (
+      <div class="box-rel jr1" data-q={j.k} hidden={i !== 0}>
+        <svg viewBox={`0 0 ${JW} ${JH}`} role="img" aria-label={JLAB[j.k] + ' par année'}>
+          {j.ticks.map(t => <g><line class="grid" x1={JL} x2={JW - JR} y1={t.y} y2={t.y} /><text class="xl" x={JL - 8} y={t.y + 4} text-anchor="end">{t.t}</text></g>)}
+          {annees.filter(a => a % 10 === 0 || a === annees[0]).map(a => <text class="xl" x={JL + (annees.indexOf(a) + 0.5) * jbw} y={JH - 8} text-anchor="middle">{a}</text>)}
+          {j.barres.map(b => <rect x={b.x + 1} y={b.y} width={jbw - 2} height={b.h} class={'bar ' + j.k} data-tip={b.tip} />)}
+          {j.paliers.map(p => <g><line class="palier" x1={p.x0} x2={p.x1} y1={j.y(p.v)} y2={j.y(p.v)} /><text class="pal-t" x={(p.x0 + p.x1) / 2} y={j.y(p.v) - 6} text-anchor="middle">{dec(p.v, 0)} j</text></g>)}
+        </svg>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+    ))}
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Météo-France publie sur data.gouv.fr les relevés mensuels de toutes ses stations. Le site garde les trois stations les plus proches qui ont mesuré sur de longues périodes : Évreux-Huest (138 m, depuis 1968), Les Andelys (16 m, depuis 1972) et Louviers (25 m, dans l'agglo, 1960 à 2006 puis depuis 2023).</p>
+    <ul class="sm mut notes">
+      <li>Seules les années complètes (douze mois mesurés) sont comptées : {AN_MAX} est la dernière. Une année partielle fausserait la moyenne, car les mois d'hiver et d'été ne pèsent pas pareil.</li>
+      <li>Une station mesure un point précis, pas une moyenne du territoire. Les Andelys, en fond de vallée de la Seine, sont plus doux qu'Évreux-Huest, situé à 138 m sur le plateau : l'écart d'environ 1 °C entre les deux courbes vient de là, pas d'une erreur. Seule l'évolution se compare.</li>
+      <li>Les périodes de comparaison sont {per(P0)} et {per(P1)} : vingt ans chacune, pour lisser les années exceptionnelles. Les anomalies des rayures sont mesurées par rapport à la moyenne {per(REF)} de chaque station.</li>
+      <li>Louviers, la seule station dans l'agglo, n'a pas de mesure de température entre 2007 et 2022 dans la base publique : elle est affichée sur la carte mais ne sert pas aux comparaisons. Ses relevés de 2023 à 2025 ({dec(noteLouviers.an[2023].tm, 1)}, {dec(noteLouviers.an[2024].tm, 1)} et {dec(noteLouviers.an[2025].tm, 1)} °C) sont un peu plus chauds que ceux des deux autres stations.</li>
+      <li>Une station peut être déplacée ou rééquipée : les séries brutes n'ont pas été homogénéisées, contrairement aux séries de référence que Météo-France utilise pour ses bilans nationaux. Une partie de l'écart entre deux périodes lointaines peut venir de ces changements, mais le sens et l'ordre de grandeur (autour de +1,4 °C) concordent avec les deux stations et avec le réchauffement mesuré en France.</li>
+    </ul>
+    <Voir>Les émissions qui réchauffent le climat et les objectifs de l'agglo pour les réduire : <a href={href('/climat/')}>le plan climat</a>.</Voir>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.xl,text.xl{font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.grid{stroke:var(--line)}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;padding:0;margin:10px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leg i.vd{border-radius:50%;border:2px dashed #9aa5b0;width:14px;height:14px;box-sizing:border-box}
+/* Carte */
+.ct{background:var(--soft);border-radius:14px;padding:8px}
+.ct svg{overflow:hidden;max-height:620px}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.agg path{fill:var(--bg);stroke:var(--line);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.st{cursor:pointer}
+.st circle.pl{stroke:var(--ink);stroke-width:1.5px}
+.st circle.vd{stroke:#9aa5b0;stroke-width:2px;stroke-dasharray:4 3}
+.st-v{font-size:17px;font-weight:800;fill:#101418;pointer-events:none}
+.st-n{font-size:15px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.st:hover circle{stroke-width:3px}
+/* Rayures */
+.ra{margin:16px 0 0}
+.ra figcaption{margin-bottom:4px}
+.ray{height:110px;overflow:hidden;border-radius:6px}
+.ray rect{cursor:pointer}
+.ray rect:hover{stroke:var(--ink);stroke-width:2px;vector-effect:non-scaling-stroke}
+/* Courbes */
+.brut{fill:none;stroke-width:1.5;stroke-opacity:.45}
+.lisse{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.nm{font-size:14px;font-weight:800}
+.col{fill:transparent;cursor:pointer}
+.col:hover{fill:var(--ink);fill-opacity:.06}
+/* Jours */
+.bar{cursor:pointer}
+.bar.chauds{fill:#d9822b}
+.bar.gel{fill:#5b9bd5}
+.bar:hover{opacity:.75}
+.palier{stroke:var(--ink);stroke-width:2.5}
+.pal-t{font-size:14px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.notes{max-width:80ch}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+
+for (const box of document.querySelectorAll('.box-rel')) {
+  const tip = box.querySelector(':scope > .tip');
+  if (!tip) continue;
+  const montre = (el, e) => {
+    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
+    const r = box.getBoundingClientRect();
+    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
+  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
+}
+
+segment(document.querySelector('.jr-q'), v => {
+  document.querySelectorAll('.jr1').forEach(el => { el.hidden = el.dataset.q !== v; });
+});
+</script>
