@@ -31,7 +31,12 @@ const GROUPES = [
   ['Environnement', [['/climat/', 'Plan climat', 'climat'], ['/temperatures/', 'Températures', 'temperatures'], ['/pluviometrie/', 'Pluviométrie', 'pluviometrie'], ['/air/', 'Qualité de l\'air', 'air'], ['/eau/', 'Eau', 'eau'], ['/dechets/', 'Déchets', 'dechets'], ['/inondation/', 'Risque inondation', 'inondation']]],
 ];
 const OUTILS = [['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
-const { title, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget, énergie et climat." } = Astro.props;
+const { title, image, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget, énergie et climat." } = Astro.props;
+const racine = chemin.split('/').filter(Boolean)[0] || 'accueil';
+const absolu = u => new URL(base + u, Astro.site).href;
+const imageUrl = absolu('/og/' + (image ?? racine) + '.png');
+const canonique = absolu(chemin === '/' ? '/' : chemin + '/');
+const nomSite = 'Seine-Eure en données';
 ---
 <!DOCTYPE html>
 <html lang="fr">
@@ -40,9 +45,20 @@ const { title, description = "Les données ouvertes de l'Agglomération Seine-Eu
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{title}</title>
   <meta name="description" content={description}>
+  <link rel="canonical" href={canonique}>
+  <meta name="theme-color" content="#ffd84a">
+  <meta property="og:type" content="website"><meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content={nomSite}>
+  <meta property="og:title" content={title}><meta property="og:description" content={description}>
+  <meta property="og:url" content={canonique}>
+  <meta property="og:image" content={imageUrl}><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content={title}>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content={title}><meta name="twitter:description" content={description}><meta name="twitter:image" content={imageUrl}>
   <link rel="icon" href={href('favicon.svg')} type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet"></noscript>
   <script is:inline set:html={`window.__PROJ=${JSON.stringify(PROJ)};`}></script>
 </head>
 <body>
