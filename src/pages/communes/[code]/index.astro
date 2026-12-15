@@ -1,17 +1,17 @@
 ---
-import Base from '../../layouts/Base.astro';
-import Carte from '../../components/Carte.astro';
-import Essaim from '../../components/Essaim.astro';
-import Maisons from '../../components/Maisons.astro';
-import Source from '../../components/Source.astro';
-import { parCode, periodePoa } from '../../lib/urbanisme.js';
-import { prixCommune, prix as prixEau, ANS_PRIX, serpn } from '../../lib/eau.js';
-import { parCode as entr, total as entTotal } from '../../lib/entreprises.js';
-import { municipales } from '../../lib/elections.js';
-import { parCode as airParCode, AN as AN_AIR, ANS as ANS_AIR } from '../../lib/air.js';
-import { parCode as inondParCode, STATUTS as STATUTS_INOND } from '../../lib/inondation.js';
-import { ligne as eqLigne, compte as eqCompte, plusProche as eqProche, SV as eqSV, GRILLE as eqGrille, km as eqKm, minutes as eqMin } from '../../lib/equipements.js';
-import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../lib/data.js';
+import Base from '../../../layouts/Base.astro';
+import Carte from '../../../components/Carte.astro';
+import Essaim from '../../../components/Essaim.astro';
+import Maisons from '../../../components/Maisons.astro';
+import Source from '../../../components/Source.astro';
+import { parCode, periodePoa } from '../../../lib/urbanisme.js';
+import { prixCommune, prix as prixEau, ANS_PRIX, serpn } from '../../../lib/eau.js';
+import { parCode as entr, total as entTotal } from '../../../lib/entreprises.js';
+import { municipales } from '../../../lib/elections.js';
+import { parCode as airParCode, AN as AN_AIR, ANS as ANS_AIR } from '../../../lib/air.js';
+import { parCode as inondParCode, STATUTS as STATUTS_INOND } from '../../../lib/inondation.js';
+import { ligne as eqLigne, compte as eqCompte, plusProche as eqProche, SV as eqSV, GRILLE as eqGrille, km as eqKm, minutes as eqMin } from '../../../lib/equipements.js';
+import { communes, byPop, total, data, annees, A0, A1, fmt, dec, pct, euro, href, maisons, BUDGET, aBus, desserteDe, heure } from '../../../lib/data.js';
 
 export function getStaticPaths() {
   return communes.map(c => ({ params: { code: c.code }, props: { c } }));
@@ -69,6 +69,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
     <div>
       <p class="sm"><a href={href('/communes/')}>Toutes les communes</a></p>
       <h1>{c.nom}</h1>
+      <p><a class="fbtn" href={href(`/communes/${c.code}/fiche/`)}>Fiche d'une page à partager, comparée à l'agglo →</a></p>
       <p class="mut">Code INSEE {c.code} · code{c.cp.length > 1 ? 's' : ''} postal{c.cp.length > 1 ? 'aux' : ''} {c.cp.join(', ')}<Source ids={['pop', 'geo']} /></p>
       <div class="kpis">{stats.map(([a, b], j) => <div class={j === 0 ? 'hl' : ''}><strong>{a}</strong><span>{b}</span></div>)}</div>
       <h3>Population municipale, {A0} à {A1}<Source ids={['pop']} /></h3>
@@ -160,6 +161,7 @@ const i = communes.indexOf(c), prev = communes[i - 1], next = communes[i + 1];
 <style>
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;padding:28px 20px 40px;align-items:start}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.fbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:8px;background:var(--y);color:#101418;font-weight:700;text-decoration:none}
 .themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
 .themes a{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--ink);text-decoration:none}
 .themes a:hover{border-color:var(--blue)}
