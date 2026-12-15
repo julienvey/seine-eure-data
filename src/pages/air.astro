@@ -229,6 +229,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .cm-g .cm{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s}
 .cm-g .cm:hover{stroke:var(--ink);stroke-width:2.5px}
+.cm-g .cm.survol{stroke:var(--ink);stroke-width:2.5px}
 /* Évolution */
 .ev-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 24px;margin-top:14px}
 .ev1{margin:0}
@@ -272,6 +273,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 <script>
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 
 for (const box of document.querySelectorAll('.box-rel')) {
   const tip = box.querySelector(':scope > .tip');
@@ -292,6 +294,7 @@ for (const box of document.querySelectorAll('.box-rel')) {
 const D = JSON.parse(document.getElementById('air-data').textContent);
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+survol(ca.querySelector('svg'), '.cm');
 const sel = { p: D.poll[0].id, a: D.ans.at(-1) };
 const classe = (p, v) => p.seuils.filter(s => v >= s).length;
 const dessine = () => {

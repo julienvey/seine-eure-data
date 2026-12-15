@@ -5,7 +5,8 @@ import Source from '../components/Source.astro';
 import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { communes } from '../lib/data.js';
-import { BASSINS, STATUTS, ZONES, ZONES_PAR_PLAN, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station } from '../lib/inondation.js';
+import { communeDe } from '../lib/zone.js';
+import { bassinDe, BASSINS, STATUTS, ZONES, ZONES_PAR_PLAN, lignes, parCode, nb, popSi, popTotal, pExpTotal, pCartoTotal, haExpTotal, ANNEES_EV, SERIE, qMax, hMax, qMed, releve, releveZones, station } from '../lib/inondation.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const quand = d => `${MOIS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -54,7 +55,11 @@ const tipCommune = l => {
   }
   return b.join('<br>');
 };
-const zoneChemins = ZONES_PAR_PLAN.map(z => ({ ...z, d: path(z.polygones) })).sort((a, b) => b.id.localeCompare(a.id));
+// Chaque zone est survolable : l'infobulle nomme la commune, le type de zone et le plan de prévention.
+const zoneChemins = ZONES_PAR_PLAN.flatMap(z => z.polygones.map(poly => {
+  const c = communeDe(poly), b = bassinDe(z.plan), zz = ZONES.find(q => q.id === z.id);
+  return { ...z, code: c?.code, d: path([poly]), tip: `${c ? `<b>${c.nom}</b><br>` : ''}${sw(zz.couleur)}<b>${zz.court}</b><br><small>${zz.detail}</small><br>${sw(b.couleur)}${b.ppr}` };
+})).sort((a, b) => b.id.localeCompare(a.id));
 const cmunes = communes.map(c => {
   const l = parCode[c.code];
   return { code: c.code, nom: c.nom, d: path(c.geo), statut: l.statut, bassin: l.ppr[0]?.bassin.id || 'aucun', tr: tranche(l.n), tip: tipCommune(l) };
@@ -148,7 +153,7 @@ const dfr = s => s.split('-').reverse().join('/');
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du risque inondation par commune">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
         <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} d={c.d} data-tip={c.tip} /></a>)}</g>
-        <g class="zones" aria-hidden="true">{zoneChemins.map(z => <path class={`z${z.id} p-${z.plan}`} d={z.d} />)}</g>
+        <g class="zones">{zoneChemins.map(z => z.code ? <a href={href(`/communes/${z.code}/`)} aria-label={z.tip.replace(/<[^>]+>/g, ' ')}><path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} /></a> : <path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} />)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
         <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
@@ -304,6 +309,10 @@ const dfr = s => s.split('-').reverse().join('/');
 @media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
 .fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .zones{pointer-events:none}
+.ca[data-mode=zones] .zones,.ca[data-mode=bassin] .zones{pointer-events:auto}
+.ca[data-mode=zones] .cm-g,.ca[data-mode=bassin] .cm-g{pointer-events:none}
+.zones a{cursor:pointer}
+.zones path.survol{stroke:var(--ink);stroke-width:2px;vector-effect:non-scaling-stroke}
 .zones path{stroke:none}
 .zones path.z03{fill:#1b5ea8}
 .zones path.z02{fill:#79b6ea}
@@ -322,6 +331,7 @@ const dfr = s => s.split('-').reverse().join('/');
 .ca[data-mode=zones] .cm:hover{fill:var(--soft);stroke:var(--ink)}
 .cm-g .cm{stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
 .cm-g .cm:hover{stroke:var(--ink);stroke-width:2.5px}
+.cm-g .cm.survol{stroke:var(--ink);stroke-width:2.5px}
 .ca[data-mode=statut] .cm.s-ppri{fill:#1d6fa5}
 .ca[data-mode=statut] .cm.s-risque{fill:#9cc4e8}
 .ca[data-mode=statut] .cm.s-aucun{fill:#d7dce1}
@@ -388,6 +398,7 @@ const dfr = s => s.split('-').reverse().join('/');
 <script>
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 
 for (const box of document.querySelectorAll('.box-rel')) {
   const tip = box.querySelector(':scope > .tip');
@@ -406,6 +417,7 @@ for (const box of document.querySelectorAll('.box-rel')) {
 
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+survol(ca.querySelector('svg'), '.cm, .zones path');
 segment(document.querySelector('.ca-mode'), v => {
   ca.dataset.mode = v;
   document.querySelectorAll('.leg[data-m]').forEach(l => { l.hidden = l.dataset.m !== v; });

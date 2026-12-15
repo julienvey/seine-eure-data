@@ -4,6 +4,7 @@ import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
 import { fmt, dec, communes, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
+import { communeDe } from '../lib/zone.js';
 import { CLASSES, GROUPES, DOCS, lignes, parCode, horsZonage, haTotal, haZone, partGroupe, carte, CATEGORIES, logements, logTotal, llsTotal, logCat, periodePoa, releve, docDe } from '../lib/urbanisme.js';
 
 const pc = v => (v < 0.1 && v > 0 ? '<0,1' : dec(v, v < 10 ? 1 : 0)) + ' %';
@@ -28,6 +29,14 @@ const tipCommune = c => {
   return `<b>${c.nom}</b><br>${doc.court}${l.docNote ? ' · ' + l.docNote : ''}<br>${parts.join('<br>')}` + (l.log ? `<br><b>${l.log.n} logements prévus</b> en ${periodePoa}` : '');
 };
 const cmunes = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo), doc: parCode[c.code] ? parCode[c.code].docId : 'C', tip: tipCommune(c) }));
+// Chaque zone est survolable : l'infobulle nomme la commune et la famille de zone, et un clic mène à la fiche de la commune.
+const tipZone = (c, k) => {
+  const l = c && lignesParCode[c.code];
+  const t = `${sw(k.couleur)}<b>${k.label}</b><br><small>${k.detail}</small>`;
+  if (!l) return t;
+  return `<b>${c.nom}</b><br>${t}<br>${ha(l.zones[k.id])} de cette famille dans la commune (${pc((l.zones[k.id] / Object.values(l.zones).reduce((a, b) => a + b, 0)) * 100)} du territoire zoné)`;
+};
+const zonesSurvol = carte.flatMap(k => k.polygones.map(poly => { const c = communeDe(poly); return { k, code: c?.code, d: path([poly]), tip: tipZone(c, k) }; }));
 const MODES = [
   { id: 'zones', label: 'Toutes les zones' },
   { id: 'construire', label: 'Où l’on peut construire' },
@@ -69,12 +78,12 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 
   <section id="carte"><div class="w">
     <h2>Le zonage de l'agglo, zone par zone<Source ids={['urbanisme']} /></h2>
-    <p class="mut">Chaque zone est tracée selon son contour exact dans le plan local d'urbanisme, colorée selon son classement. Les zones à urbaniser, qui sont la clé du futur de l'agglo, sont peintes au premier plan. Survolez une commune pour voir sa répartition.</p>
+    <p class="mut">Chaque zone est tracée selon son contour exact dans le plan local d'urbanisme, colorée selon son classement. Les zones à urbaniser, qui sont la clé du futur de l'agglo, sont peintes au premier plan. Survolez une zone pour la nommer et voir ce qu'elle représente dans sa commune ; cliquez pour ouvrir la fiche de la commune.</p>
     <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du zonage des plans locaux d'urbanisme de l'agglomération">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
-        <g class="cases">{carte.map(c => <path class={`k-${c.id}`} d={path(c.polygones)} style={`--c:${c.couleur}`} />)}</g>
+        <g class="cases">{zonesSurvol.map(z => z.code ? <a href={href(`/communes/${z.code}/`)} aria-label={z.k.label}><path class={`k-${z.k.id}`} d={z.d} style={`--c:${z.k.couleur}`} data-tip={z.tip} /></a> : <path class={`k-${z.k.id}`} d={z.d} style={`--c:${z.k.couleur}`} data-tip={z.tip} />)}</g>
         <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-cible={c.code} data-doc={c.doc} d={c.d} data-tip={c.tip} /></a>)}</g>
       </svg>
       <div class="zoom" role="group" aria-label="Zoom de la carte">
@@ -222,6 +231,11 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 .cases path{fill:var(--c);stroke:var(--c);stroke-width:.8px;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .2s,stroke .2s,opacity .2s}
 .cm-g .cm{fill:transparent;stroke:var(--ink);stroke-opacity:.35;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
 .cm-g .cm:hover{stroke:#1f6fe5;stroke-opacity:1;stroke-width:3px}
+/* Zones et « où l'on peut construire » : on survole la zone elle-même, pas la commune entière */
+.ca:not([data-mode=docs]) .cm-g{pointer-events:none}
+.ca[data-mode=docs] .cases{pointer-events:none}
+.cases a{cursor:pointer}
+.cases path.survol{stroke:#1f6fe5;stroke-width:2.5px}
 /* mode « où l'on peut construire » */
 .ca[data-mode=construire] .k-uhab,.ca[data-mode=construire] .k-ueco,.ca[data-mode=construire] .k-uequ{fill:#59636e;stroke:#59636e}
 .ca[data-mode=construire] .k-agri,.ca[data-mode=construire] .k-nat,.ca[data-mode=construire] .k-hameau{fill:var(--nb);stroke:var(--nb)}
@@ -280,6 +294,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 <script>
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
 
 for (const box of document.querySelectorAll('.box-rel')) {
   const tip = box.querySelector(':scope > .tip');
@@ -311,6 +326,7 @@ for (const ul of document.querySelectorAll('.leg')) {
 // Carte : zoom et trois affichages.
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
+survol(ca.querySelector('svg'), '.cases path');
 segment(document.querySelector('.ca-mode'), v => {
   ca.dataset.mode = v;
   document.querySelectorAll('.leg[data-m]').forEach(l => { l.hidden = l.dataset.m !== v; });
