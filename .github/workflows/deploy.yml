@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Installer les outils Python
-        run: pip install --quiet duckdb pyshp shapely pyproj
+        run: pip install --quiet duckdb pyshp shapely pyproj pyarrow requests
       - name: Récupérer les résultats électoraux
         id: elections
         continue-on-error: true
@@ -75,6 +75,25 @@ jobs:
           curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/mandeville.json "${base}DU_27382"
           curl -sfL --retry 3 --retry-delay 5 -o /tmp/gpu/saussaye.json "${base}DU_27616"
           python scripts/fetch-urbanisme-zones.py /tmp/gpu
+      - name: Récupérer le risque inondation (Géorisques, Hub'Eau)
+        id: inondation
+        continue-on-error: true
+        run: python scripts/fetch-inondation.py
+      # Les sources lourdes ou annuelles ne sont relevées que le premier lundi du mois (ou à la demande), pas à chaque push.
+      - name: Choisir le rythme
+        id: rythme
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || { [ "${{ github.event_name }}" = schedule ] && [ "$(date +%-d)" -le 7 ]; }; then echo "mensuel=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Récupérer les équipements (BPE, INSEE)
+        id: equipements
+        if: steps.rythme.outputs.mensuel == 'true'
+        continue-on-error: true
+        run: python scripts/fetch-equipements.py
+      - name: Récupérer les entreprises (Sirene, INSEE)
+        id: entreprises
+        if: steps.rythme.outputs.mensuel == 'true'
+        continue-on-error: true
+        run: python scripts/fetch-sirene.py && python scripts/build-entreprises.py
       - name: Vérifier les données (remet la dernière version valide si besoin)
         id: garde
         run: node scripts/garde-donnees.mjs
@@ -87,11 +106,14 @@ jobs:
           STEP_PLUVIOMETRIE: ${{ steps.pluviometrie.outcome }}
           STEP_INONDATION_ZONES: ${{ steps.inondation_zones.outcome }}
           STEP_URBANISME_ZONES: ${{ steps.urbanisme_zones.outcome }}
+          STEP_INONDATION: ${{ steps.inondation.outcome }}
+          STEP_EQUIPEMENTS: ${{ steps.equipements.outcome }}
+          STEP_ENTREPRISES: ${{ steps.entreprises.outcome }}
       - name: Enregistrer les données mises à jour dans le dépôt
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data
+          git add src/data scripts/bpe
           git diff --cached --quiet || (git commit -m "Mise à jour des données" && git pull --rebase && git push)
       - name: Construire le site
         run: npm run build

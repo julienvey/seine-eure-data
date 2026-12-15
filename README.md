@@ -12,7 +12,9 @@ Le site est construit avec [Astro](https://astro.build) et publié sur GitHub Pa
 
 Si une source ne répond pas, la version précédente est gardée : chaque récupération est indépendante, puis `scripts/garde-donnees.mjs` remet la dernière version valide de toute source en échec, vide ou tronquée (plus de 25 % de perte). Le site n'a donc pas de « trou », la page Sources indique la date du dernier succès par source, et l'exécution est marquée en échec (e-mail GitHub) pour prévenir.
 
-Pas encore automatisées (relevé manuel, voir la mémoire du projet) : air, équipements, climat (ORECAN), risque inondation (Géorisques), entreprises (Sirene), déchets et eau (rapports PDF).
+Le premier lundi du mois (ou à la demande : Actions > Run workflow), le même workflow relève aussi les équipements (BPE) et les entreprises (Sirene, ~15 min). `essai-maj.yml` permet de tester ces scripts sans rien enregistrer.
+
+Pas automatisées (relevé manuel annuel, voir la page Sources) : air (Atmo Normandie), climat (ORECAN), déchets et eau (rapports PDF de l'agglo).
 
 ## Travailler en local
 

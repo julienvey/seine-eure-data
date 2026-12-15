@@ -2,9 +2,6 @@
 name: Essai des mises à jour
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['.github/workflows/essai-maj.yml', 'scripts/**']
 jobs:
   essai:
     runs-on: ubuntu-latest

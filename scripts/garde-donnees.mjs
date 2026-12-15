@@ -18,6 +18,9 @@ export const SOURCES = [
   { id: 'temperatures', nom: 'Températures (Météo-France)', fichiers: ['temperatures.json'] },
   { id: 'pluviometrie', nom: 'Pluviométrie (Météo-France)', fichiers: ['pluviometrie.json'] },
   { id: 'inondation_zones', nom: 'Zones des plans de prévention des inondations', fichiers: ['inondation-zones.json'] },
+  { id: 'inondation', nom: 'Risque inondation (Géorisques, Hub’Eau)', fichiers: ['inondation.json'] },
+  { id: 'equipements', nom: 'Équipements (BPE, INSEE)', fichiers: ['equipements.json'] },
+  { id: 'entreprises', nom: 'Entreprises (Sirene, INSEE)', fichiers: ['entreprises.json'] },
   { id: 'urbanisme_zones', nom: 'Zonages d’urbanisme (GPU)', fichiers: ['urbanisme-zones.json'] },
 ];
 const RETRECISSEMENT_MAX = 0.25;
@@ -51,6 +54,7 @@ try { precedent = JSON.parse(avant('maj-statut.json') ?? '{}'); } catch { /* pre
 const statut = {}, echecs = [];
 for (const s of SOURCES) {
   const etape = process.env['STEP_' + s.id.toUpperCase()];
+  if (etape === 'skipped') { statut[s.id] = precedent[s.id] ?? { nom: s.nom, ok_le: null, essai_le: null, statut: 'ok' }; continue; } // pas relevée cette semaine
   let probleme = etape && etape !== 'success' ? `étape de récupération en échec (${etape})` : null;
   if (!probleme) for (const f of s.fichiers) { const p = controle(f); if (p) { probleme = f + ' : ' + p; break; } }
   if (probleme) {
