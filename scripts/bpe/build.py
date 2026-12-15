@@ -165,6 +165,12 @@ POP_EURE = 602714
 
 NOMS = {"27099": "Le Boulay-Morin", "27118": "Brosville", "27185": "Crestot", "27215": "Ecquetot", "27216": "Émalleville", "27229": "Évreux", "27247": "Flipou", "27261": "Fouqueville", "27299": "Gravigny", "27339": "Hondouville", "27342": "Houetteville", "27397": "Ménilles", "27422": "Muids", "27428": "Le Neubourg", "27439": "Normanville", "27470": "Pont-Saint-Pierre", "27473": "Port-Mort", "27486": "Quittebeuf", "27493": "Romilly-sur-Andelle", "27511": "Saint-Aubin-d'Écrosville", "27525": "Sainte-Colombe-près-Vernon", "27554": "La Chapelle-Longueville", "27562": "Saint-Marcel", "27593": "Saint-Pierre-des-Fleurs", "27638": "Le Thuit de l'Oison", "27677": "Venon", "27681": "Vernon", "76116": "Boos", "76165": "Caudebec-lès-Elbeuf", "76178": "Cléon", "76231": "Elbeuf", "76484": "Oissel-sur-Seine", "76561": "Saint-Aubin-lès-Elbeuf", "76575": "Saint-Étienne-du-Rouvray", "76640": "Saint-Pierre-lès-Elbeuf", "76705": "Tourville-la-Rivière"}
 
+# Si scripts/fetch-equipements.py a tourné, ses totaux et son millésime remplacent les valeurs relevées à la main ci-dessus.
+META = json.loads((ICI / 'meta.json').read_text()) if (ICI / 'meta.json').exists() else None
+if META:
+    TOTAUX = META['totaux']
+    EURE = META['eure']
+
 def lis(nom):
     return [l.split('|') for l in (ICI / nom).read_text(encoding='utf-8').strip().split('\n')]
 
@@ -190,8 +196,8 @@ for code, s in lis('trajets.txt'):
             acces[code][sid] = [float(mn), float(km), c, float(vo)]
 
 out = {
-    'releve': '2025',
-    'genere': '2026-12-15',
+    'releve': META['releve'] if META else '2025',
+    'genere': META['genere'] if META else '2026-12-15',
     'labels': LABELS,
     'services': [{'id': a, 'label': b, 'types': c} for a, b, c in SERVICES],
     'communes': communes,

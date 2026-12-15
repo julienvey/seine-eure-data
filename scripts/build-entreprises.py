@@ -9,7 +9,8 @@ from pyproj import Transformer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 X = os.path.join(HERE, 'sirene-extrait')
-RELEVE = '2026-12-01'
+RELEVE = open(os.path.join(X, 'releve.txt')).read().strip() if os.path.exists(os.path.join(X, 'releve.txt')) else '2026-12-01'
+AN_REL = int(RELEVE[:4])
 terr = json.load(open(os.path.join(HERE, '..', 'src', 'data', 'territoire.json')))
 CODES = [c['code'] for c in terr['communes']]
 
@@ -58,7 +59,7 @@ def sec(r):
 actifs = [r for r in R if r['etat'] == 'A']
 for r in actifs: r['s'] = sec(r)
 print('actifs', len(actifs), 'sans section', sum(1 for r in actifs if not r['s']))
-FIN = 2025  # dernière année civile complète
+FIN = AN_REL - 1  # dernière année civile complète
 def bornes(tr): return TR.get(tr, (0, 0))
 def empl(r): return r['tr'] in TR and r['tr'] != '00'
 
@@ -79,7 +80,7 @@ for s in sorted({r['s'] for r in actifs if r['s']}):
 for k in ['NN'] + ORDRE:
     out['tailles'][k] = sum(1 for r in actifs if (r['tr'] or 'NN') == k or (k == 'NN' and r['tr'] not in TR))
 # années : créations (EI / autres) et fermetures
-for y in range(2000, 2027):
+for y in range(2000, AN_REL + 1):
     cr = [r for r in R if r['dc'] and r['dc'].year == y]
     out['annees'][y] = {'ei': sum(1 for r in cr if r['cj'] == '1000'), 'so': sum(1 for r in cr if r['cj'] != '1000'),
                         'fe': sum(1 for r in R if r['etat'] == 'F' and r['dd'] and r['dd'].year == y),
@@ -105,5 +106,5 @@ out['non_diffusibles'] = sum(1 for r in actifs if r['diff'] == 'P')
 out['effectifs_20_49'] = sum(1 for r in actifs if r['tr'] == '12')
 json.dump(out, open(os.path.join(HERE, '..', 'src', 'data', 'entreprises.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(out['employeurs']), 'employeurs', len(out['cellules']), 'cellules')
-print(out['tailles']); print(out['annees'][2024], out['annees'][2025], out['annees'][2026])
+print(out['tailles']); print(out['annees'][FIN - 1], out['annees'][FIN], out['annees'][AN_REL])
 print({k: (v['n'], v['lo'], v['hi']) for k, v in out['sections'].items()})

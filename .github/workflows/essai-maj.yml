@@ -1,0 +1,27 @@
+# Essai des scripts de mise à jour (sans publier ni enregistrer quoi que ce soit) : affiche ce qui changerait.
+name: Essai des mises à jour
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/essai-maj.yml']
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: entreprises, cmd: 'pip install -q pyarrow requests duckdb pyproj && python scripts/fetch-sirene.py && python scripts/build-entreprises.py' }
+          - { nom: equipements, cmd: 'pip install -q requests && python scripts/fetch-equipements.py' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: ${{ matrix.cmd }}
+      - name: Ce qui a changé
+        if: always()
+        run: git status --short; git diff --stat | tail -20
