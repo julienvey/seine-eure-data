@@ -2,6 +2,8 @@
 // Les voix y sont rangées par « nuance » politique attribuée par le ministère de l'Intérieur
 // (ou par nom de candidat / de liste quand la nuance manque). On les regroupe ici en six grands blocs.
 import raw from '../data/elections.json';
+import rawBv from '../data/elections-bureaux.json';
+import geoBv from '../data/bureaux.json';
 import { communes } from './data.js';
 
 export const BLOCS = [
@@ -73,6 +75,25 @@ export const scrutins = (raw.elections || []).map(e => {
     complet: Object.keys(parCommune).length,
   };
 }).sort((a, b) => a.annee - b.annee || a.tour - b.tour || a.type.localeCompare(b.type));
+
+// ---------- Bureaux de vote ----------
+// Contours approchés des bureaux (communes de plusieurs bureaux seulement) et, pour chaque scrutin, résultats des bureaux
+// des communes dont les bureaux n'ont pas été redécoupés depuis (voir scripts/fetch-elections-bureaux.py).
+// Chaque bureau est rangé en tableau compact : [inscrits, votants, exprimés, blancs et nuls, puis un nombre de voix par bloc].
+export const bureaux = (geoBv.bureaux || []).filter(b => noms.has(b.commune));
+const bvConnus = new Set(bureaux.map(b => b.id));
+for (const s of scrutins) {
+  const d = rawBv.elections?.[s.id];
+  if (!d) continue;
+  const o = {};
+  for (const [id, [ins, vot, bn, ex, voix]] of Object.entries(d)) {
+    if (!bvConnus.has(id)) continue;
+    const bl = blocs(voix);
+    o[id] = [ins, vot, ex, bn, ...BLOCS.map(b => bl[b.id])];
+  }
+  if (Object.keys(o).length) s.bureaux = o;
+}
+export const communesAvecBureaux = [...new Set(bureaux.map(b => b.commune))];
 
 export const aElections = scrutins.length > 0;
 export const premiersTours = scrutins.filter(s => s.tour === 1);

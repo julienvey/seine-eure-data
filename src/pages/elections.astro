@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Source from '../components/Source.astro';
 import ChercheCommune from '../components/ChercheCommune.astro';
 import { communes, data, path, W, H, href, fmt, dec } from '../lib/data.js';
-import { BLOCS, scrutins, premiersTours, nationaux, dernier, municipales, aElections, TYPES } from '../lib/elections.js';
+import { BLOCS, bureaux, scrutins, premiersTours, nationaux, dernier, municipales, aElections, TYPES } from '../lib/elections.js';
 
 const P = v => (v == null ? '–' : dec(v * 100) + ' %');
 
@@ -54,9 +54,12 @@ const client = {
     id: s.id, nom: s.nom, type: s.type,
     agglo: s.agglo, france: s.france?.blocs && Object.values(s.france.blocs).some(Boolean) ? s.france : s.france && { ...s.france, blocs: null },
     communes: s.communes,
+    bureaux: s.bureaux,
   })),
   noms: Object.fromEntries(communes.map(c => [c.code, c.nom])),
 };
+const noms = Object.fromEntries(communes.map(c => [c.code, c.nom]));
+const nbCommunesBv = new Set(bureaux.map(b => b.commune)).size;
 const defaut = dernier?.id;
 // Sélecteur de scrutin : type d'élection, puis année, puis tour.
 const types = Object.entries(TYPES).filter(([t]) => scrutins.some(s => s.type === t));
@@ -161,19 +164,29 @@ const kpis = dernier ? [
       <p class="sm mut">Part de chaque bloc dans les suffrages exprimés de l'agglo, moins sa part en France.</p>
       <div class="ecart"></div>
     </div>
-    <h3 style="margin-top:28px">Commune par commune</h3>
-    <div class="seg carte-ind" role="group" aria-label="Couleur de la carte">
-      <button type="button" data-v="part" aria-pressed="true">Participation</button>
-      <button type="button" data-v="tete" aria-pressed="false">Bloc en tête</button>
+    <h3 style="margin-top:28px">Commune par commune, bureau par bureau</h3>
+    <div class="ctl-carte">
+      <div class="seg carte-ind" role="group" aria-label="Couleur de la carte">
+        <button type="button" data-v="part" aria-pressed="true">Participation</button>
+        <button type="button" data-v="tete" aria-pressed="false">Bloc en tête</button>
+      </div>
+      {bureaux.length > 0 && (
+        <div class="seg carte-niv" role="group" aria-label="Niveau de détail">
+          <button type="button" data-v="bv" aria-pressed="true">Par bureau de vote</button>
+          <button type="button" data-v="com" aria-pressed="false">Par commune</button>
+        </div>
+      )}
     </div>
     <div class="carte-el box-rel">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des communes selon le scrutin choisi">
         {data.voisins.map(g => <path class="n" d={path(g)} />)}
         {communes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path d={path(c.geo)} data-code={c.code} /></a>)}
+        <g class="bv">{bureaux.map(b => <a href={href(`/communes/${b.commune}/`)} aria-label={`${noms[b.commune]}, bureau ${+b.num}`}><path d={path(b.geo.coordinates)} data-bv={b.id} data-com={b.commune} data-num={+b.num} display="none" /></a>)}</g>
       </svg>
       <div class="tip" aria-hidden="true"></div>
     </div>
     <div class="legende-carte sm mut"></div>
+    {bureaux.length > 0 && <p class="sm mut note-bv">Le détail par bureau existe pour les {nbCommunesBv} communes de plusieurs bureaux de vote, tant que leurs bureaux n'ont pas été redécoupés : pour les scrutins plus anciens, la commune reste d'une seule couleur. Les contours des bureaux sont approchés : ils sont tracés d'après les adresses des électeurs, et n'ont pas valeur officielle.<Source ids={['bureaux']} /></p>}
     <script is:inline type="application/json" id="el-data" set:html={JSON.stringify(client)} />
   </div></section>
 
@@ -191,7 +204,7 @@ const kpis = dernier ? [
   <section id="methode"><div class="w">
     <h2>Comment lire ces chiffres</h2>
     <ul class="methode">
-      <li>Les résultats viennent du ministère de l'Intérieur, harmonisés par data.gouv.fr au niveau du bureau de vote, puis additionnés par commune. Les cantonales, qui ne concernaient qu'une partie des communes, ne sont pas montrées.</li>
+      <li>Les résultats viennent du ministère de l'Intérieur, harmonisés par data.gouv.fr au niveau du bureau de vote. Les courbes et les totaux sont additionnés par commune ; la carte détaille les bureaux des communes qui en ont plusieurs. Les cantonales, qui ne concernaient qu'une partie des communes, ne sont pas montrées.</li>
       <li>Les blocs regroupent les « nuances » attribuées par le ministère à chaque candidat ou liste (par exemple RN et Reconquête en extrême droite, LR et divers droite en droite). Ces étiquettes changent d'une élection à l'autre : le regroupement est une simplification. Les listes sans étiquette des petites communes sont classées en « Divers et listes locales ».</li>
       <li>Les résultats des communes qui ont fusionné (Clef Vallée d'Eure, Le Val d'Hazey, Les Trois Lacs, Porte-de-Seine, Terres de Bord) sont additionnés sur leur territoire actuel, y compris avant la fusion.</li>
       <li>Aux municipales, il n'y a pas de comparaison nationale : les listes sont locales.</li>
@@ -259,7 +272,11 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px s
 .legende-carte{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
 .legende-carte :global(i.grad){width:160px;height:10px;border-radius:5px;margin:0}
 .legende-carte :global(i){display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
-.carte-ind{margin:10px 0}
+.ctl-carte{display:flex;flex-wrap:wrap;gap:8px 20px;margin:10px 0}
+.carte-ind{margin:0}
+.note-bv{max-width:72ch;margin-top:6px}
+.carte-el .bv path{stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke;cursor:pointer}
+.carte-el .bv path.survol,.carte-el .bv a:focus path{stroke:#1f6fe5;stroke-width:3px}
 .listes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-top:16px}
 .listes ul{list-style:none;padding:0;margin:0}
 .listes li{padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -358,7 +375,11 @@ if (ed) {
   const ABS = { label: 'Abstention', couleur: 'var(--nb)' }, BN = { label: 'Blancs et nuls', couleur: '#c3c9d0' };
   const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
   let vue = 'part';
-  survol(svg, 'path');
+  survol(svg, 'path[data-code], path[data-bv]');
+  const BV = [...svg.querySelectorAll('path[data-bv]')];
+  let niveau = 'bv';
+  // Un bureau est rangé en tableau [inscrits, votants, exprimés, blancs et nuls, voix par bloc…] : on le déplie.
+  const deplie = a => ({ inscrits: a[0], votants: a[1], exprimes: a[2], blancsNuls: a[3], part: a[0] ? a[1] / a[0] : null, blocs: Object.fromEntries(B.map((b, i) => [b.id, a[4 + i]])) });
 
   // 100 personnages : arrondi par la méthode du plus fort reste.
   const arrondi = parts => {
@@ -398,13 +419,22 @@ if (ed) {
       }).join('');
     }
     // Carte
-    const cs = s.communes, vals = Object.values(cs).map(c => c.part).filter(v => v != null).sort((a, b) => a - b);
+    const cs = s.communes, bvs = niveau === 'bv' && s.bureaux ? Object.fromEntries(Object.entries(s.bureaux).map(([id, a]) => [id, deplie(a)])) : {};
+    const detail = new Set(BV.filter(p => bvs[p.dataset.bv]).map(p => p.dataset.com));
+    s.bvs = bvs;
+    const vals = [...Object.entries(cs).filter(([k]) => !detail.has(k)).map(([, c]) => c.part), ...Object.values(bvs).map(b => b.part)].filter(v => v != null).sort((a, b) => a - b);
     const lo = vals[0], hi = vals.at(-1);
     const couleurPart = v => SEQ[Math.min(SEQ.length - 1, Math.floor(((v - lo) / (hi - lo || 1)) * SEQ.length))];
     const vueT = vue === 'tete';
     svg.querySelectorAll('path[data-code]').forEach(p => {
       const c = cs[p.dataset.code];
-      p.setAttribute('fill', !c ? 'var(--nb)' : vueT ? tete(c).couleur : couleurPart(c.part));
+      // Sous les bureaux, la commune reste en gris neutre : les contours approchés laissent quelques interstices.
+      p.setAttribute('fill', !c || detail.has(p.dataset.code) ? 'var(--nb)' : vueT ? tete(c).couleur : couleurPart(c.part));
+    });
+    BV.forEach(p => {
+      const b = bvs[p.dataset.bv];
+      p.setAttribute('display', b ? 'inline' : 'none');
+      if (b) p.setAttribute('fill', vueT ? tete(b)?.couleur : couleurPart(b.part));
     });
     if (vueT) {
       const presents = new Set(Object.values(cs).map(c => tete(c).id));
@@ -416,15 +446,15 @@ if (ed) {
     svg._s = s;
   };
   svg.addEventListener('mousemove', e => {
-    const p = e.target.closest('path[data-code]'), s = svg._s;
+    const p = e.target.closest('path[data-code], path[data-bv]'), s = svg._s;
     if (!p || !s) { tip.style.opacity = 0; return; }
-    const c = s.communes[p.dataset.code];
-    let h = `<b>${D.noms[p.dataset.code]}</b>`;
+    const bv = p.dataset.bv, c = bv ? s.bvs[bv] : s.communes[p.dataset.code];
+    let h = `<b>${D.noms[bv ? p.dataset.com : p.dataset.code]}${bv ? `, bureau ${p.dataset.num}` : ''}</b>`;
     if (!c) h += 'Pas de résultat pour ce scrutin';
     else {
-      h += `Participation : ${pc(c.part)} (${c.inscrits.toLocaleString('fr-FR')} inscrits, ${c.bureaux} bureau${c.bureaux > 1 ? 'x' : ''})`;
+      h += `Participation : ${pc(c.part)} (${c.inscrits.toLocaleString('fr-FR')} inscrits${bv ? '' : `, ${c.bureaux} bureau${c.bureaux > 1 ? 'x' : ''}`})`;
       if (s.type !== 'muni' && c.exprimes) h += '<br>' + B.filter(b => c.blocs[b.id]).sort((a, b) => c.blocs[b.id] - c.blocs[a.id]).map(b => `${sw(b.couleur)}${b.label} : ${pc(c.blocs[b.id] / c.exprimes)}`).join('<br>');
-      else if (s.type === 'muni') { const t = tete(c); h += `<br>${c.listes} liste${c.listes > 1 ? 's' : ''}${t ? `<br>En tête : ${t.label.toLowerCase()}` : ''}`; }
+      else if (s.type === 'muni') { const t = tete(c); h += `<br>${bv ? '' : `${c.listes} liste${c.listes > 1 ? 's' : ''}<br>`}${t ? `En tête : ${t.label.toLowerCase()}` : ''}`; }
     }
     tip.innerHTML = h; place(tip, carte, e);
   });
@@ -433,6 +463,11 @@ if (ed) {
     if (b.disabled) return;
     vue = b.dataset.v;
     document.querySelectorAll('.carte-ind button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    rendre();
+  }));
+  document.querySelectorAll('.carte-niv button').forEach(b => b.addEventListener('click', () => {
+    niveau = b.dataset.v;
+    document.querySelectorAll('.carte-niv button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     rendre();
   }));
   sel.value = `${segAnnee[segType.value].value}_${segType.value}_t${segTour.value}`;
