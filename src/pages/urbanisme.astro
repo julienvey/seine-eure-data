@@ -292,24 +292,12 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 </style>
 
 <script>
+import { infobulles } from '../lib/infobulle.js';
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
 
-for (const box of document.querySelectorAll('.box-rel')) {
-  const tip = box.querySelector(':scope > .tip');
-  if (!tip) continue;
-  const montre = (el, e) => {
-    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
-    const r = box.getBoundingClientRect();
-    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
-    const w = tip.offsetWidth;
-    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
-    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
-  };
-  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
-  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
-}
+infobulles();
 // Légende de la carte : survol d'une famille de zones.
 for (const ul of document.querySelectorAll('.leg')) {
   const items = ul.querySelectorAll('[data-tip]');

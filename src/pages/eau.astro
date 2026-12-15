@@ -372,22 +372,11 @@ text.an.on{fill:var(--ink);font-weight:800}
 </style>
 
 <script>
+import { infobulles } from '../lib/infobulle.js';
 import { segment } from '../lib/segments.js';
 
 // Infobulles communes : tout élément portant data-tip, dans un bloc .box-rel qui contient un .tip.
-for (const box of document.querySelectorAll('.box-rel')) {
-  const tip = box.querySelector(':scope > .tip');
-  if (!tip) continue;
-  box.addEventListener('pointermove', e => {
-    const el = e.target.closest('[data-tip]');
-    if (!el || !box.contains(el)) { tip.style.opacity = '0'; return; }
-    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
-    const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 14)) + 'px';
-    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
-  });
-  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
-}
+infobulles();
 
 // Prix : année de la carte, et lien entre une commune et sa ligne (groupe tarifaire).
 const pr = document.getElementById('pr');

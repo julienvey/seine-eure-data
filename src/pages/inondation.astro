@@ -89,6 +89,11 @@ const ORD_H = {
   part: Object.fromEntries([...expo].sort((a, b) => b.z.part - a.z.part).map((l, i) => [l.code, i])),
 };
 const hMaxN = Math.max(...expo.map(l => l.z.pExp)), hMaxP = Math.max(...expo.map(l => l.z.part));
+const nappeTips = {
+  deb: `${sw(NAPPES[0].couleur)}<b>${NAPPES[0].label}</b><br><small>${NAPPES[0].detail}</small>`,
+  cave: `${sw(NAPPES[1].couleur)}<b>${NAPPES[1].label}</b><br><small>${NAPPES[1].detail}</small>`,
+  none: `${sw('#d7dce1')}<b>Pas de remontée de nappe indiquée</b><br><small>La carte du BRGM ne signale ici ni débordement de nappe ni inondation de cave.</small>`,
+};
 const crueMaxP = Math.max(...crueLignes.map(c => c.pe)), nappeMaxP = Math.max(...nappeLignes.map(c => c.pdeb + c.pcave));
 const top3 = [...expo].sort((a, b) => b.z.pExp - a.z.pExp).slice(0, 3);
 const tipHab = l => `<b>${l.nom}</b> · ${fmt(l.z.p)} habitants<br>${sw(ZONES[0].couleur)}${fmt(l.z.p03)} en zone d'interdiction<br>${sw(ZONES[1].couleur)}${fmt(l.z.p02)} en zone sous conditions<br><small>${pc(l.z.part)} de la commune · ${fmt(l.z.ha03 + l.z.ha02)} ha de zone réglementée</small>`;
@@ -164,7 +169,7 @@ const dfr = s => s.split('-').reverse().join('/');
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du risque inondation par commune">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
-        <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} d={c.d} data-tip={c.tip} /></a>)}</g>
+        <g class="cm-g">{cmunes.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class={`cm s-${c.statut} b-${c.bassin} t-${c.tr}`} data-cible={c.code} data-nom={c.nom} d={c.d} data-tip={c.tip} /></a>)}</g>
         <image class="nappe" href={href('/inondation-nappe.png')} x="0" y="0" width={W} height={H} preserveAspectRatio="none" />
         <g class="crue">{crueChemins.map(z => <path class={`c-${z.id}`} d={z.d} data-tip={z.tip} />)}</g>
         <g class="zones">{zoneChemins.map(z => z.code ? <a href={href(`/communes/${z.code}/`)} aria-label={z.tip.replace(/<[^>]+>/g, ' ')}><path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} /></a> : <path class={`z${z.id} p-${z.plan}`} d={z.d} data-tip={z.tip} />)}</g>
@@ -376,8 +381,8 @@ const dfr = s => s.split('-').reverse().join('/');
 .ca[data-mode=nappe] .cm-g{pointer-events:auto}
 .ca[data-mode=crue] .cm,.ca[data-mode=nappe] .cm{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
 .ca[data-mode=nappe] .cm{fill-opacity:0}
-.ca[data-mode=nappe] .cm:hover{fill:var(--soft);fill-opacity:.35;stroke:var(--ink)}
 .ca[data-mode=crue] .cm:hover{stroke:var(--ink)}
+.ca[data-mode=nappe] .cm:hover,.ca[data-mode=nappe] .cm.survol{stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:.8px}
 .zones{pointer-events:none}
 .ca[data-mode=zones] .zones,.ca[data-mode=bassin] .zones{pointer-events:auto}
 .ca[data-mode=zones] .cm-g,.ca[data-mode=bassin] .cm-g{pointer-events:none}
@@ -467,25 +472,38 @@ const dfr = s => s.split('-').reverse().join('/');
 @media(prefers-reduced-motion:reduce){.cm-g .cm{transition:none}}
 </style>
 
+<script is:inline type="application/json" id="nappe-tips" set:html={JSON.stringify(nappeTips)}></script>
 <script>
+import { infobulles } from '../lib/infobulle.js';
 import { segment } from '../lib/segments.js';
 import { zoomable } from '../lib/zoom.js';
 import { survol } from '../lib/survol.js';
 
-for (const box of document.querySelectorAll('.box-rel')) {
-  const tip = box.querySelector(':scope > .tip');
-  if (!tip) continue;
-  const montre = (el, e) => {
-    tip.innerHTML = el.dataset.tip; tip.style.opacity = '1';
-    const r = box.getBoundingClientRect();
-    const x = (e.clientX ?? el.getBoundingClientRect().left) - r.left, y = (e.clientY ?? el.getBoundingClientRect().top) - r.top;
-    const w = tip.offsetWidth;
-    tip.style.left = Math.max(0, Math.min(r.width - w, x + 14)) + 'px';
-    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
-  };
-  box.addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el && box.contains(el)) montre(el, e); else tip.style.opacity = '0'; });
-  box.addEventListener('pointerleave', () => { tip.style.opacity = '0'; });
-}
+// Vue « Remontées de nappe » : l'infobulle décrit le bloc de la carte sous le pointeur (lu dans le calque), pas la commune.
+const NAPPE_TIPS = JSON.parse(document.getElementById('nappe-tips').textContent);
+const nappeImg = new Image();
+let nappeCtx = null;
+nappeImg.onload = () => {
+  const cv = document.createElement('canvas'); cv.width = nappeImg.naturalWidth; cv.height = nappeImg.naturalHeight;
+  nappeCtx = cv.getContext('2d', { willReadFrequently: true }); nappeCtx.drawImage(nappeImg, 0, 0);
+};
+nappeImg.src = document.querySelector('image.nappe').getAttribute('href');
+const tipNappe = (el, e, box) => {
+  if (!box.classList.contains('ca') || box.dataset.mode !== 'nappe') return null;
+  const svg = box.querySelector('svg'), m = svg.getScreenCTM();
+  if (!m || !nappeCtx) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const k = nappeImg.naturalWidth / +box.dataset.w;
+  const x = Math.floor(pt.x * k), y = Math.floor(pt.y * k);
+  let cls = 'none';
+  if (x >= 0 && y >= 0 && x < nappeImg.naturalWidth && y < nappeImg.naturalHeight) {
+    const [r, g, b, a] = nappeCtx.getImageData(x, y, 1, 1).data;
+    if (a > 0) cls = r < 60 ? 'deb' : 'cave';
+  }
+  const nom = el.dataset.nom;
+  return `${nom ? `<b>${nom}</b><br>` : ''}${NAPPE_TIPS[cls]}`;
+};
+infobulles(tipNappe);
 
 const ca = document.querySelector('.ca');
 zoomable(ca, ca.querySelector('svg'), +ca.dataset.w, +ca.dataset.h);
