@@ -36,7 +36,7 @@ const carte = pts.map(({ s, xy }) => {
     : continu
     ? `${sw(couleurEcart(ec, 2))}<b>${s.nom}</b> · ${s.alt} m<br>${deg(moyenne(s, 'tm', P0))} en ${per(P0)}, ${deg(moyenne(s, 'tm', P1))} en ${per(P1)}<br><b>${signe(ec)} °C</b><br><small>Mesures annuelles complètes de ${ans[0]} à ${ans.at(-1)}</small>`
     : `${sw('#9aa5b0', true)}<b>${s.nom}</b> · ${s.alt} m<br>Température mesurée jusqu'en 2006, puis depuis 2023 seulement<br><small>Série raccordée à celle de Muids pour la comparaison</small>`;
-  return { s, x: xy[0], y: xy[1], ec, continu, couleur: continu ? couleurEcart(ec, 2) : 'none', tip, dy: s.nom === 'Louviers' ? -36 : s.nom === 'Muids' ? 44 : -36 };
+  return { s, x: xy[0], y: xy[1], ec, continu, couleur: continu ? couleurEcart(ec, 2) : 'var(--bg)', tip, dy: s.nom === 'Louviers' ? -56 : s.nom === 'Muids' ? 70 : -56 };
 });
 
 // ---------- 2. Rayures climatiques ----------
@@ -99,9 +99,10 @@ const noteLouviers = stations.find(s => s.nom === 'Louviers');
         <g class="fond">{fond.map(d => <path d={d} />)}</g>
         <g class="agg">{agglo.map(d => <path d={d} />)}</g>
         {carte.map(c => (
-          <g class="st" data-tip={c.tip}>
-            <circle cx={c.x} cy={c.y} r="26" fill={c.couleur} class={c.continu ? 'pl' : 'vd'} />
-            <text x={c.x} y={c.y + 5} text-anchor="middle" class="st-v">{c.continu ? signe(c.ec) : '?'}</text>
+          <g class="st" data-tip={c.tip} tabindex="0">
+            <circle cx={c.x} cy={c.y} r="58" class="hit" />
+            <circle cx={c.x} cy={c.y} r="38" fill={c.couleur} class={c.continu ? 'pl' : 'vd'} />
+            <text x={c.x} y={c.y + 7} text-anchor="middle" class="st-v">{c.continu ? signe(c.ec) : '≤ 2006'}</text>
             <text x={c.x} y={c.y + c.dy + (c.dy > 0 ? 4 : 0)} text-anchor="middle" class="st-n">{c.s.nom}</text>
           </g>
         ))}
@@ -185,14 +186,15 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .leg i.vd{border-radius:50%;border:2px dashed #9aa5b0;width:14px;height:14px;box-sizing:border-box}
 /* Carte */
 .ct{background:var(--soft);border-radius:14px;padding:8px}
-.ct svg{overflow:hidden;max-height:620px}
+.ct svg{overflow:hidden}
+.hit{fill:transparent}
 .fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .agg path{fill:var(--bg);stroke:var(--line);stroke-width:.8px;vector-effect:non-scaling-stroke}
 .st{cursor:pointer}
 .st circle.pl{stroke:var(--ink);stroke-width:1.5px}
 .st circle.vd{stroke:#9aa5b0;stroke-width:2px;stroke-dasharray:4 3}
-.st-v{font-size:17px;font-weight:800;fill:#101418;pointer-events:none}
-.st-n{font-size:15px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.st-v{font-size:22px;font-weight:800;fill:#101418;pointer-events:none}
+.st-n{font-size:22px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
 .st:hover circle{stroke-width:3px}
 /* Rayures */
 .ra{margin:16px 0 0}
