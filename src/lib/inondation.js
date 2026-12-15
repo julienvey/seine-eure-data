@@ -110,6 +110,7 @@ export const crueLignes = lignes
 export const crueTotal = Object.values(craw.communes).reduce((t, c) => ({ p: t.p + c.p, pf: t.pf + c.p_frequent, pm: t.pm + c.p_moyen, pe: t.pe + c.p_extreme, he: t.he + c.h_extreme }), { p: 0, pf: 0, pm: 0, pe: 0, he: 0 });
 export const releveNappe = nraw.releve;
 export const nappeParCode = nraw.communes;
+export const NAPPE_BLOCS = nraw.blocs;
 export const nappeTotal = Object.values(nraw.communes).reduce((t, c) => ({ p: t.p + c.p, pdeb: t.pdeb + c.pdeb, pcave: t.pcave + c.pcave, ha: t.ha + c.ha, deb: t.deb + c.deb, cave: t.cave + c.cave }), { p: 0, pdeb: 0, pcave: 0, ha: 0, deb: 0, cave: 0 });
 export const NAPPES = [
   { id: 'deb', label: 'Débordement de nappe possible', court: 'Débordement', couleur: '#0b5f8c', detail: 'La nappe peut affleurer, voire sortir du sol, quand elle est très haute.' },
