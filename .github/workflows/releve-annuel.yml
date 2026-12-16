@@ -1,0 +1,58 @@
+name: Rappel annuel des relevés manuels
+
+# Chaque 3 décembre à 08:00 UTC, ouvre une issue avec la liste des sources
+# qui ne sont pas encore automatisées. Lancement manuel possible pour tester.
+on:
+  schedule:
+    - cron: '0 8 3 12 *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  rappel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ouvrir l'issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          ANNEE=$(date -u +%Y)
+          TITRE="Relevé annuel des données manuelles ($ANNEE)"
+          EXISTE=$(gh issue list --repo "$REPO" --state open --search "\"$TITRE\" in:title" --json title --jq '.[].title' | grep -cxF "$TITRE" || true)
+          if [ "$EXISTE" != "0" ]; then
+            echo "Issue déjà ouverte : $TITRE"
+            exit 0
+          fi
+          cat > corps.md <<'MD'
+          Quatre sources ne sont pas encore automatisées. Les nouveaux millésimes sortent plutôt en fin d'année : voici quoi vérifier et où.
+
+          ## 1. Qualité de l'air (Atmo Normandie)
+          - **Où** : portail Lizmap https://api.atmonormandie.fr (WFS/WMS), à interroger depuis le navigateur (le conteneur ne joint pas le portail).
+            - Stations (annuel) : `repository=gmesures&project=mes_normandie_annuel_poll_princ`, couche `mes_normandie_annuel`.
+            - Émissions EPCI : `repository=emissions&project=emi_normandie_epci`, filtre `"code_epci"='200089456'`.
+            - Cartes NO2/PM10/PM2,5 : `repository=hmodelisation&project=mod_normandie_moyenne_annuelle_*`, GetFeatureInfo en 818 points puis moyenne pondérée par commune.
+            - Jours de pollution : `mes_normandie_journalier` (365 derniers jours seulement : garder l'ancien JSON).
+          - **À mettre à jour** : `src/data/air.json` et `src/data/air-jours.json`.
+          - **Millésime** : les cartes 2026 sortent plutôt vers fin 2027, mais les stations et les jours de pollution se rafraîchissent chaque année.
+
+          ## 2. Plan climat (ORECAN)
+          - **Où** : https://orecan.fr/export-des-donnees-de-mon-territoire (interface web). EPCI « CA Seine-Eure » (200089456), toutes les années, cocher Consommation / Production EnR / GES, puis lire les tableaux.
+          - **À mettre à jour** : `src/data/climat.json`.
+          - **Millésime** : l'inventaire 2025 est attendu vers fin 2027. La production EnR (continue) peut avoir une année de plus.
+
+          ## 3. Déchets (rapport annuel de l'agglo)
+          - **Où** : rapport annuel déchets sur https://www.agglo-seine-eure.fr (PDF). Le site est bloqué depuis le conteneur : passer par le navigateur ou télécharger le PDF à la main.
+          - **À mettre à jour** : `src/data/dechets.json` (données 2025 à ajouter si le rapport est paru). Attention : comparer des kg/hab, le périmètre a changé en 2021.
+
+          ## 4. Eau et assainissement (RPQS de l'agglo)
+          - **Où** : rapports sur le prix et la qualité du service (RPQS) sur le site de l'agglo, plus SISPEA pour la comparaison France.
+          - **À mettre à jour** : `src/data/eau.json` (données 2025 attendues fin 2026 / début 2027).
+
+          ---
+          Détails et pièges de chaque source : notes du projet (air, climat, déchets, eau). Fermer cette issue une fois les quatre sources relevées ou jugées sans nouveauté.
+          MD
+          sed -i 's/^          //' corps.md
+          gh issue create --repo "$REPO" --title "$TITRE" --body-file corps.md --assignee julienvey
