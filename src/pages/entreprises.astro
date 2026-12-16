@@ -96,7 +96,7 @@ const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000
 
   <section id="secteurs"><div class="w">
     <h2>Industrie d'abord pour l'emploi, immobilier d'abord pour le nombre<Source ids={['sirene']} /></h2>
-    <p class="mut">Un établissement est un lieu où s'exerce une activité : un magasin, une usine, un cabinet. Les secteurs sont ceux de la nomenclature d'activités (NAF). En nombre, le premier secteur est « {topN.label} » avec {fmt(topN.n)} établissements, surtout des sociétés civiles qui détiennent un bien. En salariés, c'est « {topS.label} » : {fmt(topS.lo)} à {fmt(topS.hi)} salariés. Survolez une barre.</p>
+    <p class="mut">Un établissement est un lieu où s'exerce une activité : un magasin, une usine, un cabinet. Les secteurs sont ceux de la nomenclature d'activités (NAF). En nombre, le premier secteur est « {topN.label} » avec {fmt(topN.n)} établissements, surtout des sociétés civiles qui détiennent un bien. En salariés, c'est « {topS.label} » : {fmt(topS.lo)} à {fmt(topS.hi)} salariés. Survolez ou touchez une barre.</p>
     <div class="seg se-mode" role="group" aria-label="Mesure des secteurs"><button type="button" data-v="n" aria-pressed="false">Établissements</button><button type="button" data-v="sal" aria-pressed="true">Salariés (estimation)</button></div>
     <div class="se box-rel" data-mode="sal">
       {[['n', parN], ['sal', parS]].map(([k, liste]) => (
@@ -122,7 +122,7 @@ const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000
 
   <section id="tailles"><div class="w">
     <h2>{nbTg} établissements de 250 salariés et plus font {dec(partSalTg, 0)} % des emplois<Source ids={['sirene']} /></h2>
-    <p class="mut">À gauche, 100 établissements représentatifs de l'agglo ; à droite, 100 emplois salariés. Chaque carré est coloré selon la taille de l'établissement. {dec(partSans, 0)} établissements sur 100 n'ont pas de salarié déclaré, et pèsent donc zéro dans les emplois : l'emploi salarié de l'agglo repose sur une poignée de grands sites, surtout industriels. Survolez une couleur.</p>
+    <p class="mut">À gauche, 100 établissements représentatifs de l'agglo ; à droite, 100 emplois salariés. Chaque carré est coloré selon la taille de l'établissement. {dec(partSans, 0)} établissements sur 100 n'ont pas de salarié déclaré, et pèsent donc zéro dans les emplois : l'emploi salarié de l'agglo repose sur une poignée de grands sites, surtout industriels. Survolez ou touchez une couleur.</p>
     <div class="wf box-rel">
       {[['Établissements', gN], ['Emplois salariés (estimation)', gS]].map(([t, g]) => (
         <figure>
@@ -140,7 +140,7 @@ const topP = [...lignes].filter(l => l.population >= 500).sort((a, b) => b.p1000
 
   <section id="creations"><div class="w">
     <h2>{fmt(A.ei + A.so)} créations en {FIN}, {pic.an === FIN ? 'un record depuis 2005' : `loin du record de ${pic.an}`}<Source ids={['sirene']} /></h2>
-    <p class="mut">Nombre d'établissements créés (au-dessus de la ligne) et fermés (en dessous) chaque année depuis 2005. Les entrepreneurs individuels, dont les micro-entrepreneurs, sont séparés des sociétés et associations : leur nombre a presque doublé entre {ei2019.an} ({fmt(ei2019.ei)}) et {ei2021.an} ({fmt(ei2021.ei)}), avant de se maintenir autour de {fmt(A.ei)} par an. Le solde reste positif : l'agglo compte plus d'établissements chaque année. Survolez une année.</p>
+    <p class="mut">Nombre d'établissements créés (au-dessus de la ligne) et fermés (en dessous) chaque année depuis 2005. Les entrepreneurs individuels, dont les micro-entrepreneurs, sont séparés des sociétés et associations : leur nombre a presque doublé entre {ei2019.an} ({fmt(ei2019.ei)}) et {ei2021.an} ({fmt(ei2021.ei)}), avant de se maintenir autour de {fmt(A.ei)} par an. Le solde reste positif : l'agglo compte plus d'établissements chaque année. Survolez ou touchez une année.</p>
     <div class="box-rel ch">
       <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Créations et fermetures d'établissements par année depuis 2005">
         <defs><pattern id="hp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)" /><line x1="0" y1="0" x2="0" y2="6" stroke="#8b96a3" stroke-width="2.5" /></pattern></defs>

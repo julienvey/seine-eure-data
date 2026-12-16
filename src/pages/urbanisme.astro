@@ -78,7 +78,7 @@ const nbA = lignes.filter(l => l.docId === 'A').length, nbB = lignes.filter(l =>
 
   <section id="carte"><div class="w">
     <h2>Le zonage de l'agglo, zone par zone<Source ids={['urbanisme']} /></h2>
-    <p class="mut">Chaque zone est tracée selon son contour exact dans le plan local d'urbanisme, colorée selon son classement. Les zones à urbaniser, qui sont la clé du futur de l'agglo, sont peintes au premier plan. Survolez une zone pour la nommer et voir ce qu'elle représente dans sa commune ; cliquez pour ouvrir la fiche de la commune.</p>
+    <p class="mut">Chaque zone est tracée selon son contour exact dans le plan local d'urbanisme, colorée selon son classement. Les zones à urbaniser, qui sont la clé du futur de l'agglo, sont peintes au premier plan. Survolez ou touchez une zone pour la nommer et voir ce qu'elle représente dans sa commune ; cliquez pour ouvrir la fiche de la commune.</p>
     <div class="seg ca-mode" role="group" aria-label="Affichage de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
     <div class="ca box-rel" data-mode="zones" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte du zonage des plans locaux d'urbanisme de l'agglomération">

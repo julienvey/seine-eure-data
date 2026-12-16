@@ -134,7 +134,7 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
 
   <section id="carte"><div class="w">
     <h2>Un air plus chargé autour de Pont-de-l'Arche, de Louviers et de Val-de-Reuil<Source ids={['atmo']} /></h2>
-    <p class="mut">Concentration annuelle moyenne dans chaque commune, en microgrammes par mètre cube d'air. Choisissez le polluant et l'année. Le dioxyde d'azote vient surtout de la circulation et se concentre le long des grands axes et dans les villes ; les particules se répartissent plus uniformément. Survolez une commune pour le détail, cliquez pour sa fiche.</p>
+    <p class="mut">Concentration annuelle moyenne dans chaque commune, en microgrammes par mètre cube d'air. Choisissez le polluant et l'année. Le dioxyde d'azote vient surtout de la circulation et se concentre le long des grands axes et dans les villes ; les particules se répartissent plus uniformément. Survolez ou touchez une commune pour le détail, cliquez pour sa fiche.</p>
     <div class="seg ca-p" role="group" aria-label="Polluant">{POLL.map((p, i) => <button type="button" data-v={p.id} aria-pressed={String(i === 0)}>{p.label}</button>)}</div>
     <div class="seg petit ca-a" role="group" aria-label="Année">{ANS.map(a => <button type="button" data-v={String(a)} aria-pressed={String(a === AN)}>{a}</button>)}</div>
     <div class="ca box-rel" data-w={W} data-h={H}>
@@ -161,7 +161,7 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
 
   <section id="evolution"><div class="w">
     <h2>Une baisse depuis {AN0}, loin des limites, au-dessus de l'OMS<Source ids={['atmo']} /></h2>
-    <p class="mut">Moyenne de l'agglo (chaque commune comptée selon sa population) de {AN0} à {AN}. Le trait vert pointillé est la recommandation de l'OMS, le trait rouge la limite européenne qui s'appliquera en 2030 ; la limite légale actuelle ({P.no2.limite}, {P.pm10.limite} et {P.pm25.limite} µg/m³) est hors du graphique. Les points de couleur sont les mesures des stations d'Atmo Normandie. Survolez une année pour le détail.</p>
+    <p class="mut">Moyenne de l'agglo (chaque commune comptée selon sa population) de {AN0} à {AN}. Le trait vert pointillé est la recommandation de l'OMS, le trait rouge la limite européenne qui s'appliquera en 2030 ; la limite légale actuelle ({P.no2.limite}, {P.pm10.limite} et {P.pm25.limite} µg/m³) est hors du graphique. Les points de couleur sont les mesures des stations d'Atmo Normandie. Survolez ou touchez une année pour le détail.</p>
     <div class="ev box-rel">
       <div class="ev-grille">
         {evol.map(E => (
@@ -194,7 +194,7 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
 
   <section id="emissions"><div class="w">
     <h2>Ce que l'agglo émet : moins d'oxydes d'azote et de soufre, autant d'ammoniac<Source ids={['atmoEmis']} /></h2>
-    <p class="mut">Émissions annuelles de huit polluants sur le territoire de l'agglo, tous secteurs confondus, rapportées à {EMIS_ANS[0]} (indice 100). Une ligne qui descend vers 0 veut dire que le polluant a presque disparu. Survolez une année pour les tonnes.</p>
+    <p class="mut">Émissions annuelles de huit polluants sur le territoire de l'agglo, tous secteurs confondus, rapportées à {EMIS_ANS[0]} (indice 100). Une ligne qui descend vers 0 veut dire que le polluant a presque disparu. Survolez ou touchez une année pour les tonnes.</p>
     <div class="em box-rel">
       <svg viewBox={`0 0 ${EW} ${EH}`} role="img" aria-label={`Émissions de huit polluants de ${EMIS_ANS[0]} à ${emisAn}, indice 100 en ${EMIS_ANS[0]}`}>
         {[0, 25, 50, 75, 100, 125].map(t => <g><line class="grid" x1={EL} x2={EW - ER} y1={ey(t)} y2={ey(t)} /><text class="xl" x={EL - 8} y={ey(t) + 4} text-anchor="end">{t}</text></g>)}
@@ -215,7 +215,7 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
 
   <section id="jours"><div class="w">
     <h2>{dec(pos25 + 0, 0)} jours au-dessus du repère de l'OMS pour les particules fines à Val-de-Reuil en 12 mois<Source ids={['atmoJour']} /></h2>
-    <p class="mut">Un carré par jour, du {jf(jourDate(0))} au {jf(jourDate(NB_JOURS - 1))}, pour les deux stations d'Atmo Normandie les plus proches. Chaque colonne est une semaine (du lundi au dimanche en haut vers le bas). Plus le carré est foncé, plus l'air était chargé ; les jours en rouge dépassent le repère de l'OMS pour une moyenne sur 24 h. Survolez un jour pour sa valeur.</p>
+    <p class="mut">Un carré par jour, du {jf(jourDate(0))} au {jf(jourDate(NB_JOURS - 1))}, pour les deux stations d'Atmo Normandie les plus proches. Chaque colonne est une semaine (du lundi au dimanche en haut vers le bas). Plus le carré est foncé, plus l'air était chargé ; les jours en rouge dépassent le repère de l'OMS pour une moyenne sur 24 h. Survolez ou touchez un jour pour sa valeur.</p>
     <div class="seg jo-p" role="group" aria-label="Polluant">{JPOLL.map((p, i) => <button type="button" data-v={p.id} aria-pressed={String(i === 0)}>{p.label}</button>)}</div>
     <div class="jo box-rel">
       {blocsJ.map((B, k) => (
@@ -244,7 +244,7 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
 
   <section id="ozone"><div class="w">
     <h2>L'ozone : un polluant d'été, plus élevé à Val-de-Reuil qu'à Évreux<Source ids={['atmo', 'atmoJour']} /></h2>
-    <p class="mut">Contrairement aux autres polluants, l'ozone n'est pas émis directement : il se forme sous le soleil à partir des gaz des moteurs et de l'industrie. Il est donc maximal en été et au milieu de l'après-midi, et plus élevé à la campagne qu'en ville, où d'autres gaz le détruisent. À gauche, sa moyenne annuelle depuis 2021 ; à droite, son rythme sur l'année. Survolez un point pour le détail.</p>
+    <p class="mut">Contrairement aux autres polluants, l'ozone n'est pas émis directement : il se forme sous le soleil à partir des gaz des moteurs et de l'industrie. Il est donc maximal en été et au milieu de l'après-midi, et plus élevé à la campagne qu'en ville, où d'autres gaz le détruisent. À gauche, sa moyenne annuelle depuis 2021 ; à droite, son rythme sur l'année. Survolez ou touchez un point pour le détail.</p>
     <div class="oz box-rel">
       <div class="oz-grille">
         <figure class="oz1">

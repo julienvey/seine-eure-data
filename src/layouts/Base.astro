@@ -34,6 +34,12 @@ const GROUPES = [
   ['Analyses', [['/croisements/', 'Croisements', 'croisements']]],
 ];
 const OUTILS = [['/adresse/', 'Recherche par adresse', 'adresse'], ['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
+const toutes = [ACCUEIL, ...GROUPES.flatMap(g => g[1]), ...OUTILS];
+const courante = toutes.find(([u]) => actif(u))?.[1] ?? 'Menu';
+const MAJ_CLES = { '/': ['data'], population: ['data'], immobilier: ['data'], transports: ['data'], communes: ['data'], elections: ['elections', 'bureaux'], budget: ['budget'], temperatures: ['temperatures'], pluviometrie: ['pluviometrie'], inondation: ['inondation', 'inondation_zones'], equipements: ['equipements'], entreprises: ['entreprises'], urbanisme: ['urbanisme_zones'] };
+const statut = Object.values(import.meta.glob('../data/maj-statut.json', { eager: true }))[0]?.default ?? {};
+const datesMaj = (MAJ_CLES[chemin === '/' ? '/' : chemin.split('/').filter(Boolean)[0]] ?? []).map(k => statut[k]?.ok_le).filter(Boolean).sort();
+const majPage = datesMaj[0] ?? '';
 const { title, image, description = "Les données ouvertes de l'Agglomération Seine-Eure et de ses 60 communes : population, carte, prix de l'immobilier, mobilité, élections, déchets, eau, budget, énergie et climat." } = Astro.props;
 const racine = chemin.split('/').filter(Boolean)[0] || 'accueil';
 const absolu = u => new URL(base + u, Astro.site).href;
@@ -64,11 +70,12 @@ const nomSite = 'Seine-Eure en données';
   <noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet"></noscript>
   <script is:inline set:html={`window.__PROJ=${JSON.stringify(PROJ)};`}></script>
 </head>
-<body>
+<body data-maj={majPage} data-page={racine}>
   <div class="shell">
     <aside class="menu">
       <a class="brand" href={href('/')}>Seine-Eure<br><span>en données</span></a>
-      <nav aria-label="Menu principal">
+      <button type="button" class="mbtn" aria-expanded="false" aria-controls="nav-principal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Thèmes<small>{courante}</small></span></button>
+      <nav aria-label="Menu principal" id="nav-principal">
         {[ACCUEIL].map(([u, l, i]) => <a href={href(u)} aria-current={actif(u) ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[i]} /></svg><span>{l}</span></a>)}
         {GROUPES.map(([nom, pages]) => <div class="grp">
           <p class="t">{nom}</p>
@@ -88,6 +95,122 @@ const nomSite = 'Seine-Eure en données';
     </div>
   </div>
   <script>
+    // ---- Menu mobile
+    const menu = document.querySelector('.menu'), mbtn = document.querySelector('.mbtn');
+    const ferme = () => { menu.classList.remove('ouvert'); mbtn.setAttribute('aria-expanded', 'false'); };
+    mbtn.addEventListener('click', () => { const o = menu.classList.toggle('ouvert'); mbtn.setAttribute('aria-expanded', String(o)); });
+    menu.querySelectorAll('nav a').forEach(a => a.addEventListener('click', ferme));
+    addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); });
+    matchMedia('(min-width:901px)').addEventListener('change', ferme);
+
+    const main = document.querySelector('main');
+    const texte = el => { const c = el.cloneNode(true); c.querySelectorAll('.info, script, style').forEach(x => x.remove()); return c.textContent.trim(); };
+
+    // ---- Date des données, sous l'introduction
+    const maj = document.body.dataset.maj;
+    const h1 = main.querySelector('h1');
+    if (maj && h1) {
+      const intro = h1.parentElement.querySelector('p');
+      const p = document.createElement('p'); p.className = 'majpage';
+      p.textContent = 'Données actualisées le ' + new Date(maj + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' (actualisation automatique, la date de chaque source figure plus bas).';
+      (intro ?? h1).after(p);
+    }
+
+    // ---- « À savoir » : la principale limite de précision, en une phrase, près des cartes concernées
+    const LIMITES = {
+      equipements: { carte: "Les distances sont mesurées à vol d'oiseau, entre les centres des communes, jusqu'à la commune la plus proche qui a le service. La route réelle est plus longue, et une commune très étendue ou coupée par la Seine peut voir sa distance faussée." },
+      air: { carte: "Ces cartes sont des modélisations d'Atmo Normandie, pas des mesures en tout point : elles lissent les concentrations et ne distinguent pas finement un côté de rue de l'autre. La valeur affichée est une moyenne par commune." },
+      immobilier: { carte: "Une zone n'est colorée que si elle compte au moins 3 ventes sur la période : la médiane d'une zone qui a peu de ventes reste fragile, et un seul gros bien peut changer le résultat." },
+      population: { carte: "Dans la vue « Carreaux », les carreaux de 200 m qui comptent très peu de ménages ne sont pas publiés (secret statistique) : ils restent vides, ce qui ne veut pas dire que personne n'y habite." },
+    }[document.body.dataset.page] ?? {};
+
+    for (const [id, texte] of Object.entries(LIMITES)) {
+      const el = document.getElementById(id); if (!el) continue;
+      const p = document.createElement('p'); p.className = 'limite sm mut';
+      const b = document.createElement('b'); b.textContent = 'À savoir : '; p.append(b, texte);
+      (el.querySelector(':scope > .w') ?? el).append(p);
+    }
+
+    // ---- Sources visibles en bas de chaque section (reprend les infobulles « i »)
+    for (const sec of main.querySelectorAll('section')) {
+      const vus = new Set(), liens = [];
+      for (const s of sec.querySelectorAll('.info .s')) {
+        const b = s.querySelector('b')?.textContent, a = s.querySelector('a');
+        if (!b || vus.has(b)) continue; vus.add(b);
+        const l = document.createElement('span'); const lien = document.createElement('a');
+        lien.href = a?.href ?? '#'; lien.target = '_blank'; lien.rel = 'noopener'; lien.textContent = b;
+        l.append(lien, s.dataset.prod ? ' (' + s.dataset.prod + ')' : ''); liens.push(l);
+      }
+      if (!liens.length) continue;
+      const p = document.createElement('p'); p.className = 'srcl'; p.append('Source' + (liens.length > 1 ? 's' : '') + ' : ');
+      liens.forEach((l, i) => { if (i) p.append(' · '); p.append(l); });
+      (sec.querySelector(':scope > .w') ?? sec).append(p);
+    }
+
+    // ---- Sommaire des pages à plusieurs sections
+    const titres = [...main.querySelectorAll('section[id]')].map(s => [s, s.querySelector('h2')]).filter(([, h]) => h);
+    if (titres.length >= 4) {
+      const d = document.createElement('details'); d.className = 'som';
+      const ul = titres.map(([s, h]) => { const t = texte(h); return `<li><a href="#${s.id}">${t.length > 60 && t.includes(':') ? t.split(':')[0] : t}</a></li>`; }).join('');
+      d.innerHTML = '<summary>Sur cette page : ' + titres.length + ' parties</summary><ul>' + ul + '</ul>';
+      const w = document.createElement('div'); w.className = 'w'; w.append(d);
+      const premiere = titres[0][0];
+      premiere.before(w);
+      d.open = matchMedia('(min-width:901px)').matches;
+      d.addEventListener('click', e => { if (e.target.closest('a')) d.open = matchMedia('(min-width:901px)').matches; });
+    }
+
+    // ---- Bouton « haut de page »
+    const haut = document.createElement('button');
+    haut.type = 'button'; haut.className = 'haut'; haut.setAttribute('aria-label', 'Remonter en haut de la page');
+    haut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    haut.addEventListener('click', () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
+    document.body.append(haut);
+    addEventListener('scroll', () => haut.classList.toggle('on', scrollY > 1400), { passive: true });
+
+    // ---- Accessibilité : les graphiques portent le titre de leur section
+    for (const svg of main.querySelectorAll('svg')) {
+      if (svg.getAttribute('aria-hidden') || svg.getAttribute('aria-label') || svg.getAttribute('role') || svg.closest('button, .info, .mbtn')) continue;
+      const h = svg.closest('section')?.querySelector('h2, h1');
+      if (h) { svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'Graphique ou carte : ' + texte(h)); }
+    }
+
+    // ---- Mobile : les graphiques dont le texte serait illisible (moins de 8,5 px) défilent de côté au lieu d'être écrasés
+    const lisible = () => {
+      if (innerWidth > 700) return;
+      for (const svg of main.querySelectorAll('svg')) {
+        const vb = svg.viewBox?.baseVal;
+        if (!vb || vb.width < 600 || svg.closest('.defile, .zoom-box, .info, .mbtn') || svg.closest('.box-rel')?.querySelector('.zoom')) continue;
+        let min = 99;
+        for (const t of svg.querySelectorAll('text')) { const m = t.getScreenCTM(); if (m && t.getBoundingClientRect().width > 0) min = Math.min(min, parseFloat(getComputedStyle(t).fontSize) * m.a); }
+        if (min >= 8.5 || min === 99) continue;
+        const rendu = svg.getBoundingClientRect().width;
+        const w = Math.min(vb.width, Math.ceil(rendu * (8.5 / min)));
+        const wrap = document.createElement('div'); wrap.className = 'defile';
+        svg.parentNode.insertBefore(wrap, svg); wrap.append(svg);
+        svg.style.width = w + 'px'; svg.style.minWidth = w + 'px'; svg.style.maxWidth = 'none';
+        const hint = document.createElement('p'); hint.className = 'defile-hint'; hint.textContent = '↔ Faites glisser le graphique pour voir la suite.';
+        wrap.after(hint);
+      }
+    };
+    lisible();
+    document.addEventListener('click', e => { if (e.target.closest('.seg button, [data-vue]')) setTimeout(lisible, 80); });
+
+    // ---- Écran tactile : un toucher sur un graphique ou une carte affiche l'infobulle (comme le survol) ;
+    // sur une zone cliquable, un premier toucher affiche l'infobulle, un second ouvre la fiche.
+    if (matchMedia('(hover:none)').matches) {
+      let dernier = null;
+      document.addEventListener('click', e => {
+        const cible = e.target.closest?.('svg') ? e.target : null;
+        if (!cible || e.target.closest('.zoom')) { dernier = null; return; }
+        const montre = () => { for (const type of ['pointermove', 'mousemove']) cible.dispatchEvent(new (type === 'pointermove' ? PointerEvent : MouseEvent)(type, { bubbles: true, clientX: e.clientX, clientY: e.clientY })); };
+        montre(); setTimeout(montre, 60); // certains navigateurs envoient « mouseleave » juste après le toucher : on réaffiche l'infobulle
+        const a = e.target.closest('svg a');
+        if (!a) { dernier = null; return; }
+        if (a !== dernier) { e.preventDefault(); dernier = a; }
+      }, true);
+    }
+
     // Lien venu d'une fiche commune (?commune=27375) : la ligne ou la zone de cette commune est mise en avant et amenée à l'écran.
     const code = new URLSearchParams(location.search).get('commune');
     if (code) {
@@ -122,14 +245,34 @@ a{color:var(--blue)}
 .contenu main{flex:1}
 @media(max-width:900px){
   .shell{grid-template-columns:minmax(0,1fr)}
-  .menu{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);overflow:visible}
-  .menu .brand{display:none}
-  .menu nav{flex-direction:row;overflow-x:auto;gap:4px;flex:1;scrollbar-width:none}
-  .menu nav::-webkit-scrollbar{display:none}
-  .menu .t{display:none}
-  .menu .grp{display:contents}
-  .menu nav a{flex:none;padding:6px 12px;white-space:nowrap}
+  .menu{position:sticky;top:0;z-index:30;height:auto;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  .menu .brand{font-size:17px;padding:0}
+  .menu .brand br{display:none}
+  .menu .brand span{margin-left:.3em}
+  .menu .mbtn{display:flex}
+  .menu nav{display:none;position:fixed;top:61px;left:0;right:0;bottom:0;z-index:30;overflow-y:auto;background:var(--bg);padding:6px 12px 40px;gap:2px}
+  .menu.ouvert nav{display:flex}
+  .menu.ouvert .mbtn{background:var(--ink);color:var(--bg)}
 }
+.mbtn{display:none;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-align:start}
+.mbtn svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mbtn span{display:flex;flex-direction:column;line-height:1.15}
+.mbtn small{font-weight:500;font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:11em}
+.som{border-top:1px solid var(--line);padding:14px 0;overflow:clip}
+.som summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.som ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 16px}
+.som a{display:block;padding:8px 0;text-decoration:none;font-weight:600;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line)}
+.som a:hover{color:var(--blue)}
+.haut{position:fixed;right:14px;bottom:14px;z-index:25;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:none;place-items:center;padding:0}
+.haut.on{display:grid}
+.haut svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.limite{margin:14px 0 0;max-width:70ch;padding:10px 14px;background:var(--soft);border-radius:10px;border-left:3px solid var(--y)}
+.limite b{color:var(--ink)}
+.srcl{margin-top:18px;max-width:none;font-size:13px;color:var(--mut);border-top:1px dashed var(--line);padding-top:8px}
+.srcl a{color:inherit}
+.majpage{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+.defile{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.defile-hint{font-size:12px;color:var(--mut);margin:2px 0 8px}
 h1{font-size:clamp(30px,4.4vw,48px);line-height:1.06;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
 h2{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
 h3{font-size:19px;margin:0 0 6px}

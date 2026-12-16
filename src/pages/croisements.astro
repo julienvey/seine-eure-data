@@ -61,7 +61,7 @@ const maxMin = Math.max(...lignesBil.flatMap(l => [l.b.tous.moy, l.b.seniors.moy
   <section id="inondable"><div class="w">
     <h2>Des terrains à urbaniser en zone inondable<Source ids={['urbanisme', 'ppri', 'tri']} /></h2>
     <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
-    <p class="mut">En rouge, les morceaux de zones « à urbaniser » du PLUiH qui recouvrent une zone inondable. Les contours ambrés sont les zones à urbaniser, les bleus les zones réglementées par les plans de prévention (foncé : interdiction ; clair : constructible sous conditions). Survolez un morceau rouge pour le détail.</p>
+    <p class="mut">En rouge, les morceaux de zones « à urbaniser » du PLUiH qui recouvrent une zone inondable. Les contours ambrés sont les zones à urbaniser, les bleus les zones réglementées par les plans de prévention (foncé : interdiction ; clair : constructible sous conditions). Survolez ou touchez un morceau rouge pour le détail.</p>
     <div class="ca box-rel" data-w={W} data-h={H}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des zones à urbaniser situées en zone inondable">
         <g class="fond">{fond.map(d => <path d={d} />)}</g>

@@ -150,7 +150,7 @@ const totAnnexes = annexes.reduce((s, b) => s + (b.dep.at(-1) || 0), 0);
 
   <section id="evolution"><div class="w">
     <h2>Six ans de comptes, comparés aux agglos de même taille<Source ids={['ofgl']} /></h2>
-    <p class="mut">Euros par habitant, budget principal. La ligne pointillée grise est la moyenne des {nS} communautés d'agglomération de 100 000 à 300 000 habitants (total de leurs montants divisé par leur population). Chaque petit graphique a sa propre échelle. Survolez un point pour le détail.</p>
+    <p class="mut">Euros par habitant, budget principal. La ligne pointillée grise est la moyenne des {nS} communautés d'agglomération de 100 000 à 300 000 habitants (total de leurs montants divisé par leur population). Chaque petit graphique a sa propre échelle. Survolez ou touchez un point pour le détail.</p>
     <div class="multi">
       {multiples.map(s => (
         <figure class="sm1 box-rel">
@@ -178,7 +178,7 @@ const totAnnexes = annexes.reduce((s, b) => s + (b.dep.at(-1) || 0), 0);
 
   <section id="comparaison"><div class="w">
     <h2>Parmi les {essaims[0].n} agglos de même taille en {anneeCmp}<Source ids={['ofgl']} /></h2>
-    <p class="mut">Chaque point est une communauté d'agglomération de 100 000 à 300 000 habitants, placée selon le montant par habitant de son budget principal. Seine-Eure est en jaune, le trait vertical marque la médiane. Survolez un point pour voir de quelle agglo il s'agit.</p>
+    <p class="mut">Chaque point est une communauté d'agglomération de 100 000 à 300 000 habitants, placée selon le montant par habitant de son budget principal. Seine-Eure est en jaune, le trait vertical marque la médiane. Survolez ou touchez un point pour voir de quelle agglo il s'agit.</p>
     <div class="seg petit es-indic" role="group" aria-label="Indicateur">{essaims.map((e, i) => <button type="button" data-v={e.id} aria-pressed={String(i === 0)}>{e.label}</button>)}</div>
     <div class="es box-rel">
       {essaims.map((e, i) => (

@@ -132,7 +132,7 @@ const maxC = Math.max(...compare.map(c => c[1]));
 
   <section id="evolution"><div class="w">
     <h2>Moins d'ordures, plus de tri : {pctTxt(evoOmr)} d'ordures ménagères depuis {premier.annee}<Source ids={['dechets', 'ademe']} /></h2>
-    <p class="mut">Kilos par habitant et par an, famille par famille. Chaque petit graphique a sa propre échelle. En {ELARGI}, la collecte s'étend au secteur de Gaillon (de 83 000 à 105 000 habitants) : on compare des kilos par habitant, pas des tonnes. Survolez un point pour le détail.</p>
+    <p class="mut">Kilos par habitant et par an, famille par famille. Chaque petit graphique a sa propre échelle. En {ELARGI}, la collecte s'étend au secteur de Gaillon (de 83 000 à 105 000 habitants) : on compare des kilos par habitant, pas des tonnes. Survolez ou touchez un point pour le détail.</p>
     <div class="multi">
       {multiples.map(m => (
         <figure class="sm1 box-rel">
@@ -170,7 +170,7 @@ const maxC = Math.max(...compare.map(c => c[1]));
 
   <section id="traitement"><div class="w">
     <h2>Que deviennent nos déchets ?<Source ids={['dechets']} /></h2>
-    <p class="mut">Part des déchets (hors gravats) selon leur destination. La moitié environ part à l'incinérateur, qui produit de l'électricité et de la chaleur. Survolez une barre pour les tonnages.</p>
+    <p class="mut">Part des déchets (hors gravats) selon leur destination. La moitié environ part à l'incinérateur, qui produit de l'électricité et de la chaleur. Survolez ou touchez une barre pour les tonnages.</p>
     <ul class="legende">{MODES.map(m => <li><span style={`background:${m.couleur}`}></span>{m.label}</li>)}</ul>
     <div class="trait box-rel">
       {trait.map(({ a, ms }) => (

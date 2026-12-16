@@ -107,7 +107,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
 
   <section id="prix"><div class="w">
     <h2>Un prix unique depuis {AP}<Source ids={['eau', 'sispea']} /></h2>
-    <p class="mut">Prix d'un m³ d'eau, abonnement et taxes compris, pour une facture de 120 m³ par an. Deux familles de communes : celles raccordées au tout-à-l'égout paient aussi l'assainissement collectif, les autres seulement l'eau potable (elles ont une fosse septique). En {AP0}, le prix variait de {euros(ecAss0)} d'une commune raccordée à l'autre ; en {AP}, l'écart n'est plus que de {euros(ecAss1)}. Survolez une commune ou une ligne.</p>
+    <p class="mut">Prix d'un m³ d'eau, abonnement et taxes compris, pour une facture de 120 m³ par an. Deux familles de communes : celles raccordées au tout-à-l'égout paient aussi l'assainissement collectif, les autres seulement l'eau potable (elles ont une fosse septique). En {AP0}, le prix variait de {euros(ecAss0)} d'une commune raccordée à l'autre ; en {AP}, l'écart n'est plus que de {euros(ecAss1)}. Survolez ou touchez une commune ou une ligne.</p>
     <div class="seg pr-annee" role="group" aria-label="Année">{ANS_PRIX.map(a => <button type="button" data-v={String(a)} aria-pressed={String(a === AP)}>{a}</button>)}</div>
     <div class="pr-grille box-rel" id="pr">
       <div class="pr-carte">
@@ -193,7 +193,7 @@ const rangStep = rangee(stations.liste.map(([nom, eh, raccord]) => {
     </div>
 
     <h3 style="margin-top:28px">Un réseau qui vieillit : il faudrait {fmt(anneesRenouv(renouvMoy))} ans pour le renouveler</h3>
-    <p class="mut sm">Au rythme moyen de {dec(renouvMoy, 2)} % de conduites remplacées par an depuis {premier.annee}, changer tout le réseau prendrait {fmt(anneesRenouv(renouvMoy))} ans, bien plus que la durée de vie d'une canalisation (60 à 80 ans). Les fuites augmentent et les coupures imprévues ont été multipliées par cinq depuis 2021. Survolez un point.</p>
+    <p class="mut sm">Au rythme moyen de {dec(renouvMoy, 2)} % de conduites remplacées par an depuis {premier.annee}, changer tout le réseau prendrait {fmt(anneesRenouv(renouvMoy))} ans, bien plus que la durée de vie d'une canalisation (60 à 80 ans). Les fuites augmentent et les coupures imprévues ont été multipliées par cinq depuis 2021. Survolez ou touchez un point.</p>
     <div class="multi">
       {multi.map(m => (
         <figure class="sm1 box-rel">

@@ -9,7 +9,7 @@ const uid = 'src-' + Math.random().toString(36).slice(2, 8);
   <button type="button" class="i" aria-label="Source des données" aria-describedby={uid} aria-expanded="false">i</button>
   <span class="bulle" role="tooltip" id={uid}>
     {list.map(s => (
-      <span class="s">
+      <span class="s" data-prod={s.producteur}>
         <b>{s.titre}</b>
         <span>{s.producteur}. {s.detail}</span>
         <a href={s.url} target="_blank" rel="noopener">Voir la source</a>

@@ -76,7 +76,7 @@ const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 
 
   <section id="grille"><div class="w">
     <h2>Ma commune a-t-elle une école, un médecin, une boulangerie ?<Source ids={['bpe']} /></h2>
-    <p class="mut">Une ligne par commune, une colonne par service du quotidien. Un carré bleu foncé veut dire que le service existe dans la commune ; les autres couleurs indiquent le temps de trajet en voiture jusqu'à l'équipement le plus proche, dans une commune voisine. {nbOk > 1 ? `Seules ${nbOk} communes` : nbOk === 1 ? 'Une seule commune' : 'Aucune commune'} sur {communes.length} {nbOk > 1 ? 'ont' : nbOk === 1 ? 'a' : 'n\'a'} les {GRILLE.length} services sur place. Survolez un carré pour savoir où aller.</p>
+    <p class="mut">Une ligne par commune, une colonne par service du quotidien. Un carré bleu foncé veut dire que le service existe dans la commune ; les autres couleurs indiquent le temps de trajet en voiture jusqu'à l'équipement le plus proche, dans une commune voisine. {nbOk > 1 ? `Seules ${nbOk} communes` : nbOk === 1 ? 'Une seule commune' : 'Aucune commune'} sur {communes.length} {nbOk > 1 ? 'ont' : nbOk === 1 ? 'a' : 'n\'a'} les {GRILLE.length} services sur place. Survolez ou touchez un carré pour savoir où aller.</p>
     <div class="seg petit gr-tri" role="group" aria-label="Ordre des communes">{TRI_G.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
     <div class="gr box-rel">
       <div class="scroll"><div class="gr-tab" role="table" aria-label="Services présents ou éloignés, par commune">
