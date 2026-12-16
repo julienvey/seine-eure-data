@@ -1,0 +1,296 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import { href } from '../lib/data.js';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Base title="Recherche par adresse · Seine-Eure en données" image="accueil" description="Tapez votre adresse : zonage d'urbanisme, risque d'inondation, médecin généraliste le plus proche et bureau de vote, en une seule recherche.">
+  <section style="border:0"><div class="w">
+    <h1>Mon adresse en données<Source ids={['urbanisme', 'georisques', 'bpe', 'bureaux', 'ban']} /></h1>
+    <p class="mut">Tapez une adresse de l'agglo : on vous dit en quelle zone du plan d'urbanisme elle se trouve, si elle est exposée à une inondation, où est le médecin généraliste le plus proche et dans quel bureau vous votez.</p>
+    <div class="rech" data-base={base} data-donnees={href('/adresse-donnees.json')}>
+      <input type="search" id="adr" placeholder="Ex. 12 rue Pierre Mendès France Louviers" aria-label="Adresse" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="adr-liste">
+      <ul id="adr-liste" role="listbox" hidden></ul>
+    </div>
+    <p id="etat" class="mut sm" role="status" aria-live="polite"></p>
+    <div id="res" hidden>
+      <h2 id="titre"></h2>
+      <div class="grille">
+        <article id="c-zonage" class="carte"></article>
+        <article id="c-inond" class="carte"></article>
+        <article id="c-medecin" class="carte"></article>
+        <article id="c-bureau" class="carte"></article>
+      </div>
+      <figure class="plan">
+        <svg id="plan" viewBox="0 0 100 60" role="img" aria-label="Plan autour de l'adresse"></svg>
+        <figcaption id="legende" class="sm mut"></figcaption>
+      </figure>
+      <p class="mut sm" id="avert"></p>
+    </div>
+  </div></section>
+</Base>
+<style is:global>
+.rech{position:relative;max-width:640px;margin:14px 0 6px}
+.rech input{width:100%;font-size:17px;padding:12px 14px}
+#adr-liste{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:320px;overflow-y:auto}
+#adr-liste li{padding:9px 10px;border-radius:6px;cursor:pointer;font-size:15px}
+#adr-liste li small{color:var(--mut);margin-left:6px}
+#adr-liste li.actif,#adr-liste li:hover{background:var(--soft)}
+#adr-liste li.vide{cursor:default;color:var(--mut)}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.carte{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.carte h3{margin:0;font-size:14px;font-weight:700;color:var(--mut);letter-spacing:.02em}
+.carte .gros{font-size:22px;font-weight:800;line-height:1.2;display:flex;align-items:center;gap:8px}
+.carte .gros i{display:inline-block;width:14px;height:14px;border-radius:4px;flex:none}
+.carte p{margin:0;font-size:14.5px;line-height:1.45}
+.carte .mut{color:var(--mut)}
+.plan{margin:8px 0 0}
+#plan{width:100%;height:auto;max-height:520px;border:1px solid var(--line);border-radius:12px;background:var(--nb)}
+#legende{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+#legende span{display:inline-flex;align-items:center;gap:6px}
+#legende i{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+<script>
+const rech = document.querySelector('.rech') as HTMLElement;
+const input = document.getElementById('adr') as HTMLInputElement;
+const ul = document.getElementById('adr-liste') as HTMLUListElement;
+const etat = document.getElementById('etat')!;
+const GEO = 'https://data.geopf.fr/geocodage/search';
+const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+const P = (window as any).__PROJ;
+const proj = (x: number, y: number) => [(x * P.k - P.x0 + P.pad) * P.sc, (P.y1 + P.pad - y) * P.sc];
+const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
+const dec = (n: number, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d });
+const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+let D: any = null, chargement: Promise<any> | null = null;
+const donnees = () => (chargement ||= fetch(rech.dataset.donnees!).then(r => { if (!r.ok) throw new Error('données'); return r.json(); }).then(j => { prepare(j); return (D = j); }));
+
+// ---------- géométrie ----------
+const boite = (polys: any[]) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of polys) for (const [x, y] of p[0]) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d]; };
+const dansAnneaux = (x: number, y: number, rings: number[][][]) => {
+  let in_ = false;
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) in_ = !in_;
+  }
+  return in_;
+};
+// polys = liste de polygones (anneau extérieur + trous)
+const dansPolys = (x: number, y: number, polys: any[]) => polys.some(p => dansAnneaux(x, y, p));
+const hav = (a: number[], b: number[]) => { const k = Math.PI / 180; return 6371 * Math.hypot((b[0] - a[0]) * k * Math.cos(((a[1] + b[1]) / 2) * k), (b[1] - a[1]) * k); };
+// distance (km) d'un point à un polygone : 0 dedans, sinon au sommet le plus proche (suffit pour des contours approchés)
+const distPoly = (pt: number[], polys: any[]) => { let m = 1e9; for (const p of polys) for (const s of p[0]) m = Math.min(m, hav(pt, s)); return m; };
+
+function prepare(d: any) {
+  for (const c of d.communes) c.b = boite(c.geo);
+  for (const z of d.urbanisme.zones) z.b = z.polygones.map((p: any) => boite([p]));
+  const bo = (liste: any[]) => liste.map(z => ({ ...z, b: z.polygones.map((p: any) => boite([p])) }));
+  d.inondation.plans = d.inondation.plans.map((z: any) => ({ ...z, b: z.polygones.map((p: any) => boite([p])) }));
+  d.inondation.crue = bo(d.inondation.crue);
+  d.inondation.nappe = d.inondation.nappe.map((z: any) => ({ ...z, b: boite([z.poly]) }));
+  d.bureaux.contours.forEach((b: any) => { b.b = b.poly.map((p: any) => boite([p])); });
+}
+// polygones d'une couche qui contiennent le point (avec pré-filtre par boîte englobante)
+const contient = (x: number, y: number, z: any) => z.polygones.some((p: any, i: number) => { const b = z.b[i]; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && dansAnneaux(x, y, p); });
+
+// ---------- analyse d'un point ----------
+const ORDRE_ZONAGE = ['auhab', 'aueco', 'au2', 'uhab', 'ueco', 'uequ', 'hameau', 'agri', 'nat'];
+function analyse(x: number, y: number, code: string) {
+  const d = D, commune = d.communes.find((c: any) => x >= c.b[0] && x <= c.b[2] && y >= c.b[1] && y <= c.b[3] && dansPolys(x, y, c.geo)) || d.communes.find((c: any) => c.code === code);
+  const u = d.urbanisme;
+  const zone = ORDRE_ZONAGE.map(id => u.zones.find((z: any) => z.id === id)).find(z => z && contient(x, y, z));
+  const classe = zone ? u.classes.find((c: any) => c.id === zone.id) : null;
+  const inond = d.inondation, ci = commune ? inond.communes[commune.code] : null;
+  const plans = inond.plans.filter((z: any) => contient(x, y, z));
+  const pz = plans.find((z: any) => z.id === '03') || plans.find((z: any) => z.id === '02');
+  const crue = ['frequent', 'moyen', 'extreme'].find(id => contient(x, y, inond.crue.find((z: any) => z.id === id)));
+  const nap = inond.nappe.filter((z: any) => x >= z.b[0] && x <= z.b[2] && y >= z.b[1] && y <= z.b[3] && dansAnneaux(x, y, z.poly));
+  const nappe = nap.some((z: any) => z.id === 'deb') ? 'deb' : nap.length ? 'cave' : null;
+  // médecins
+  const pt = [x, y], meds = (d.medecins?.points || []).map((m: any) => ({ m, v: hav(pt, m) })).sort((a: any, b: any) => a.v - b.v).slice(0, 3);
+  // bureau
+  const nb = commune ? d.bureaux.parCommune[commune.code] : null;
+  const contours = commune ? d.bureaux.contours.filter((b: any) => b.commune === commune.code) : [];
+  let bureau = null as any, approx = false;
+  if (contours.length) {
+    bureau = contours.find((b: any) => b.poly.some((p: any, i: number) => { const bb = b.b[i]; return x >= bb[0] && x <= bb[2] && y >= bb[1] && y <= bb[3] && dansAnneaux(x, y, p); }));
+    if (!bureau) { approx = true; bureau = contours.map((b: any) => ({ b, dd: distPoly(pt, b.poly) })).sort((a: any, b: any) => a.dd - b.dd)[0].b; }
+  }
+  return { commune, classe, zone, ci, pz, plans, crue, nappe, meds, nb, bureau, approx, contours, nbContours: contours.length };
+}
+
+// ---------- cartes de résultat ----------
+const carte = (id: string, titre: string, gros: string, corps: string, couleur?: string) => {
+  document.getElementById(id)!.innerHTML = `<h3>${titre}</h3><div class="gros">${couleur ? `<i style="background:${couleur}"></i>` : ''}<span>${gros}</span></div>${corps}`;
+};
+function affiche(r: any, a: any) {
+  const d = D, c = a.commune;
+  document.getElementById('titre')!.textContent = r.label;
+  // zonage
+  const sansPlan = !a.classe;
+  if (!c) {
+    for (const id of ['c-zonage', 'c-inond', 'c-medecin', 'c-bureau']) document.getElementById(id)!.innerHTML = '';
+    carte('c-zonage', 'Hors de l’agglo', 'Cette adresse n’est pas dans l’agglo', '<p class="mut">Seules les 60 communes de l’Agglomération Seine-Eure sont couvertes.</p>');
+    document.getElementById('res')!.hidden = false; return;
+  }
+  const k = a.classe;
+  carte('c-zonage', 'ZONAGE D’URBANISME', sansPlan ? 'Pas de zone sur ce point' : esc(k.label), sansPlan
+    ? `<p class="mut">Le point tombe sur un cours d’eau, une voie ou une bordure non zonée${c.code === '27333' ? '' : ''}. Vérifiez sur le <a href="https://www.geoportail-urbanisme.gouv.fr/map/#tabs=search&territory=200089456" target="_blank" rel="noopener">Géoportail de l’Urbanisme</a>.</p>`
+    : `<p>${esc(k.detail)}</p><p class="mut">Plan en vigueur à ${esc(c.nom)} : ${['27382', '27616'].includes(c.code) ? 'plan communal' : 'PLUiH ou PLUi valant SCoT de l’agglo'}. Le règlement détaillé (hauteurs, emprise…) se lit sur le <a href="https://www.geoportail-urbanisme.gouv.fr/map/#tabs=search&territory=200089456" target="_blank" rel="noopener">Géoportail</a>.</p>`, k?.couleur);
+  // inondation
+  const I = d.inondation, st = a.ci?.statut;
+  const lignesI: string[] = [];
+  let titreI = 'Aucun risque recensé', couleurI = '#d7dce1';
+  const bassin = a.pz ? I.bassins.find((b: any) => b.id === a.pz.plan) : null;
+  if (a.pz) {
+    const z = I.zones.find((q: any) => q.id === a.pz.id);
+    titreI = a.pz.id === '03' ? 'Zone d’interdiction' : 'Zone constructible sous conditions'; couleurI = z.couleur;
+    lignesI.push(`<p>Dans la zone réglementée du plan de prévention des risques d’inondation (PPRI) <b>${esc(bassin?.nom || a.pz.plan)}</b> (${esc(bassin?.cours || '')}). ${esc(z.detail)}</p>`);
+  } else if (st === 'ppri') {
+    titreI = 'Hors zone réglementée'; couleurI = '#9cc4e8';
+    lignesI.push(`<p>${esc(c.nom)} est couverte par un PPRI, mais ce point n’est pas dans une zone réglementée tracée (interdiction ou constructible sous conditions). Une zone jaune, la moins exposée, n’est pas tracée ici.</p>`);
+  } else if (st === 'risque') {
+    titreI = 'Risque reconnu, sans plan'; couleurI = '#9cc4e8';
+    lignesI.push(`<p>${esc(c.nom)} est exposée à un risque d’inondation recensé, sans plan de prévention approuvé.</p>`);
+  } else lignesI.push(`<p>Aucun risque d’inondation n’est recensé à ${esc(c.nom)} dans la base GASPAR.</p>`);
+  if (a.ci?.tri) {
+    const cr = I.crues.find((q: any) => q.id === a.crue);
+    lignesI.push(a.crue
+      ? `<p><b>Cartes de crue (Seine, Eure aval)</b> : ce point est inondé ${a.crue === 'extreme' ? 'seulement par la <b>crue extrême</b> (de l’ordre de 1 chance sur 1 000 par an)' : `dès la <b>crue ${esc(cr.court.toLowerCase())}</b> (${a.crue === 'moyen' ? 'de l’ordre de 1 chance sur 100' : 'de l’ordre de 1 chance sur 10'} par an)`}.</p>`
+      : `<p><b>Cartes de crue</b> : ce point n’est pas inondé, même par la crue extrême du territoire à risque de Rouen-Louviers.</p>`);
+  }
+  if (a.nappe) { const n = I.nappes.find((q: any) => q.id === a.nappe); lignesI.push(`<p><b>Nappe phréatique</b> : ${esc(n.label.toLowerCase())}.</p>`); }
+  else if (a.ci?.nappe) lignesI.push('<p><b>Nappe phréatique</b> : sensibilité faible ou non cartographiée ici.</p>');
+  if (a.ci?.annees?.length) lignesI.push(`<p class="mut">${esc(c.nom)} compte ${a.ci.n} arrêtés de catastrophe naturelle pour inondation (de ${a.ci.annees[0]} à ${a.ci.annees.at(-1)}).</p>`);
+  carte('c-inond', 'RISQUE D’INONDATION', titreI, lignesI.join(''), couleurI);
+  // médecin
+  const med = document.getElementById('c-medecin')!;
+  if (!d.medecins) med.innerHTML = '<h3>MÉDECIN GÉNÉRALISTE LE PLUS PROCHE</h3><p class="mut">Données indisponibles.</p>';
+  else {
+    const m = a.meds[0];
+    carte('c-medecin', 'MÉDECIN GÉNÉRALISTE LE PLUS PROCHE', `<span id="med-dist">${dec(m.v)} km</span>`, `<p id="med-det">à vol d’oiseau, ${m.m[2] > 1 ? `cabinet de ${m.m[2]} médecins` : 'un médecin'} à ${esc(d.communes.find((q: any) => q.code === m.m[3])?.nom || 'proximité')}.</p><p class="mut" id="med-autres">${a.meds.slice(1).map((q: any) => `${dec(q.v)} km${q.m[2] > 1 ? ` (${q.m[2]} médecins)` : ''}`).join(' · ') ? 'Autres lieux proches, à vol d’oiseau : ' + a.meds.slice(1).map((q: any) => `${dec(q.v)} km`).join(', ') + '.' : ''}</p><p class="mut sm">Positions issues de la base permanente des équipements : elles disent où exercent des généralistes, pas s’ils prennent de nouveaux patients.</p>`);
+    trajet(r, a);
+  }
+  // bureau de vote
+  if (a.bureau) {
+    const num = String(+a.bureau.num);
+    carte('c-bureau', 'BUREAU DE VOTE', `Bureau n° ${num}`, `<p>Commune de ${esc(c.nom)} : ${a.nbContours} bureaux. ${a.approx ? 'Le contour du bureau est approché et ce point tombe à sa limite : vérifiez votre carte d’électeur.' : 'D’après le contour approché des bureaux, tracé à partir des adresses des électeurs.'}</p><p class="mut sm">Le lieu exact (école, salle…) figure sur votre carte d’électeur ou sur <a href="https://www.service-public.fr/particuliers/vosdroits/services-en-ligne-et-formulaires/ISE" target="_blank" rel="noopener">service-public.fr</a>.</p>`);
+  } else if (a.nb > 1) {
+    carte('c-bureau', 'BUREAU DE VOTE', `${a.nb} bureaux à ${esc(c.nom)}`, '<p>Nous n’avons pas le découpage des bureaux de cette commune. Votre bureau est inscrit sur votre carte d’électeur.</p>');
+  } else {
+    carte('c-bureau', 'BUREAU DE VOTE', `Bureau unique à ${esc(c.nom)}`, '<p>La commune n’a qu’un seul bureau de vote, en général à la mairie ou dans une salle voisine. Son adresse figure sur votre carte d’électeur.</p>');
+  }
+  plan(r, a);
+  document.getElementById('avert')!.textContent = 'Les contours sont simplifiés (quelques mètres) et les adresses sont géocodées : à proximité d’une limite de zone, le résultat peut basculer. Ces informations n’ont pas de valeur juridique : pour un projet, demandez un certificat d’urbanisme et consultez le règlement du plan.';
+  document.getElementById('res')!.hidden = false;
+}
+
+// temps de trajet en voiture jusqu'aux 3 plus proches (OSRM public) ; on garde le plus court, sinon on reste à vol d'oiseau
+async function trajet(r: any, a: any) {
+  try {
+    const res = await Promise.all(a.meds.map(async (q: any) => {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+      try { const j = await (await fetch(`${OSRM}${r.lon},${r.lat};${q.m[0]},${q.m[1]}?overview=false`, { signal: ctl.signal })).json(); return j.routes?.[0] ? { q, du: j.routes[0].duration, di: j.routes[0].distance } : null; }
+      finally { clearTimeout(t); }
+    }));
+    const ok = res.filter(Boolean).sort((x: any, y: any) => x.du - y.du)[0] as any;
+    if (!ok || r !== courant) return;
+    const m = ok.q.m;
+    document.getElementById('med-dist')!.textContent = `${Math.max(1, Math.round(ok.du / 60))} min en voiture`;
+    document.getElementById('med-det')!.textContent = `${dec(ok.di / 1000)} km par la route, ${m[2] > 1 ? `cabinet de ${m[2]} médecins` : 'un médecin'} à ${D.communes.find((q: any) => q.code === m[3])?.nom || 'proximité'}.`;
+    a.meduse = m; plan(r, a);
+  } catch { /* hors ligne ou serveur d'itinéraires indisponible : on garde la distance à vol d'oiseau */ }
+}
+
+// ---------- plan ----------
+function plan(r: any, a: any) {
+  const d = D, c = a.commune, svg = document.getElementById('plan')!;
+  const med = a.meduse || a.meds[0]?.m;
+  const pts = [[r.lon, r.lat], ...(med ? [[med[0], med[1]]] : [])].map(([x, y]) => proj(x, y));
+  let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
+  const ext = c ? c.geo.flatMap((p: any) => p[0]).map(([x, y]: number[]) => proj(x, y)) : pts;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  // cadre : centré sur l'adresse (≈ 600 m) mais assez large pour le médecin s'il est proche, sans dépasser la commune
+  const pad = Math.max(10, Math.min(x1 - x0, y1 - y0) * 0.1, 8) ;
+  const w0 = 38; // unités SVG (≈ 1,3 km de large à 1 000 u / 35 km)
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(x1 - x0 + 2 * pad, w0), h = Math.max(y1 - y0 + 2 * pad, w0 * 0.62);
+  const ratio = 100 / 60, W = Math.max(w, h * ratio), H = W / ratio;
+  const vb = [cx - W / 2, cy - H / 2, W, H];
+  svg.setAttribute('viewBox', vb.join(' '));
+  const vis = (bx: number[]) => { const [ax, ay] = proj(bx[0], bx[3]), [bx2, by] = proj(bx[2], bx[1]); return !(bx2 < vb[0] || ax > vb[0] + W || by < vb[1] || ay > vb[1] + H); };
+  const chemin = (polys: any[]) => polys.map(p => p.map((r: any) => 'M' + r.map(([x, y]: number[]) => proj(x, y).map(v => v.toFixed(1)).join(',')).join('L') + 'Z').join('')).join('');
+  const sc = P.sc, s = W / 1000; // épaisseur de trait en unités SVG
+  let h_ = '';
+  // zonage
+  for (const z of d.urbanisme.zones) {
+    const cl = d.urbanisme.classes.find((k: any) => k.id === z.id), ps = z.polygones.filter((_: any, i: number) => vis(z.b[i]));
+    if (ps.length) h_ += `<path d="${chemin(ps)}" fill="${cl.couleur}" fill-opacity=".38" fill-rule="evenodd" stroke="none"/>`;
+  }
+  // inondation
+  const inond = d.inondation;
+  const nap = inond.nappe.filter((z: any) => vis(z.b));
+  for (const id of ['cave', 'deb']) { const ps = nap.filter((z: any) => z.id === id).map((z: any) => z.poly); if (ps.length) h_ += `<path d="${chemin(ps.map((p: any) => p))}" fill="${inond.nappes.find((n: any) => n.id === id).couleur}" fill-opacity=".18" fill-rule="evenodd" stroke="none"/>`; }
+  for (const z of [...inond.plans].reverse()) { const ps = z.polygones.filter((_: any, i: number) => vis(z.b[i])); if (ps.length) h_ += `<path d="${chemin(ps)}" fill="${z.id === '03' ? '#1b5ea8' : '#79b6ea'}" fill-opacity=".55" fill-rule="evenodd" stroke="#1b5ea8" stroke-width="${s * .8}"/>`; }
+  // bureau
+  if (a.bureau) h_ += `<path d="${chemin(a.bureau.poly)}" fill="none" stroke="#7a1fa2" stroke-width="${s * 2.2}" stroke-dasharray="${s * 6} ${s * 4}"/>`;
+  // communes (limites)
+  for (const q of d.communes) if (vis(q.b)) h_ += `<path d="${chemin(q.geo)}" fill="none" stroke="var(--ink)" stroke-opacity=".55" stroke-width="${s * 1.2}"/>`;
+  // médecin et adresse
+  const marque = ([px, py]: number[], coul: string, lettre: string) => `<g transform="translate(${px},${py})"><circle r="${s * 11}" fill="${coul}" stroke="#fff" stroke-width="${s * 2.4}"/><text y="${s * 4.4}" text-anchor="middle" font-size="${s * 12}" font-weight="800" fill="#fff" font-family="Manrope,sans-serif">${lettre}</text></g>`;
+  if (med) { const [mx, my] = proj(med[0], med[1]); const [ax, ay] = pts[0]; h_ += `<path d="M${ax},${ay}L${mx},${my}" stroke="#0b7a43" stroke-width="${s * 1.8}" stroke-dasharray="${s * 5} ${s * 4}" fill="none"/>` + marque([mx, my], '#0b7a43', '+'); }
+  h_ += marque(pts[0], '#d6336c', '★');
+  svg.innerHTML = h_;
+  // légende
+  const lg: string[] = [];
+  const cls = d.urbanisme.classes.filter((k: any) => d.urbanisme.zones.some((z: any) => z.id === k.id));
+  for (const k of cls) lg.push(`<span><i style="background:${k.couleur};opacity:.6"></i>${esc(k.court === 'À urbaniser' ? k.label : k.court)}</span>`);
+  lg.push('<span><i style="background:#1b5ea8"></i>Inondation (PPRI)</span>', '<span><i style="background:#5ca9c9"></i>Nappe</span>');
+  if (a.bureau) lg.push('<span><i style="border:2px dashed #7a1fa2;background:none"></i>Bureau de vote</span>');
+  lg.push('<span><i style="background:#d6336c"></i>Votre adresse</span>');
+  if (med) lg.push('<span><i style="background:#0b7a43"></i>Médecin le plus proche</span>');
+  document.getElementById('legende')!.innerHTML = lg.join('');
+}
+
+// ---------- saisie et suggestions ----------
+let courant: any = null, tempo: any, items: any[] = [], actif = -1, seq = 0;
+const ouvrir = (ok: boolean) => { ul.hidden = !ok; input.setAttribute('aria-expanded', String(ok)); };
+const marquer = (i: number) => { actif = Math.max(-1, Math.min(items.length - 1, i)); [...ul.children].forEach((li, k) => li.classList.toggle('actif', k === actif)); };
+async function suggere() {
+  const q = input.value.trim(), n = ++seq;
+  if (q.length < 3) { ouvrir(false); return; }
+  try {
+    const u = `${GEO}?q=${encodeURIComponent(q)}&limit=15&autocomplete=1&lat=49.22&lon=1.17`;
+    const j = await (await fetch(u)).json();
+    if (n !== seq) return;
+    await donnees();
+    items = (j.features || []).map((f: any) => ({ label: f.properties.label, ville: f.properties.city, code: f.properties.citycode, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], type: f.properties.type }))
+      .filter((r: any) => D.communes.some((c: any) => c.code === r.code)).slice(0, 7);
+    ul.innerHTML = items.length ? items.map((r: any, i: number) => `<li role="option" data-i="${i}">${esc(r.label)}</li>`).join('') : `<li class="vide">Aucune adresse de l’agglo trouvée. Ajoutez le nom de la commune.</li>`;
+    actif = -1; ouvrir(true);
+  } catch { etat.textContent = 'Le service d’adresses ne répond pas. Réessayez dans un instant.'; }
+}
+async function choisir(r: any, maj = true) {
+  ouvrir(false); input.value = r.label; courant = r; etat.textContent = 'Analyse de l’adresse…';
+  try {
+    await donnees();
+    const a = analyse(r.lon, r.lat, r.code);
+    etat.textContent = '';
+    affiche(r, a);
+    if (maj) history.replaceState(null, '', '#' + [r.lon.toFixed(5), r.lat.toFixed(5), r.code, encodeURIComponent(r.label)].join(','));
+  } catch (e) { etat.textContent = 'Les données n’ont pas pu être chargées. Réessayez.'; }
+}
+input.addEventListener('input', () => { clearTimeout(tempo); tempo = setTimeout(suggere, 220); });
+input.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); marquer(actif + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); marquer(actif - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (items[actif] ?? items[0]) choisir(items[actif] ?? items[0]); else suggere(); }
+  else if (e.key === 'Escape') ouvrir(false);
+});
+ul.addEventListener('mousedown', e => { const li = (e.target as HTMLElement).closest('li[data-i]') as HTMLElement | null; if (li) { e.preventDefault(); choisir(items[+li.dataset.i!]); } });
+input.addEventListener('blur', () => setTimeout(() => ouvrir(false), 120));
+input.addEventListener('focus', () => { donnees().catch(() => {}); if (items.length && input.value.trim().length >= 3) ouvrir(true); });
+// adresse partagée dans l'URL : #lon,lat,code,libellé
+const h = decodeURIComponent(location.hash.slice(1)).split(',');
+if (h.length >= 4 && !isNaN(+h[0]) && !isNaN(+h[1])) choisir({ lon: +h[0], lat: +h[1], code: h[2], label: h.slice(3).join(',') }, false);
+</script>
