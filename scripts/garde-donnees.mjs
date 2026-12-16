@@ -21,7 +21,9 @@ export const SOURCES = [
   { id: 'inondation', nom: 'Risque inondation (Géorisques, Hub’Eau)', fichiers: ['inondation.json'] },
   { id: 'equipements', nom: 'Équipements (BPE, INSEE)', fichiers: ['equipements.json'] },
   { id: 'ecoles', nom: 'Écoles, collèges et lycées (Éducation nationale)', fichiers: ['ecoles.json'] },
+  { id: 'sante', nom: 'Santé (évolution 2020-2025, INSEE)', fichiers: ['sante-evolution.json'] },
   { id: 'entreprises', nom: 'Entreprises (Sirene, INSEE)', fichiers: ['entreprises.json'] },
+  { id: 'population_histoire', nom: 'Population depuis 1968 (INSEE, recensements)', fichiers: ['population-histoire.json'] },
   { id: 'urbanisme_zones', nom: 'Zonages d’urbanisme (GPU)', fichiers: ['urbanisme-zones.json'] },
 ];
 const RETRECISSEMENT_MAX = 0.25;
