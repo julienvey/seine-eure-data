@@ -49,8 +49,20 @@
  },
  "equipements": {
   "nom": "Équipements (BPE, INSEE)",
-  "ok_le": "2026-12-15",
-  "essai_le": "2026-12-15",
+  "ok_le": "2026-12-16",
+  "essai_le": "2026-12-16",
+  "statut": "ok"
+ },
+ "ecoles": {
+  "nom": "Écoles, collèges et lycées (Éducation nationale)",
+  "ok_le": "2026-12-16",
+  "essai_le": "2026-12-16",
+  "statut": "ok"
+ },
+ "sante": {
+  "nom": "Santé (évolution 2020-2025, INSEE)",
+  "ok_le": "2026-12-16",
+  "essai_le": "2026-12-16",
   "statut": "ok"
  },
  "sante": {
@@ -61,8 +73,14 @@
  },
  "entreprises": {
   "nom": "Entreprises (Sirene, INSEE)",
-  "ok_le": "2026-12-15",
-  "essai_le": "2026-12-15",
+  "ok_le": "2026-12-16",
+  "essai_le": "2026-12-16",
+  "statut": "ok"
+ },
+ "population_histoire": {
+  "nom": "Population depuis 1968 (INSEE, recensements)",
+  "ok_le": "2026-12-16",
+  "essai_le": "2026-12-16",
   "statut": "ok"
  },
  "urbanisme_zones": {
