@@ -12,6 +12,7 @@ const pt = id => (data.points?.[id]?.items?.length ? 'ok' : 'todo');
 const SRC = [
   ['Découpage et contours des communes', 'API Géo (IGN, INSEE)', 'Carte, surfaces, codes postaux', 'ok', 'https://geo.api.gouv.fr/decoupage-administratif'],
   ['Populations de référence', 'INSEE', 'Population par commune et son évolution', 'ok', 'https://www.insee.fr/fr/statistiques/8680726'],
+  ['Séries historiques du recensement et structure par âge (1968-2023)', 'INSEE, API Melodi', 'Population de chaque commune depuis 1968, naissances et décès, tranches d’âge de 2012 à 2023', 'ok', 'https://www.insee.fr/fr/statistiques/9003931'],
   ['Statistiques DVF (ventes immobilières)', 'DGFiP, data.gouv.fr', 'Prix médian au m², nombre de ventes', has('dvf') ? 'ok' : 'todo', 'https://www.data.gouv.fr/datasets/statistiques-dvf'],
   ['Aires de covoiturage', 'Agglo Seine-Eure, via Atoumod', 'Carte des aires et nombre de places', pt('covoiturage'), 'https://www.data.gouv.fr/datasets/lieux-de-covoiturage-seine-eure-agglo'],
   ['Stationnements cyclables', 'Agglo Seine-Eure, via Atoumod', 'Arceaux vélo par commune', pt('velo'), 'https://www.data.gouv.fr/datasets/stationnements-cyclables-seine-eure-agglo'],

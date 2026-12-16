@@ -1,0 +1,367 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import ChercheCommune from '../components/ChercheCommune.astro';
+import { fmt, dec, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { AN, AGES, I, MAJ, communes, parCode, agglo, sansVdR, eure, france, VDR, evo, soldesDe, part, fmtSigne, pcSigne, pc } from '../lib/histoire.js';
+import { svgSoldes } from '../lib/histoire-graph.js';
+
+const A0 = AN[0], A1 = AN.at(-1), ANS = A1 - A0;
+const P0 = agglo.p[0], P1 = agglo.p.at(-1);
+
+// ---------- chiffres clés ----------
+const pic = Math.max(...agglo.p);
+const sol = soldesDe(agglo);
+const derniere = sol.at(-1), avant = sol.at(-2);
+const hausse68 = communes.filter(c => c.p.at(-1) > c.p[0]).length;
+const hausse12 = communes.filter(c => c.p.at(-1) > c.p[I[2012]]).length;
+const baisse12 = communes.length - hausse12;
+const p65_12 = part(agglo, 2012, 2), p65_23 = part(agglo, 2023, 2);
+const evoRecente = agglo.p.at(-1) / agglo.p[I[2017]] - 1;
+const kpis = [
+  [fmt(P1), `habitants en ${A1}, contre ${fmt(P0)} en ${A0}`, 'hl'],
+  [pcSigne(evo(agglo, A0), 0), `depuis ${A0} ; ${pcSigne(evo(sansVdR, A0), 0)} sans Val-de-Reuil, ville nouvelle sortie de terre à partir de 1970`],
+  [pcSigne(evoRecente, 1), `depuis 2017 : la croissance s'est arrêtée (${baisse12} communes sur ${communes.length} ont perdu des habitants depuis 2012)`],
+  [`${pc(p65_12)} → ${pc(p65_23)}`, 'de la population a 65 ans ou plus, de 2012 à 2023'],
+];
+
+// ---------- 1. Courbe empilée ----------
+const tops = [...communes].sort((a, b) => b.p.at(-1) - a.p.at(-1)).slice(0, 4);
+const COUL = ['#1b64be', '#d9822b', '#2f8f5b', '#8a5cc2'];
+const GRIS = '#9aa5b0';
+const couches = [
+  ...tops.map((c, k) => ({ nom: c.nom, v: c.p, c: COUL[k], code: c.code })),
+  { nom: `Les ${communes.length - tops.length} autres communes`, v: AN.map((_, i) => agglo.p[i] - tops.reduce((s, c) => s + c.p[i], 0)), c: GRIS, autres: true },
+];
+const CW = 1000, CH = 420, CL = 62, CR = 250, CT = 18, CB = 32;
+const cx = a => CL + ((a - A0) / ANS) * (CW - CL - CR);
+const ymaxA = Math.ceil(pic / 20000) * 20000;
+const cy = v => CT + (1 - v / ymaxA) * (CH - CT - CB);
+let cumul = AN.map(() => 0);
+const aires = couches.map(l => {
+  const bas = cumul, haut = cumul.map((s, i) => s + l.v[i]);
+  cumul = haut;
+  const d = 'M' + AN.map((a, i) => `${cx(a).toFixed(1)},${cy(haut[i]).toFixed(1)}`).join('L') + 'L' + [...AN].reverse().map(a => `${cx(a).toFixed(1)},${cy(bas[AN.indexOf(a)]).toFixed(1)}`).join('L') + 'Z';
+  return { ...l, d, milieu: (bas.at(-1) + haut.at(-1)) / 2, bas, haut };
+});
+// Étiquettes à droite : écartées pour ne pas se chevaucher (la couche « autres » est mince en 2023).
+{
+  const o = aires.map(a => ({ a, y: cy(a.milieu) + 4 })).sort((p, q) => p.y - q.y);
+  for (let i = o.length - 2; i >= 0; i--) o[i].y = Math.min(o[i].y, o[i + 1].y - 18);
+  for (let i = 1; i < o.length; i++) o[i].y = Math.max(o[i].y, o[i - 1].y + 18);
+  o.forEach(x => { x.a.ly = x.y; });
+}
+const ticksA = []; for (let t = 0; t <= ymaxA; t += 20000) ticksA.push({ t, y: cy(t) });
+const colsA = AN.map((a, i) => ({
+  a, x: cx(a),
+  tip: `<b>${a}</b> · ${fmt(agglo.p[i])} habitants<br>` + aires.slice().reverse().map(l => `${sw(l.c)}${l.nom} : ${fmt(l.v[i])}`).join('<br>') + (parCode[VDR].p[i] < 1000 && a >= 1982 && a <= 1990 ? '<br><small>Val-de-Reuil se construit dans ces années-là.</small>' : ''),
+}));
+const lcol = (i) => (i === 0 ? cx(AN[0]) : (cx(AN[i - 1]) + cx(AN[i])) / 2);
+const rcol = (i) => (i === AN.length - 1 ? cx(AN[i]) : (cx(AN[i]) + cx(AN[i + 1])) / 2);
+
+// ---------- 1 bis. Comparaison en indice (1968 = 100) ----------
+const SER = [
+  { nom: 'Agglo Seine-Eure', t: agglo, c: 'var(--ink)', w: 4 },
+  { nom: 'Agglo sans Val-de-Reuil', t: sansVdR, c: '#1b64be', w: 3, dash: '7 5' },
+  { nom: 'Eure', t: eure, c: '#2f8f5b', w: 3 },
+  { nom: 'France métropolitaine', t: france, c: '#7a8794', w: 3 },
+];
+const idx = (t, i) => (t.p[i] / t.p[0]) * 100;
+const imax = Math.ceil(Math.max(...SER.map(s => idx(s.t, AN.length - 1))) / 50) * 50;
+const iy = v => CT + (1 - (v - 100) / (imax - 100)) * (CH - CT - CB);
+const courbes = SER.map(s => ({ ...s, d: 'M' + AN.map((a, i) => `${cx(a).toFixed(1)},${iy(idx(s.t, i)).toFixed(1)}`).join('L'), fin: idx(s.t, AN.length - 1) }));
+{
+  const o = courbes.map(c => ({ c, y: iy(c.fin) + 4 })).sort((p, q) => p.y - q.y);
+  for (let i = 1; i < o.length; i++) o[i].y = Math.max(o[i].y, o[i - 1].y + 18);
+  o.forEach(x => { x.c.ly = x.y; });
+}
+const ticksI = []; for (let t = 100; t <= imax; t += 25) ticksI.push({ t, y: iy(t) });
+const colsI = AN.map((a, i) => ({ a, tip: `<b>${a}</b> · base 100 en ${A0}<br>` + SER.map(s => `${sw(s.c)}${s.nom} : ${dec(idx(s.t, i), 0)}`).join('<br>') }));
+
+// ---------- 2. Soixante trajectoires ----------
+const SW = 100, SH = 38;
+const traj = communes.map(c => {
+  const mn = Math.min(...c.p), mx = Math.max(...c.p), sx = a => 3 + ((a - A0) / ANS) * (SW - 6), sy = v => 4 + (1 - (mx === mn ? 0.5 : (v - mn) / (mx - mn))) * (SH - 10);
+  const pts = AN.map((a, i) => [sx(a), sy(c.p[i])]);
+  const ligne = 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join('L');
+  const e = (a) => c.p.at(-1) / c.p[I[a]] - 1;
+  const pic = AN[c.p.indexOf(mx)];
+  return {
+    c, ligne, aire: ligne + `L${pts.at(-1)[0].toFixed(1)},${SH}L${pts[0][0].toFixed(1)},${SH}Z`, fin: pts.at(-1), e68: e(1968), e99: e(1999), e12: e(2012), pic,
+    tip: `<b>${c.nom}</b><br>` + AN.map((a, i) => `${a} : ${fmt(c.p[i])}`).join(' · ') + `<br>Sommet : ${fmt(mx)} habitants en ${pic}<br><small>L'échelle de chaque courbe va de son minimum à son maximum.</small>`,
+  };
+});
+const TRI = [['e68', `Depuis ${A0}`], ['e99', 'Depuis 1999'], ['e12', 'Depuis 2012'], ['p23', `Population ${A1}`]];
+const ordreInit = [...traj].sort((a, b) => b.e68 - a.e68);
+
+// ---------- 3. Naturel ou migratoire ----------
+const territoires = [{ k: '', t: agglo }, { k: 'eure', t: eure }, ...communes.map(c => ({ k: c.code, t: c }))];
+const SOLDES = Object.fromEntries(territoires.map(({ k, t }) => [k, { nom: t.nom, rows: soldesDe(t) }]));
+const svg3 = svgSoldes(SOLDES[''].rows, agglo.nom);
+const migNeg = sol.filter(r => r.mig < 0).map(r => `${r.a}-${r.b}`);
+const sol68_90 = sol.filter(r => r.b <= 1990);
+
+// ---------- 4. Âges ----------
+const GROUPES = [
+  { nom: 'Agglo Seine-Eure', t: agglo }, { nom: 'Eure', t: eure }, { nom: 'France métropolitaine', t: france },
+];
+const barres = GROUPES.map(g => ({ g, lignes: AGES.map(an => ({ an, m20: part(g.t, an, 0), a2064: part(g.t, an, 1), p65: part(g.t, an, 2) })) }));
+const CLS = [['m20', 'Moins de 20 ans', '#8fc1f2'], ['a2064', '20 à 64 ans', '#cfd6dd'], ['p65', '65 ans et plus', '#e9a867']];
+const haltere = (q) => communes.map(c => ({ c, a: part(c, 2012, q), b: part(c, 2023, q) })).sort((x, y) => y.b - x.b);
+const halteres = [[2, '65 ans et plus', 'plus âgée', 'plus jeune'], [0, 'Moins de 20 ans']].map(([q, nom]) => {
+  const l = haltere(q), max = Math.ceil(Math.max(...l.flatMap(x => [x.a, x.b])) * 20) / 20, ticks = Array.from({ length: Math.round(max / 0.05) + 1 }, (_, i) => i * 0.05);
+  return { q, nom, max, ticks, l, moy: [part(agglo, 2012, q), part(agglo, 2023, q)] };
+});
+const plusAgee = halteres[0].l[0], plusJeune = halteres[0].l.at(-1);
+const vieillit = communes.filter(c => part(c, 2023, 2) > part(c, 2012, 2)).length;
+const nbAnsAges = AGES.at(-1) - AGES[0];
+---
+<Base title="Population depuis 1968 · Seine-Eure en données" description={`Comment la population de l'Agglomération Seine-Eure a évolué depuis ${A0} : ${fmt(P0)} habitants en ${A0}, ${fmt(P1)} en ${A1}, commune par commune, naissances, arrivées et départs, vieillissement.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>De {fmt(P0)} à {fmt(P1)} habitants en {ANS} ans</h1>
+    <p class="mut">Neuf recensements, de {A0} à {A1}, sur le territoire actuel de l'agglo. La population a presque doublé, surtout avant 1990 : une ville nouvelle, Val-de-Reuil, est sortie de terre et toutes les communes ont accueilli des habitants. {Math.abs(evoRecente) < 0.005 ? 'Depuis 2017, elle ne grandit plus' : `Depuis 2017, elle évolue de ${pcSigne(evoRecente, 1)}`} : {derniere.migAn < 0 ? 'il part plus de monde qu\'il n\'en arrive' : 'les arrivées ralentissent'}, et les naissances ne suffisent plus à compenser.<Source ids={['histpop']} /></p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="courbe"><div class="w">
+    <h2>Une agglo qui a doublé, puis s'est arrêtée<Source ids={['histpop']} /></h2>
+    <p class="mut">Population de l'agglo à chaque recensement, empilée par commune. Val-de-Reuil passe de {fmt(parCode[VDR].p[0])} à {fmt(parCode[VDR].p[I[1990]])} habitants entre {A0} et 1990 ; le reste de l'agglo gagne {pcSigne(evo(sansVdR, A0), 0)} sur la période, soit encore {fmt(sansVdR.p.at(-1) - sansVdR.p[0])} habitants de plus.</p>
+    <div class="seg c1-q" role="group" aria-label="Affichage"><button type="button" data-v="empile" aria-pressed="true">Habitants par commune</button><button type="button" data-v="indice" aria-pressed="false">Comparé à l'Eure et à la France</button></div>
+    <div class="box-rel c1" data-q="empile">
+      <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Population de l'agglo depuis 1968, empilée par commune">
+        {ticksA.map(t => <g><line class="grid" x1={CL} x2={CW - CR} y1={t.y} y2={t.y} /><text class="xl" x={CL - 8} y={t.y + 4} text-anchor="end">{fmt(t.t)}</text></g>)}
+        {aires.map(a => <path d={a.d} fill={a.c} fill-opacity={a.autres ? 0.55 : 0.85} stroke="var(--bg)" stroke-width="1.5" />)}
+        {AN.map(a => <text class="xl" x={cx(a)} y={CH - 8} text-anchor="middle">{a}</text>)}
+        {aires.map(a => <text class="nm" x={cx(A1) + 10} y={a.ly} style={`fill:${a.c === GRIS ? 'var(--mut)' : a.c}`}>{a.nom}</text>)}
+        {colsA.map((c, i) => <rect class="col" x={lcol(i)} y={CT} width={rcol(i) - lcol(i)} height={CH - CT - CB} data-tip={c.tip} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <div class="box-rel c1" data-q="indice" hidden>
+      <svg viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Évolution de la population depuis 1968, base 100">
+        {ticksI.map(t => <g><line class="grid" x1={CL} x2={CW - CR} y1={t.y} y2={t.y} /><text class="xl" x={CL - 8} y={t.y + 4} text-anchor="end">{t.t}</text></g>)}
+        {AN.map(a => <text class="xl" x={cx(a)} y={CH - 8} text-anchor="middle">{a}</text>)}
+        {courbes.map(c => <g><path d={c.d} fill="none" stroke={c.c} stroke-width={c.w} stroke-dasharray={c.dash} stroke-linecap="round" stroke-linejoin="round" />{AN.map((a, i) => <circle cx={cx(a)} cy={iy(idx(c.t, i))} r="3.5" fill="var(--bg)" stroke={c.c} stroke-width="2" />)}<text class="nm" x={cx(A1) + 10} y={c.ly} style={`fill:${c.c}`}>{c.nom} · {dec(c.fin, 0)}</text></g>)}
+        {colsI.map((c, i) => <rect class="col" x={lcol(i)} y={CT} width={rcol(i) - lcol(i)} height={CH - CT - CB} data-tip={c.tip} />)}
+      </svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Vue comparée : la population de chaque territoire en {A0} vaut 100. L'agglo a gagné plus vite que l'Eure et que la France métropolitaine jusqu'en 1990. Depuis 2017, elle évolue de {pcSigne(evoRecente, 1)} et l'Eure de {pcSigne(eure.p.at(-1) / eure.p[I[2017]] - 1, 1)}, quand la France métropolitaine progresse de {pcSigne(france.p.at(-1) / france.p[I[2017]] - 1, 1)}.</p>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Soixante communes, soixante trajectoires<Source ids={['histpop']} /></h2>
+    <p class="mut">{hausse68} communes sur {communes.length} sont plus peuplées qu'en {A0}, mais très peu ont grandi sans interruption : beaucoup ont atteint leur sommet dans les années 1990 ou 2000. Chaque courbe est tracée à sa propre échelle, du minimum au maximum de la commune : elle montre la forme de l'histoire, pas son ampleur. Survolez ou touchez une commune pour les chiffres, cliquez pour ouvrir sa fiche.</p>
+    <div class="seg c2-q" role="group" aria-label="Classer par">{TRI.map(([k, l], i) => <button type="button" data-v={k} aria-pressed={String(i === 0)}>{l}</button>)}</div>
+    <div class="box-rel">
+      <div class="grille" id="grille">
+        {ordreInit.map(o => (
+          <a class="cell" href={href(`/communes/${o.c.code}/`)} data-tip={o.tip} data-nom={o.c.nom} data-e68={o.e68} data-e99={o.e99} data-e12={o.e12} data-p23={o.c.p.at(-1)}>
+            <svg viewBox={`0 0 ${SW} ${SH}`} aria-hidden="true" preserveAspectRatio="none">
+              <path d={o.aire} class="ar" />
+              <path d={o.ligne} class="li" vector-effect="non-scaling-stroke" />
+              <circle cx={o.fin[0]} cy={o.fin[1]} r="2.6" class="pt" />
+            </svg>
+            <span class="nom">{o.c.nom}</span>
+            <span class={`val ${o.e68 >= 0 ? 'hausse' : 'baisse'}`}>{pcSigne(o.e68, 0)}</span>
+          </a>
+        ))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="naturel"><div class="w">
+    <h2>Naissances ou arrivées : d'où venait la croissance<Source ids={['histpop']} /></h2>
+    <p class="mut">Chaque barre est une période entre deux recensements, en habitants gagnés ou perdus par an. En bleu, le solde naturel : les naissances moins les décès. En orange, ce qu'il reste : les arrivées moins les départs (solde migratoire, calculé par différence). Le trait noir donne la variation totale.</p>
+    <p>Jusqu'en 1990, l'agglo gagne entre {fmt(Math.min(...sol68_90.map(r => r.totAn)))} et {fmt(Math.max(...sol68_90.map(r => r.totAn)))} habitants par an, surtout grâce aux arrivées. {migNeg.length ? <>Depuis, les départs l'emportent sur les arrivées pendant {migNeg.length > 1 ? 'les périodes' : 'la période'} {migNeg.join(', ')}, et le solde naturel lui-même est tombé à {fmtSigne(derniere.natAn)} par an en {derniere.a}-{derniere.b}, contre {fmtSigne(avant.natAn)} en {avant.a}-{avant.b} : il y a moins de naissances et plus de décès.</> : null}</p>
+    <div class="ligne-outil">
+      <ChercheCommune id="cherche-soldes" label="Voir une commune" />
+      <div class="seg c3-q" role="group" aria-label="Territoire"><button type="button" data-v="" aria-pressed="true">Agglo</button><button type="button" data-v="eure" aria-pressed="false">Eure</button></div>
+    </div>
+    <p class="sm" id="c3-titre"><b>{agglo.nom}</b> <span class="mut">· habitants gagnés ou perdus par an</span></p>
+    <div class="box-rel" id="c3">
+      <Fragment set:html={svg3} />
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg"><li><i style="background:var(--blue)"></i>Naissances moins décès</li><li><i style="background:#d9822b"></i>Arrivées moins départs</li><li><i class="net-leg"></i>Variation totale</li></ul>
+    <p class="sm mut" id="c3-petit" hidden>Dans une petite commune, quelques naissances ou une résidence ouverte (ou fermée) suffisent à renverser un solde : lisez les barres comme des ordres de grandeur.</p>
+    <script type="application/json" id="soldes-data" set:html={JSON.stringify(SOLDES)}></script>
+  </div></section>
+
+  <section id="ages"><div class="w">
+    <h2>Une population qui vieillit, surtout dans certaines communes<Source ids={['histage']} /></h2>
+    <p class="mut">Les répartitions par âge ne sont publiées par commune que depuis {AGES[0]} : le recul est de {nbAnsAges} ans, pas de {ANS}. En {nbAnsAges} ans, la part des 65 ans et plus passe de {pc(p65_12)} à {pc(p65_23)} dans l'agglo, quand celle des moins de 20 ans passe de {pc(part(agglo, 2012, 0))} à {pc(part(agglo, 2023, 0))}. {vieillit} communes sur {communes.length} sont plus âgées qu'en {AGES[0]}.</p>
+    <div class="box-rel">
+      <div class="barres">
+        {barres.map(b => b.lignes.map((l, k) => (
+          <div class="br" data-tip={`<b>${b.g.nom}, ${l.an}</b><br>` + CLS.map(([key, lib, c]) => `${sw(c)}${lib} : ${pc(l[key], 1)}`).join('<br>')}>
+            <span class="lab">{k === 0 ? b.g.nom : ''}</span><span class="an">{l.an}</span>
+            <span class="bar">{CLS.map(([key, lib, c]) => <i style={`width:${l[key] * 100}%;background:${c}`}>{l[key] >= 0.06 ? Math.round(l[key] * 100) + ' %' : ''}</i>)}</span>
+          </div>
+        )))}
+      </div>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{CLS.map(([k, l, c]) => <li><i style={`background:${c}`}></i>{l}</li>)}</ul>
+    <p class="mut" style="margin-top:22px">Commune par commune, de {plusJeune.c.nom} ({pc(plusJeune.b)} de 65 ans et plus) à {plusAgee.c.nom} ({pc(plusAgee.b)}). Le trait relie la part de {AGES[0]} (rond vide) à celle de {AGES.at(-1)} (rond plein) ; le trait vertical marque la moyenne de l'agglo en {AGES.at(-1)}.</p>
+    <div class="seg c4-q" role="group" aria-label="Tranche d'âge">{halteres.map((h, i) => <button type="button" data-v={String(h.q)} aria-pressed={String(i === 0)}>{h.nom}</button>)}</div>
+    <div class="box-rel">
+      {halteres.map((h, i) => (
+        <div class="hal" data-q={h.q} hidden={i !== 0}>
+          <div class="axe"><span></span><span class="echelle">{h.ticks.map(f => <b style={`left:${(f / h.max) * 100}%`}>{pc(f)}</b>)}</span></div>
+          {h.l.map(r => (
+            <a class="ligne" href={href(`/communes/${r.c.code}/`)} data-tip={`<b>${r.c.nom}</b><br>${h.nom} : ${pc(r.a, 1)} en ${AGES[0]}, ${pc(r.b, 1)} en ${AGES.at(-1)}<br>${fmt(r.c.a[AGES.length - 1][h.q])} personnes sur ${fmt(r.c.p.at(-1))}`}>
+              <span class="n">{r.c.nom}</span>
+              <span class="piste">
+                <i class="moy" style={`left:${(h.moy[1] / h.max) * 100}%`}></i>
+                <i class="lien" style={`left:${(Math.min(r.a, r.b) / h.max) * 100}%;width:${(Math.abs(r.b - r.a) / h.max) * 100}%`}></i>
+                <i class="d0" style={`left:${(r.a / h.max) * 100}%`}></i>
+                <i class="d1" style={`left:${(r.b / h.max) * 100}%`}></i>
+              </span>
+            </a>
+          ))}
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Tous les chiffres viennent des recensements de l'INSEE, repris par commune dans la base « Séries historiques » (populations municipales, naissances et décès entre deux recensements) et dans la base « Évolution et structure de la population » (âges). Ils sont récupérés automatiquement chaque mois par le site (dernière mise à jour des données : {new Date(MAJ + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}).</p>
+    <ul class="sm mut notes">
+      <li>Le territoire est celui d'aujourd'hui, 60 communes : les chiffres de 1968 sont reconstitués par l'INSEE sur ces limites, y compris pour les communes qui ont fusionné depuis (par exemple Porte-de-Seine).</li>
+      <li>Les recensements sont espacés de 7 à 9 ans jusqu'en 2007, puis de 5 à 6 ans. Les soldes sont donc donnés par an, pour comparer des périodes de durées différentes.</li>
+      <li>Le solde migratoire n'est pas mesuré : c'est la variation de population moins le solde naturel, il absorbe donc aussi les écarts statistiques entre deux recensements. Il dit que plus de gens arrivent ou partent, pas qui.</li>
+      <li>Depuis 2004, le recensement n'interroge plus tout le monde la même année : les communes de moins de 10 000 habitants sont recensées par cinquième chaque année, et les chiffres d'une année cumulent cinq ans de collecte. Les populations de {AN.slice(-4).join(', ')} ne se comparent bien qu'entre dates espacées de 5 ans.</li>
+      <li>Les âges viennent aussi du recensement. Pour une petite commune, la part des 65 ans et plus peut varier de plusieurs points d'un millésime à l'autre sans que rien ne change vraiment : on regarde surtout l'ordre de grandeur et la tendance sur les communes de plus de 500 habitants.</li>
+      <li>Quelques communes (Amfreville-sous-les-Monts, Les Trois Lacs, Le Vaudreuil) ont à certaines périodes un nombre de décès très élevé pour leur taille, ce qui évoque un établissement de santé ou d'hébergement pour personnes âgées. Ce n'est pas vérifié ici : leur solde naturel est à lire avec prudence.</li>
+    </ul>
+    <Voir>La population s'arrête de croître mais les logements continuent : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a>. Pour l'année la plus récente et la carte par quartier : <a href={href('/population/')}>la page Population</a>. Pour les revenus et les âges au carreau de 200 m : <a href={href('/population/#carte')}>la carte par carreaux</a>.</Voir>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.tip :global(small){opacity:.8}
+.seg{margin:14px 0 8px}
+svg,:global(#c3 svg){display:block;width:100%;height:auto;overflow:visible}
+.xl,text.xl,:global(#c3 .xl){font-size:13px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.grid,:global(#c3 .grid){stroke:var(--line)}
+.nm{font-size:14px;font-weight:800}
+.col,:global(#c3 .col){fill:transparent;cursor:pointer}
+.col:hover,:global(#c3 .col:hover){fill:var(--ink);fill-opacity:.06}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;padding:0;margin:10px 0 0;font-size:14px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leg i.net-leg{width:16px;height:0;border-top:3px solid var(--ink);border-radius:0;vertical-align:3px}
+:global(#c3 .net){stroke:var(--ink);stroke-width:3;stroke-linecap:round;fill:none;pointer-events:none}
+.notes{max-width:80ch}
+/* Trajectoires */
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.cell{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 10px 6px;border-radius:12px;background:var(--soft);text-decoration:none;color:var(--ink);border:1px solid transparent}
+.cell:hover,.cell:focus-visible{border-color:var(--ink)}
+.cell svg{height:46px;width:100%}
+.cell .ar{fill:var(--blue);fill-opacity:.15}
+.cell .li{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round}
+.cell .pt{fill:var(--blue)}
+.cell .nom{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:break-word;hyphens:auto;min-height:2.4em}
+.cell .val{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .val.hausse{color:var(--blue)}
+.cell .val.baisse{color:var(--red)}
+/* Soldes */
+.ligne-outil{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:14px 0 6px}
+.ligne-outil .seg{margin:0}
+/* Âges */
+.barres{display:grid;gap:5px;margin-top:12px}
+.br{display:grid;grid-template-columns:minmax(0,12rem) 3rem minmax(0,1fr);align-items:center;gap:8px;font-size:14px}
+.br .lab{font-weight:800;line-height:1.15}
+.br .an{color:var(--mut);font-variant-numeric:tabular-nums}
+.br .bar{display:flex;height:26px;border-radius:6px;overflow:hidden}
+.br .bar i{display:block;font-style:normal;font-size:12px;font-weight:700;color:#101418;line-height:26px;text-align:center;overflow:hidden;white-space:nowrap}
+.br:nth-child(3n+1){margin-top:14px}
+.br:nth-child(3n+1):first-child{margin-top:0}
+.hal{margin-top:6px}
+.axe{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);gap:8px;font-size:12px;color:var(--mut);position:sticky;top:0;background:var(--bg);z-index:2;padding:4px 0}
+.echelle{position:relative;height:16px;margin:0 8px}
+.echelle b{white-space:nowrap;position:absolute;transform:translateX(-50%);font-weight:600;font-variant-numeric:tabular-nums}
+.echelle b:first-child{transform:none}
+.echelle b:last-child{transform:translateX(-100%)}
+.ligne{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);gap:8px;align-items:center;min-height:24px;text-decoration:none;color:var(--ink);font-size:14px;border-radius:6px}
+.ligne:hover,.ligne:focus-visible{background:var(--soft)}
+.ligne .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.piste{position:relative;height:16px;margin:0 8px;border-bottom:1px dotted var(--line)}
+.piste i{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.piste .moy{top:0;bottom:0;height:auto;width:0;border-left:2px dashed var(--mut);transform:none;opacity:.6}
+.piste .lien{height:3px;background:var(--mut);transform:translateY(-50%);opacity:.7}
+.piste .d0{width:10px;height:10px;border-radius:50%;border:2px solid var(--blue);background:var(--bg)}
+.piste .d1{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+@media(max-width:700px){
+  .br{grid-template-columns:minmax(0,5.5rem) 2.6rem minmax(0,1fr);font-size:13px}
+  .axe,.ligne{grid-template-columns:minmax(0,7rem) minmax(0,1fr)}
+  .grille{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ligne .n{white-space:normal;line-height:1.1;font-size:12.5px;padding:2px 0}
+  .ligne{min-height:30px}
+}
+</style>
+
+<script>
+import { infobulles } from '../lib/infobulle.js';
+import { segment } from '../lib/segments.js';
+import { svgSoldes } from '../lib/histoire-graph.js';
+
+infobulles();
+
+// 1. Habitants par commune / comparaison en indice
+segment(document.querySelector('.c1-q')!, v => {
+  document.querySelectorAll<HTMLElement>('.c1').forEach(el => { el.hidden = el.dataset.q !== v; });
+});
+
+// 2. Tri des soixante trajectoires
+const pcS = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' %';
+const grille = document.getElementById('grille')!;
+const cells = [...grille.querySelectorAll<HTMLElement>('.cell')];
+const trier = (k: string) => {
+  const val = (c: HTMLElement) => +c.dataset[k]!;
+  cells.sort((a, b) => val(b) - val(a)).forEach(c => {
+    grille.append(c);
+    const v = c.querySelector<HTMLElement>('.val')!;
+    if (k === 'p23') { v.textContent = (+c.dataset.p23!).toLocaleString('fr-FR') + ' hab.'; v.className = 'val'; }
+    else { const x = +c.dataset[k]!; v.textContent = pcS(x); v.className = 'val ' + (x >= 0 ? 'hausse' : 'baisse'); }
+  });
+};
+segment(document.querySelector('.c2-q')!, trier);
+
+// 3. Naturel / migratoire pour un territoire au choix
+const SOLDES = JSON.parse(document.getElementById('soldes-data')!.textContent!);
+const c3 = document.getElementById('c3')!;
+const titre = document.getElementById('c3-titre')!;
+const petit = document.getElementById('c3-petit')!;
+const cherche = document.querySelector('.cherche[data-id="cherche-soldes"]') as HTMLElement | null;
+const btns = segment(document.querySelector('.c3-q')!, v => montrer(v));
+function montrer(k: string) {
+  const s = SOLDES[k];
+  c3.querySelector('svg')!.outerHTML = svgSoldes(s.rows, s.nom);
+  titre.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = s.nom;
+  const m = document.createElement('span'); m.className = 'mut'; m.textContent = ' · habitants gagnés ou perdus par an';
+  titre.append(b, m);
+  const pop = k && k !== 'eure';
+  petit.hidden = !pop;
+}
+cherche?.addEventListener('commune', (e: Event) => {
+  const code = (e as CustomEvent).detail as string;
+  if (code && SOLDES[code]) { btns.value = ''; document.querySelectorAll('.c3-q button').forEach(x => x.setAttribute('aria-pressed', 'false')); montrer(code); }
+  else { btns.value = ''; montrer(''); }
+});
+
+// 4. Tranche d'âge de la comparaison commune par commune
+segment(document.querySelector('.c4-q')!, v => {
+  document.querySelectorAll<HTMLElement>('.hal').forEach(el => { el.hidden = el.dataset.q !== v; });
+});
+</script>
