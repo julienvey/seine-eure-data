@@ -40,7 +40,7 @@ const kpis = [
       </nav>
       <div class="vues">
         <div data-pane="communes"><Carte only={METRIQUES_POP} calques={false} /></div>
-        {quartiers.ok && <div data-pane="iris" hidden><p class="mut" style="margin-top:0">Les grandes communes sont découpées en quartiers par l'INSEE (IRIS). Survolez une zone pour voir sa population.</p><CarteIris /></div>}
+        {quartiers.ok && <div data-pane="iris" hidden><p class="mut" style="margin-top:0">Les grandes communes sont découpées en quartiers par l'INSEE (IRIS). Survolez ou touchez une zone pour voir sa population.</p><CarteIris /></div>}
         {carreaux.ok && <div data-pane="carreaux" hidden><p class="mut" style="margin-top:0">Chaque carré de 200 m sur 200 m montre les habitants, le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p><CarteCarreaux /></div>}
       </div>
     </div>
@@ -61,7 +61,7 @@ const kpis = [
   </div></section>
   <section id="evolution"><div class="w">
     <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
-    <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez une bulle pour voir le détail.</p>
+    <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez ou touchez une bulle pour voir le détail.</p>
     <Essaim />
   <Voir>Les communes ont des objectifs de construction très inégaux pour les prochaines années : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a> et <a href={href('/urbanisme/#urbaniser')}>les terres à urbaniser</a>.</Voir>
   </div></section>

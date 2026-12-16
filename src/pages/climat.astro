@@ -144,7 +144,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
 
   <section id="flux"><div class="w">
     <h2>D'où vient l'énergie, où elle va<Source ids={['orecan']} /></h2>
-    <p class="mut">À gauche les énergies, à droite ceux qui les consomment en {Y}. L'épaisseur de chaque ruban est proportionnelle à la quantité. En mode « gaz à effet de serre », un ruban de plus apparaît : les gaz émis sans rien brûler (élevage, engrais, fuites de climatisation). Survolez un ruban pour le détail.</p>
+    <p class="mut">À gauche les énergies, à droite ceux qui les consomment en {Y}. L'épaisseur de chaque ruban est proportionnelle à la quantité. En mode « gaz à effet de serre », un ruban de plus apparaît : les gaz émis sans rien brûler (élevage, engrais, fuites de climatisation). Survolez ou touchez un ruban pour le détail.</p>
     <div class="seg fl-q" role="group" aria-label="Énergie ou émissions">{flux.map((f, i) => <button type="button" data-v={f.q} aria-pressed={String(i === 0)}>{QUOI[f.q].label}</button>)}</div>
     <div class="fl box-rel">
       {flux.map((f, i) => (
@@ -171,7 +171,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
 
   <section id="trajectoire"><div class="w">
     <h2>Vingt ans d'inventaires, et la trajectoire du plan climat<Source ids={['orecan', 'pcaet']} /></h2>
-    <p class="mut">Chaque couche est un secteur. Les points noirs marquent les objectifs du plan climat pour 2030 et 2050, calculés en appliquant ses pourcentages de baisse à l'inventaire {REF} actuel de l'ORECAN. L'ORECAN ne publie que certaines années : {ANS.join(', ')}. Survolez une année pour le détail.</p>
+    <p class="mut">Chaque couche est un secteur. Les points noirs marquent les objectifs du plan climat pour 2030 et 2050, calculés en appliquant ses pourcentages de baisse à l'inventaire {REF} actuel de l'ORECAN. L'ORECAN ne publie que certaines années : {ANS.join(', ')}. Survolez ou touchez une année pour le détail.</p>
     <div class="seg tr-q" role="group" aria-label="Émissions ou énergie">{aires.map((a, i) => <button type="button" data-v={a.q} aria-pressed={String(i === 0)}>{QUOI[a.q].label}</button>)}</div>
     <div class="tr box-rel">
       {aires.map((A, i) => (
@@ -238,7 +238,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
 
   <section id="enr"><div class="w">
     <h2>{gwh(prodTotale())} d'énergies renouvelables produites en {prodDernier}<Source ids={['orecan', 'pcaet']} /></h2>
-    <p class="mut">Électricité, chaleur et biogaz produits sur le territoire à partir de sources renouvelables, chaque année depuis {prodAnnees[0]}. Le bois fait {dec((bois / prodTotale()) * 100, 0)} % du total : le chauffage au bois des maisons et une grosse chaufferie de cogénération, dont la production varie beaucoup d'une année à l'autre. Survolez une année pour le détail.</p>
+    <p class="mut">Électricité, chaleur et biogaz produits sur le territoire à partir de sources renouvelables, chaque année depuis {prodAnnees[0]}. Le bois fait {dec((bois / prodTotale()) * 100, 0)} % du total : le chauffage au bois des maisons et une grosse chaufferie de cogénération, dont la production varie beaucoup d'une année à l'autre. Survolez ou touchez une année pour le détail.</p>
     <div class="pr box-rel">
       <svg viewBox={`0 0 ${BW} ${BH}`} role="img" aria-label={`Production d'énergies renouvelables par filière de ${prodAnnees[0]} à ${prodDernier}`}>
         {prodTicks.map(t => <g><line class="grid" x1={BL} x2={BW - BR} y1={t.y} y2={t.y} /><text class="xl" x={BL - 8} y={t.y + 4} text-anchor="end">{fmt(t.t)}</text></g>)}
@@ -274,7 +274,7 @@ const vf = (ind, v) => dec(v, ind.d) + (ind.unite === '%' ? ' %' : ' ' + ind.uni
 
   <section id="normandie"><div class="w">
     <h2>Parmi les {essaims[0].n} intercommunalités normandes en {cmp.annee}<Source ids={['orecan']} /></h2>
-    <p class="mut">Chaque point est une intercommunalité de Normandie, placée selon sa valeur par habitant. Seine-Eure est en jaune, le trait vertical marque la médiane. Survolez un point pour voir de quelle intercommunalité il s'agit.</p>
+    <p class="mut">Chaque point est une intercommunalité de Normandie, placée selon sa valeur par habitant. Seine-Eure est en jaune, le trait vertical marque la médiane. Survolez ou touchez un point pour voir de quelle intercommunalité il s'agit.</p>
     <div class="seg petit es-indic" role="group" aria-label="Indicateur">{essaims.map((e, i) => <button type="button" data-v={e.id} aria-pressed={String(i === 0)}>{e.label}</button>)}</div>
     <div class="es box-rel">
       {essaims.map((e, i) => (

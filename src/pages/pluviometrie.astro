@@ -134,7 +134,7 @@ const parStation = stations.map(s => {
 
   <section id="saisons"><div class="w">
     <h2>Quand il pleut<Source ids={['meteo']} /></h2>
-    <p class="mut">Pluie moyenne de chaque mois sur deux périodes de trente ans : {per(P0)} en gris, {per(P1)} en bleu. Le total annuel bouge peu, mais la pluie se déplace : plus d'eau en hiver, un peu moins au printemps. Survolez un mois pour les chiffres.</p>
+    <p class="mut">Pluie moyenne de chaque mois sur deux périodes de trente ans : {per(P0)} en gris, {per(P1)} en bleu. Le total annuel bouge peu, mais la pluie se déplace : plus d'eau en hiver, un peu moins au printemps. Survolez ou touchez un mois pour les chiffres.</p>
     {parStation.map((p, i) => (
       <div class="box-rel st1" data-q={p.s.nom} hidden={i !== 0}>
         <svg viewBox={`0 0 ${p.MW} ${p.MH}`} role="img" aria-label={`Pluie moyenne de chaque mois à ${p.s.nom}, deux périodes`}>

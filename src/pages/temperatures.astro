@@ -117,7 +117,7 @@ const noteLouviers = stations.find(s => s.nom === 'Louviers');
 
   <section id="rayures"><div class="w">
     <h2>Une bande par année<Source ids={['meteo']} /></h2>
-    <p class="mut">Chaque bande est une année. Bleu : plus froide que la moyenne {per(REF)} de la station, rouge : plus chaude. Les années 1970 et 1980 sont presque toutes bleues, les années 2010 et 2020 presque toutes rouges. Survolez une bande pour l'année.</p>
+    <p class="mut">Chaque bande est une année. Bleu : plus froide que la moyenne {per(REF)} de la station, rouge : plus chaude. Les années 1970 et 1980 sont presque toutes bleues, les années 2010 et 2020 presque toutes rouges. Survolez ou touchez une bande pour l'année.</p>
     {rayures.map(r => (
       <figure class="ra box-rel">
         <figcaption class="sm"><b>{r.s.nom}</b> <span class="mut">· mesures de {r.a0} à {AN_MAX} · moyenne {per(REF)} : {deg(r.ref)}</span></figcaption>
