@@ -53,3 +53,30 @@ export const EMIS = [
 export const EMIS_ANS = Object.keys(raw.emissions.annees).map(Number);
 export const emis = (id, an) => raw.emissions.annees[an][EMIS.find(e => e.id === id).i] / 1000; // tonnes
 export const emisEvo = id => (emis(id, EMIS_ANS.at(-1)) / emis(id, EMIS_ANS[0]) - 1) * 100;
+
+// Mesures journalières des stations (12 derniers mois, moyennes sur 24 h) : src/data/air-jours.json.
+import jr from '../data/air-jours.json';
+export const JOURS = jr;
+export const J0 = new Date(jr.debut + 'T12:00:00Z');
+export const jourDate = i => new Date(J0.getTime() + i * 86400000);
+export const NB_JOURS = jr.stations.EVT.NO2.length;
+// Seuils en moyenne journalière : seuils[2] = recommandation de l'OMS 2021 sur 24 h (même sens qu'ailleurs : au-dessus = pire).
+export const JPOLL = [
+  { id: 'PM2.5', label: 'Particules fines PM2,5', court: 'PM2,5', oms: 15, seuils: [5, 10, 15, 25, 35], regle: 'recommandation de l’OMS : 15 µg/m³ en moyenne sur 24 h, à ne pas dépasser plus de 3 à 4 jours par an' },
+  { id: 'PM10', label: 'Particules PM10', court: 'PM10', oms: 45, seuils: [15, 30, 45, 50, 70], regle: 'recommandation de l’OMS : 45 µg/m³ sur 24 h (3 à 4 jours par an au plus) ; limite européenne : 50 µg/m³, au plus 35 jours par an' },
+  { id: 'NO2', label: 'Dioxyde d’azote', court: 'NO2', oms: 25, seuils: [10, 20, 25, 40, 60], regle: 'recommandation de l’OMS : 25 µg/m³ sur 24 h (3 à 4 jours par an au plus)' },
+  { id: 'O3', label: 'Ozone', court: 'Ozone', oms: 100, seuils: [40, 60, 100, 120, 150], regle: 'recommandation de l’OMS : 100 µg/m³ en moyenne sur 8 h en saison chaude ; la moyenne sur 24 h est toujours plus basse que le pic de 8 h, le compte est donc un minimum' },
+];
+export const COUL_J = ['#f6efc8', '#f4dc8e', '#f2bf62', '#dc6f3f', '#bd4547', '#5c1a4e'];
+export const classeJ = (p, v) => p.seuils.filter(s => v > s).length;
+export const serie = (st, p) => jr.stations[st]?.[p] ?? null;
+export const nbJoursAuDessus = (st, p, seuil) => serie(st, p).filter(v => v != null && v > seuil).length;
+export const nbJoursMesures = (st, p) => serie(st, p).filter(v => v != null).length;
+export const maxJour = (st, p) => { const s = serie(st, p); let k = 0; s.forEach((v, i) => { if (v != null && v > s[k]) k = i; }); return { v: s[k], i: k }; };
+export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+// Moyenne par mois calendaire (décembre = fin 2025 et début 2026).
+export const moyMois = (st, p) => {
+  const s = serie(st, p), acc = Array.from({ length: 12 }, () => [0, 0]);
+  s.forEach((v, i) => { if (v != null) { const m = jourDate(i).getUTCMonth(); acc[m][0] += v; acc[m][1]++; } });
+  return acc.map(([t, n]) => (n ? t / n : null));
+};
