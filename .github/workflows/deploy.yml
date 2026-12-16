@@ -79,6 +79,10 @@ jobs:
         id: inondation
         continue-on-error: true
         run: python scripts/fetch-inondation.py
+      - name: Récupérer les écoles, collèges et lycées (Éducation nationale)
+        id: ecoles
+        continue-on-error: true
+        run: python scripts/fetch-ecoles.py
       # Les sources lourdes ou annuelles ne sont relevées que le premier lundi du mois (ou à la demande), pas à chaque push.
       - name: Choisir le rythme
         id: rythme
@@ -111,6 +115,7 @@ jobs:
           STEP_INONDATION_ZONES: ${{ steps.inondation_zones.outcome }}
           STEP_URBANISME_ZONES: ${{ steps.urbanisme_zones.outcome }}
           STEP_INONDATION: ${{ steps.inondation.outcome }}
+          STEP_ECOLES: ${{ steps.ecoles.outcome }}
           STEP_EQUIPEMENTS: ${{ steps.equipements.outcome }}
           STEP_ENTREPRISES: ${{ steps.entreprises.outcome }}
       - name: Enregistrer les données mises à jour dans le dépôt

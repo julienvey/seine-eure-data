@@ -1,0 +1,405 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import Voir from '../components/Voir.astro';
+import { fmt, dec, communes, data, path, project, W, H, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import { CLASSES, classe, minutes, km, bilan, distance, plusProche } from '../lib/equipements.js';
+import { releve, genere, AE, AS, A_BASE, A_BASE_S, NIVEAUX, NV, serie, evolution, ouverts, total, nbOuvertes, classesTotal, eureClasses, pic, lignes, sansEcole, sansEcoleOuverte, effectif, classes as nbClasses } from '../lib/ecoles.js';
+
+const pl = (n, s, p = s + 's') => (n > 1 ? p : s);
+const sg = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '') + dec(Math.abs(v), 0);
+const sgp = v => sg(v) + ' %';
+const iE = AE.indexOf(A_BASE), nE = AE.length - 1;
+const ecoles = serie('ecoles'), colleges = serie('colleges'), lycees = serie('lycees');
+const tE = ecoles.agglo, perte = tE[nE] - pic.eleves;
+const evoAgglo = evolution(tE, iE), evoReste = evolution(ecoles.reste, iE);
+const ecolesOuvertes = ouverts('ecoles'), colOuverts = ouverts('colleges'), lyOuverts = ouverts('lycees');
+const nbCommunesEcole = new Set(ecolesOuvertes.map(e => e.c)).size;
+const kpis = [
+  [fmt(tE[nE]), `écoliers dans les ${ecolesOuvertes.length} écoles maternelles, élémentaires et primaires, à la rentrée ${releve} : ${sgp(((tE[nE] / pic.eleves) - 1) * 100)} depuis le sommet de ${pic.annee}`, 'hl'],
+  [fmt(colleges.agglo.at(-1)), `collégiens dans ${colOuverts.length} collèges (${sgp(evolution(colleges.agglo))} depuis ${A_BASE_S})`],
+  [fmt(lycees.agglo.at(-1)), `lycéens dans ${lyOuverts.length} lycées (${sgp(evolution(lycees.agglo))} depuis ${A_BASE_S})`],
+  [`${sansEcoleOuverte.length} communes`, `n'ont aucune école ouverte sur leur territoire (${fmt(sansEcoleOuverte.reduce((s, l) => s + l.pop, 0))} habitants)`],
+];
+
+// ---------- 1. Évolution des effectifs ----------
+const graphes = {
+  niveaux: Object.fromEntries([ecoles, colleges, lycees].map(s => [s.id, { label: s.label, annees: s.annees, agglo: s.agglo, reste: s.reste, couleur: s.couleur }])),
+};
+
+// ---------- 2. Communes ----------
+const avecEcole = lignes.filter(l => l.ecoles.length);
+const ORDRES = {
+  eleves: [...avecEcole].sort((a, b) => b.e1 - a.e1 || a.nom.localeCompare(b.nom, 'fr')),
+  baisse: [...avecEcole].sort((a, b) => a.d - b.d),
+  hausse: [...avecEcole].sort((a, b) => b.d - a.d),
+  pc: [...avecEcole].sort((a, b) => (a.pc ?? 0) - (b.pc ?? 0)),
+  nom: [...avecEcole].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+};
+const rangs = Object.fromEntries(Object.entries(ORDRES).map(([k, v]) => [k, Object.fromEntries(v.map((l, i) => [l.code, i]))]));
+const TRI = [{ id: 'eleves', label: 'Plus d\'élèves' }, { id: 'baisse', label: 'Plus forte baisse' }, { id: 'hausse', label: 'Plus forte hausse' }, { id: 'pc', label: 'Baisse en %' }, { id: 'nom', label: 'A à Z' }];
+const SW = 150, SH = 30;
+const spark = l => {
+  const pts = l.ser.map((v, i) => [(i / (AE.length - 1)) * (SW - 6) + 3, SH - 4 - (v / (l.max || 1)) * (SH - 8)]);
+  return { d: 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join('L'), x: pts.at(-1)[0], y: pts.at(-1)[1] };
+};
+const maxAbs = Math.max(...avecEcole.map(l => Math.abs(l.d)));
+const ligTip = l => {
+  const es = l.ecoles;
+  return `<b>${l.nom}</b> · ${fmt(l.pop)} habitants<br>${l.ouvertes.length} ${pl(l.ouvertes.length, 'école ouverte', 'écoles ouvertes')}${es.length > l.ouvertes.length ? `, ${es.length - l.ouvertes.length} fermée${es.length - l.ouvertes.length > 1 ? 's' : ''} depuis 2009` : ''}<br>`
+    + `${sw('#2f6fbd')}${A_BASE} : ${fmt(l.e0)} élèves, ${releve} : ${fmt(l.e1)} (${l.e0 ? sgp(l.pc) : '–'})<br>` + `Pic : ${fmt(l.max)} élèves en ${AE[l.ser.indexOf(l.max)]}`;
+};
+
+// ---------- 3. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const cm = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo) }));
+const nomsEtab = e => e.nom.replace(/^Ecole /i, 'École ').replace(/^Lycee /i, 'Lycée ');
+const points = NIVEAUX.flatMap(n => n.liste.filter(e => e.ouvert && e.lat != null).map(e => {
+  const [x, y] = project(e.lon, e.lat);
+  const an = n.id === 'ecoles' ? A_BASE : A_BASE_S;
+  const e1 = effectif(e, n.annees.at(-1)), e0 = e.h[an] != null ? effectif(e, an) : null;
+  const cl = n.id === 'ecoles' ? nbClasses(e, n.annees.at(-1)) : 0;
+  const commune = communes.find(c => c.code === e.c);
+  const tip = `<b>${nomsEtab(e)}</b>${e.prive ? ' (privé)' : ''}<br>${commune.nom} · ${n.label.replace(/s$/, '').toLowerCase()}${e.type && e.type !== 'primaire' ? ' ' + e.type : e.type ? ' primaire' : ''}<br>`
+    + `${sw(n.couleur)}${fmt(e1)} élèves en ${n.annees.at(-1)}${cl ? ` dans ${cl} classes (${dec(e1 / cl, 1)} par classe)` : ''}`
+    + (e0 != null ? `<br>${an} : ${fmt(e0)} élèves (${e0 ? sgp((e1 / e0 - 1) * 100) : '–'})` : '') + (e.rep ? `<br>Éducation prioritaire (${e.rep === 2 ? 'REP+' : 'REP'})` : '');
+  return { id: e.id, niv: n.id, x, y, n: e1, tip, r: n.id === 'ecoles' ? 4 + Math.sqrt(e1) * .28 : n.id === 'colleges' ? 11 : 13, couleur: n.couleur };
+}));
+const parCode = Object.fromEntries(communes.map(c => [c.code, c]));
+const textes = {};
+const nbEtab = l => l.ouvertes.length + l.colleges.length + l.lycees.length;
+const etabTip = l => `<b>${l.nom}</b> · ${fmt(l.pop)} habitants<br>` + (nbEtab(l)
+  ? [l.ouvertes.length && `${l.ouvertes.length} ${pl(l.ouvertes.length, 'école')} (${fmt(l.e1)} élèves)`, l.colleges.length && `${l.colleges.length} ${pl(l.colleges.length, 'collège')}`, l.lycees.length && `${l.lycees.length} ${pl(l.lycees.length, 'lycée')}`].filter(Boolean).join(', ')
+  : 'Aucun établissement sur place');
+const grands = [...points].sort((a, b) => b.n - a.n).slice(0, 5);
+const nomPoint = Object.fromEntries(NIVEAUX.flatMap(n => n.liste.map(e => [e.id, e])));
+const mode = id => {
+  const b = bilan(id);
+  const cible = { college: 'collège', lycee: 'lycée' }[id];
+  const liste = communes.map(c => { const d = distance(c.code, id), p = plusProche(c.code, id); return { code: c.code, nom: c.nom, pop: c.population, d, ou: p?.nom ?? '', km: p?.km ?? null }; });
+  const loin = liste.filter(x => x.d !== 0).sort((a, b) => (b.d ?? 99) - (a.d ?? 99));
+  return {
+    titre: id === 'college' ? 'Temps de trajet jusqu\'au collège' : 'Temps de trajet jusqu\'au lycée',
+    texte: `<b>${id === 'college' ? colOuverts.length : lyOuverts.length}</b> ${pl(id === 'college' ? colOuverts.length : lyOuverts.length, cible, cible + 's')} dans <b>${b.avec}</b> communes. <b>${b.sans}</b> communes n'en ont pas (${fmt(b.popSans)} habitants) ; <b>${fmt(b.pop10)}</b> habitants sont à plus de 10 minutes en voiture du plus proche${b.pop15 ? ` et <b>${fmt(b.pop15)}</b> à plus de 15 minutes` : ''}.`,
+    liste: 'Les communes les plus éloignées',
+    items: loin.slice(0, 6).map(x => [x.code, x.nom, x.d == null ? '> 30 min' : minutes(x.d)]),
+    classes: Object.fromEntries(liste.map(x => [x.code, classe(x.d)])),
+    tips: Object.fromEntries(liste.map(x => [x.code, `<b>${x.nom}</b> · ${fmt(x.pop)} habitants<br>` + (x.d === 0 ? `${sw(CLASSES[0].couleur)}${cible[0].toUpperCase() + cible.slice(1)} sur place` : `${sw(CLASSES[classe(x.d)].couleur)}${cible[0].toUpperCase() + cible.slice(1)} à ${x.d == null ? 'plus de 30 min' : minutes(x.d)} en voiture${x.km != null ? ' (' + km(x.km) + ' km)' : ''}${x.ou ? ', à ' + x.ou : ''}`)])),
+  };
+};
+const carte = {
+  etab: {
+    titre: 'Les établissements de l\'agglo',
+    texte: `<b>${ecolesOuvertes.length}</b> écoles ouvertes dans <b>${nbCommunesEcole}</b> communes, <b>${colOuverts.length}</b> collèges et <b>${lyOuverts.length}</b> lycées. Les ${sansEcoleOuverte.length} communes en gris n'ont pas d'école ouverte : leurs enfants sont scolarisés dans une commune voisine, souvent dans un regroupement pédagogique.`,
+    liste: 'Les plus grands établissements',
+    items: grands.map(p => { const e = nomPoint[p.id]; return [e.c, nomsEtab(e), fmt(p.n) + ' élèves']; }),
+    classes: Object.fromEntries(lignes.map(l => [l.code, l.ouvertes.length ? 1 : 0])),
+    tips: Object.fromEntries(lignes.map(l => [l.code, etabTip(l)])),
+  },
+  college: mode('college'),
+  lycee: mode('lycee'),
+};
+const MODES = [{ id: 'etab', label: 'Tous les établissements' }, { id: 'college', label: 'Temps jusqu\'au collège' }, { id: 'lycee', label: 'Temps jusqu\'au lycée' }];
+
+// ---------- 4. Classes et fermetures ----------
+const elClasse = AE.map(y => total('ecoles', y) / classesTotal(y));
+const elClasseEure = AE.map(y => ecoles.agglo[AE.indexOf(y)] + ecoles.reste[AE.indexOf(y)]).map((t, i) => t / eureClasses[AE[i]]);
+const ouvertesParAn = AE.map(y => nbOuvertes(y));
+const taille = { annees: AE, classe: elClasse, classeEure: elClasseEure, ouvertes: ouvertesParAn };
+const classeMin = Math.min(...elClasse), classeMax = Math.max(...elClasse);
+const nbFerm = lignes.reduce((s, l) => s + l.ecoles.filter(e => !e.ouvert).length, 0);
+const nbFermMat = lignes.reduce((s, l) => s + l.ecoles.filter(e => !e.ouvert && e.type === 'maternelle').length, 0);
+---
+<Base title="Écoles · Seine-Eure en données" description={`Écoles, collèges et lycées de l'agglomération Seine-Eure : nombre d'élèves depuis ${AE[0]}, commune par commune, établissements sur la carte et temps de trajet jusqu'au collège et au lycée.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{fmt(Math.abs(perte))} écoliers de moins qu'en {pic.annee} : les écoles de l'agglo se vident</h1>
+    <p class="mut">Effectifs de chaque école depuis la rentrée {AE[0]}, de chaque collège et lycée depuis {AS[0]}. Où les classes se vident, où elles se remplissent, et combien de minutes de voiture il faut pour aller au collège ou au lycée quand la commune n'en a pas.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="evolution"><div class="w">
+    <h2>Combien d'élèves en plus, ou en moins ?<Source ids={['ecoles']} /></h2>
+    <p class="mut">Nombre d'élèves de l'agglo, ramené à 100 la première année, face au reste de l'Eure. Dans les écoles, l'agglo perd {dec(Math.abs(evoAgglo), 0)} % de ses élèves entre {A_BASE} et {releve}, contre {dec(Math.abs(evoReste), 0)} % dans le reste du département. Depuis {A_BASE_S}, le collège {Math.round(evolution(colleges.agglo)) === 0 ? 'reste stable' : `évolue de ${sgp(evolution(colleges.agglo))}`} et le lycée {Math.round(evolution(lycees.agglo)) === 0 ? 'reste stable' : `de ${sgp(evolution(lycees.agglo))}`} : la baisse démographique atteint les écoles en premier, les collèges et lycées la verront venir ensuite si elle se poursuit. Survolez ou touchez le graphique pour lire une année.</p>
+    <div class="seg petit ev-niv" role="group" aria-label="Niveau d'enseignement">{NIVEAUX.map((n, i) => <button type="button" data-v={n.id} aria-pressed={String(i === 0)}>{n.label}</button>)}</div>
+    <div class="gx box-rel ev-box" data-tip-aucun>
+      <svg class="ev-svg" role="img" aria-label="Évolution du nombre d'élèves, agglo et reste de l'Eure"></svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg ev-leg"><li><i style="background:#1757ac"></i>Agglo Seine-Eure</li><li><i style="background:#8b96a3"></i>Reste de l'Eure</li></ul>
+    <p class="ev-texte"></p>
+    <script type="application/json" id="ev-data" set:html={JSON.stringify(graphes)}></script>
+  </div></section>
+
+  <section id="communes"><div class="w">
+    <h2>Commune par commune<Source ids={['ecoles']} /></h2>
+    <p class="mut">Les {avecEcole.length} communes qui ont, ou ont eu, une école depuis {AE[0]}. La courbe montre les élèves scolarisés dans les écoles de la commune d'une rentrée à l'autre (la hauteur est propre à chaque commune) ; la variation compare {A_BASE} à {releve}. Une baisse peut aussi venir d'un regroupement : quand deux communes mettent leurs élèves ensemble dans une seule école, les enfants changent de commune sans disparaître. Les {sansEcole.length} communes qui n'ont jamais eu d'école sur la période ne figurent pas ici.</p>
+    <div class="seg petit co-tri" role="group" aria-label="Ordre des communes">{TRI.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
+    <div class="co box-rel">
+      <div class="co-ligne co-tete" aria-hidden="true"><span class="n">Commune</span><span class="sp">{AE[0]} → {releve}</span><span class="e">{releve}</span><span class="v">depuis {A_BASE}</span></div>
+      {avecEcole.map(l => { const s = spark(l); return (
+        <div class="co-ligne" data-cible={l.code} data-tip={ligTip(l)} style={`order:${rangs.eleves[l.code]}`} data-ordres={JSON.stringify(Object.fromEntries(Object.keys(rangs).map(k => [k, rangs[k][l.code]])))}>
+          <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
+          <svg class="sp" viewBox={`0 0 ${SW} ${SH}`} aria-hidden="true"><path d={s.d}></path><circle cx={s.x} cy={s.y} r="2.6"></circle></svg>
+          <span class="e">{l.e1 ? fmt(l.e1) : '–'}</span>
+          <span class={`v ${l.d < 0 ? 'neg' : l.d > 0 ? 'pos' : ''}`}>{l.e0 || l.e1 ? sg(l.d) : '–'}{l.e0 ? <small> ({sgp(l.pc)})</small> : null}</span>
+        </div>
+      ); })}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Communes sans école depuis {AE[0]} : {sansEcole.map(l => l.nom).join(', ')}.</p>
+  </div></section>
+
+  <section id="carte"><div class="w">
+    <h2>Où sont les établissements, et à combien de minutes ?<Source ids={['ecoles', 'bpe', 'geo']} /></h2>
+    <p class="mut">Chaque point est une école (taille selon les élèves), un collège ou un lycée. Les deux autres vues colorent chaque commune selon le temps de trajet en voiture, depuis la mairie, jusqu'au collège ou au lycée le plus proche, dans l'agglo ou dans une commune voisine.</p>
+    <div class="seg petit ca-mode" role="group" aria-label="Vue de la carte">{MODES.map((m, i) => <button type="button" data-v={m.id} aria-pressed={String(i === 0)}>{m.label}</button>)}</div>
+    <div class="cartes">
+      <div class="ca box-rel" data-w={W} data-h={H}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des écoles, collèges et lycées">
+          <g class="fond">{fond.map(d => <path d={d} />)}</g>
+          <g class="cm-g">{cm.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-code={c.code} data-cible={c.code} d={c.d} /></a>)}</g>
+          <g class="pts">{[...points].sort((a, b) => b.r - a.r).map(p => <circle class={`pt ${p.niv}`} cx={p.x} cy={p.y} data-r={p.r} style={`--r:${p.r}px;--c:${p.couleur}`} data-tip={p.tip} />)}</g>
+        </svg>
+        <div class="zoom" role="group" aria-label="Zoom de la carte">
+          <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+          <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+          <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+        </div>
+        <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+      <aside class="bil" aria-live="polite">
+        <h3 class="bil-titre"></h3>
+        <p class="bil-texte"></p>
+        <p class="sm mut bil-sous" style="margin:14px 0 4px"></p>
+        <ol class="bil-loin"></ol>
+      </aside>
+    </div>
+    <ul class="leg leg-etab">{NIVEAUX.map(n => <li><i class="rond" style={`background:${n.couleur}`}></i>{n.id === 'ecoles' ? 'École' : n.un[0].toUpperCase() + n.un.slice(1)}</li>)}<li><i style="background:#dbe8f7"></i>Commune avec école</li><li><i style="background:#d5d8dc"></i>Commune sans école</li></ul>
+    <ul class="leg leg-acces" hidden>{CLASSES.map(c => <li><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <script type="application/json" id="ca-data" set:html={JSON.stringify({ classes: CLASSES.map(c => c.couleur), carte })}></script>
+    <Voir>Les autres services du quotidien (médecin, pharmacie, crèche...) sont sur la page <a href={href('/equipements/')}>Équipements</a>.</Voir>
+  </div></section>
+
+  <section id="classes"><div class="w">
+    <h2>Des classes plus petites, des écoles plus rares<Source ids={['ecoles']} /></h2>
+    <p class="mut">Quand les effectifs baissent plus vite que le nombre de classes, les classes se desserrent : de {dec(classeMax, 1)} élèves en moyenne en {AE[elClasse.indexOf(classeMax)]} à {dec(elClasse.at(-1), 1)} en {releve}. Dans le même temps, {nbFerm} écoles de l'agglo ont fermé depuis {AE[0]}, dont {nbFermMat} maternelles, le plus souvent absorbées par une école primaire voisine.</p>
+    <div class="seg petit cl-mode" role="group" aria-label="Mesure">
+      <button type="button" data-v="classe" aria-pressed="true">Élèves par classe</button>
+      <button type="button" data-v="ouvertes" aria-pressed="false">Écoles ouvertes</button>
+    </div>
+    <div class="gx box-rel cl-box">
+      <svg class="cl-svg" role="img" aria-label="Élèves par classe et nombre d'écoles ouvertes"></svg>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg cl-leg"></ul>
+    <script type="application/json" id="cl-data" set:html={JSON.stringify(taille)}></script>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>Les effectifs viennent des fichiers du ministère de l'Éducation nationale publiés sur data.education.gouv.fr (et référencés sur data.gouv.fr) : « Effectifs d'élèves par école » (depuis la rentrée {AE[0]}, écoles publiques et privées sous contrat), « Effectifs d'élèves en collège », « en lycée d'enseignement général et technologique » et « en lycée professionnel » (depuis la rentrée {AS[0]}). Les lycées polyvalents apparaissent dans les deux fichiers de lycées : leurs élèves sont additionnés. Fichiers relevés le {genere}.</li>
+      <li>Le fichier des écoles indique pour chaque école un code de commune qui est en réalité un code postal : ce site rattache chaque école à sa commune grâce à l'Annuaire de l'éducation (numéro UAI). Les écoles fermées, absentes de l'annuaire, sont rattachées par le nom de leur commune. Elles gardent leur historique : les totaux d'une année comptent toutes les écoles ouvertes cette année-là.</li>
+      <li>Les effectifs des écoles sont ceux de la rentrée, y compris les classes spécialisées (ULIS) ; ceux des collèges comptent les sections adaptées (SEGPA). Ils ne disent rien des places disponibles : un établissement plein et un établissement à moitié vide comptent pareil.</li>
+      <li>Le « reste de l'Eure » est le département entier moins les {communes.length} communes de l'agglo, avec les mêmes fichiers. Les temps de trajet viennent de la page <a href={href('/equipements/')}>Équipements</a> : voiture, depuis la mairie, jusqu'à l'équipement le plus proche selon la base permanente des équipements de l'INSEE, sans embouteillages. Le collège ou le lycée où un enfant est réellement affecté dépend de la carte scolaire, qui n'est pas publiée ici.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.seg{margin:14px 0 8px}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px}
+.leg[hidden]{display:none}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.leg i.rond{border-radius:50%}
+.n{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.n:hover{text-decoration:underline}
+/* Graphiques en courbes */
+.gx{max-width:900px;margin-top:6px}
+.gx svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.ev-texte{margin:10px 0 0;font-size:16px;max-width:900px}
+:global(.gx .axe){stroke:var(--line);stroke-width:1}
+:global(.gx .zero){stroke:var(--mut);stroke-width:1.2;stroke-dasharray:4 4}
+:global(.gx .gr-t){font:600 12px Manrope,sans-serif;fill:var(--mut)}
+:global(.gx .gr-v){stroke:var(--ink);stroke-width:1;opacity:0}
+:global(.gx .li){fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+:global(.gx .pt-fin){stroke:var(--bg);stroke-width:2}
+:global(.gx .lab){font:700 13px Manrope,sans-serif}
+:global(.gx .bar){opacity:.9}
+:global(.gx .bar.sel){opacity:1;stroke:var(--ink);stroke-width:1.5}
+:global(.gx .cap){fill:transparent}
+/* Communes */
+.co{display:flex;flex-direction:column;max-width:760px;margin-top:10px}
+.co-ligne{display:grid;grid-template-columns:minmax(0,11em) 150px 4.4em minmax(0,8.5em);gap:12px;align-items:center;padding:2px 6px;border-radius:8px}
+.co-ligne:not(.co-tete):hover{background:var(--soft)}
+.co-tete{order:-1;font-size:13px;color:var(--mut);font-weight:600}
+.co-tete .e,.co-tete .v{text-align:right}
+.co .sp{width:150px;height:30px;display:block}
+.co .sp path{fill:none;stroke:#2f6fbd;stroke-width:2;stroke-linejoin:round}
+.co .sp circle{fill:#2f6fbd}
+.co .e{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.co .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.co .v small{font-weight:500;color:var(--mut)}
+.co .v.neg{color:#b13a28}.co .v.pos{color:#1757ac}
+/* Carte */
+.cartes{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:24px;align-items:start;margin-top:8px}
+@media(max-width:900px){.cartes{grid-template-columns:minmax(0,1fr)}}
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(420px,70vh,760px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{fill:#d5d8dc;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.cm-g .cm:hover,.cm-g .cm.survol{stroke:#1f6fe5;stroke-width:3px}
+.pts .pt{fill:var(--c);stroke:var(--bg);stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer;r:calc(var(--r) * pow(var(--z, 1), -.55))}
+.pts .pt.colleges,.pts .pt.lycees{stroke:var(--ink);stroke-width:2px}
+.pts .pt:hover{stroke:var(--ink);stroke-width:3px}
+.ca.m-college .pt.ecoles,.ca.m-college .pt.lycees,.ca.m-lycee .pt.ecoles,.ca.m-lycee .pt.colleges{display:none}
+.ca.m-college .pt,.ca.m-lycee .pt{fill:var(--ink);stroke:var(--bg)}
+.bil{border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.bil-titre{margin:0 0 6px;font-size:22px;font-weight:800}
+.bil-texte{margin:0;font-size:16px}
+.bil-loin{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bil-loin :global(li){display:flex;justify-content:space-between;gap:10px;font-size:15px;border-bottom:1px solid var(--line);padding:3px 0}
+.bil-loin :global(a){color:var(--ink);font-weight:600;text-decoration:none}
+.bil-loin :global(a:hover){text-decoration:underline}
+.bil-loin :global(b){font-variant-numeric:tabular-nums;white-space:nowrap}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.co-ligne{grid-template-columns:minmax(0,1fr) 64px 3.2em 3.8em;gap:8px}.co .sp{width:64px}.co .v small{display:none}.co .n{white-space:normal;font-size:15px}.co-tete .sp{font-size:0}}
+@media(prefers-reduced-motion:reduce){.cm-g .cm{transition:none}}
+</style>
+
+<script>
+import { infobulles } from '../lib/infobulle.js';
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const dec = (n, d = 1) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const NS = 'http://www.w3.org/2000/svg';
+const el = (nom, at = {}, parent) => { const e = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); parent?.append(e); return e; };
+
+// Graphique en courbes (ou barres) avec lecture au survol. series : [{ label, couleur, v: [...] }], annees : [...]
+function courbes(svg, tip, { annees, series, base100 = false, zero = false, barres = false, fmtV = v => fmt(v), pas = 2 }) {
+  const etroit = innerWidth < 700, Wd = etroit ? 480 : 800, Hd = etroit ? 360 : 340, m = { g: 40, d: barres ? 12 : etroit ? 112 : 150, h: 16, b: 30 };
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${Hd}`); svg.replaceChildren();
+  const toutes = series.flatMap(s => s.v);
+  let lo = zero || barres ? 0 : Math.min(...toutes), hi = Math.max(...toutes);
+  if (!zero && !barres) { const e = (hi - lo) * .12 || 1; lo -= e; hi += e; } else hi *= 1.06;
+  const nice = (hi - lo) / 5, p = 10 ** Math.floor(Math.log10(nice)), st = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= nice);
+  const t0 = Math.ceil(lo / st) * st, ticks = []; for (let t = t0; t <= hi; t += st) ticks.push(t);
+  const X = i => m.g + (annees.length > 1 ? (i / (annees.length - 1)) * (Wd - m.g - m.d) : 0);
+  const xb = barres ? i => m.g + ((i + .5) / annees.length) * (Wd - m.g - m.d) : X;
+  const Y = v => Hd - m.b - ((v - lo) / (hi - lo)) * (Hd - m.b - m.h);
+  for (const t of ticks) { el('line', { class: base100 && Math.abs(t - 100) < 1e-6 ? 'zero' : 'axe', x1: m.g, x2: Wd - m.d + (barres ? 0 : 10), y1: Y(t), y2: Y(t) }, svg); const tx = el('text', { class: 'gr-t', x: m.g - 8, y: Y(t) + 4, 'text-anchor': 'end' }, svg); tx.textContent = dec(t, st < 1 ? 1 : 0); }
+  annees.forEach((a, i) => { if (i % (etroit ? pas * 2 : pas) === 0 || i === annees.length - 1) { const tx = el('text', { class: 'gr-t', x: xb(i), y: Hd - 8, 'text-anchor': 'middle' }, svg); tx.textContent = a; } });
+  const bw = barres ? ((Wd - m.g - m.d) / annees.length) * .7 : 0;
+  const bars = [];
+  if (barres) series.forEach(s => s.v.forEach((v, i) => bars.push(el('rect', { class: 'bar', x: xb(i) - bw / 2, y: Y(v), width: bw, height: Y(lo) - Y(v), fill: s.couleur, rx: 2 }, svg))));
+  else {
+    for (const s of series) {
+      el('path', { class: 'li', d: 'M' + s.v.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('L'), stroke: s.couleur }, svg);
+      const i = s.v.length - 1; el('circle', { class: 'pt-fin', cx: X(i), cy: Y(s.v[i]), r: 5, fill: s.couleur }, svg);
+    }
+    // Étiquettes de fin, écartées si elles se touchent
+    const fins = series.map(s => ({ s, y: Y(s.v.at(-1)) })).sort((a, b) => a.y - b.y);
+    for (let k = 1; k < fins.length; k++) if (fins[k].y - fins[k - 1].y < 16) fins[k].y = fins[k - 1].y + 16;
+    for (const f of fins) { const tx = el('text', { class: 'lab', x: X(f.s.v.length - 1) + 12, y: f.y + 4, fill: f.s.couleur }, svg); tx.textContent = (etroit && f.s.court ? f.s.court : f.s.label) + ' ' + fmtV(f.s.v.at(-1)); }
+  }
+  const rule = el('line', { class: 'gr-v', y1: m.h, y2: Hd - m.b }, svg);
+  const cap = el('rect', { class: 'cap', x: m.g - 10, y: 0, width: Wd - m.g - m.d + 20 + (barres ? 0 : 10), height: Hd }, svg);
+  const box = svg.parentElement;
+  const lire = e => {
+    const r = svg.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * Wd;
+    let i = Math.round(((x - m.g) / (Wd - m.g - m.d)) * (barres ? annees.length : annees.length - 1) - (barres ? .5 : 0));
+    i = Math.max(0, Math.min(annees.length - 1, i));
+    rule.setAttribute('x1', xb(i)); rule.setAttribute('x2', xb(i)); rule.style.opacity = barres ? 0 : .35;
+    bars.forEach((b, k) => b.classList.toggle('sel', k === i));
+    tip.innerHTML = `<b>Rentrée ${annees[i]}</b><br>` + series.map(s => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s.couleur};margin-right:6px"></i>${s.label} : ${s.bulle ? s.bulle(i) : fmtV(s.v[i])}`).join('<br>');
+    tip.style.opacity = '1'; tip.style.left = '0px';
+    const b = box.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(b.width - w, (r.left - b.left) + (xb(i) / Wd) * r.width + 14)) + 'px';
+    tip.style.top = Math.max(0, (e.clientY - b.top) - tip.offsetHeight - 12) + 'px';
+  };
+  const fin = () => { rule.style.opacity = 0; tip.style.opacity = '0'; bars.forEach(b => b.classList.remove('sel')); };
+  cap.addEventListener('pointermove', lire); cap.addEventListener('pointerdown', lire); cap.addEventListener('pointerleave', fin);
+}
+
+// 1. Évolution des effectifs
+const EV = JSON.parse(document.getElementById('ev-data').textContent).niveaux;
+const evBox = document.querySelector('.ev-box'), evTip = evBox.querySelector('.tip'), evSvg = evBox.querySelector('svg');
+function evolution(id) {
+  const n = EV[id], idx = a => a.map(v => (v / a[0]) * 100);
+  const ia = idx(n.agglo), ir = idx(n.reste);
+  courbes(evSvg, evTip, {
+    annees: n.annees, base100: true, pas: n.annees.length > 8 ? 2 : 1, fmtV: v => dec(v, 0),
+    series: [
+      { label: 'Agglo', couleur: '#1757ac', v: ia, bulle: i => `${fmt(n.agglo[i])} élèves (indice ${dec(ia[i], 0)})` },
+      { label: 'Reste de l\'Eure', court: 'Reste Eure', couleur: '#8b96a3', v: ir, bulle: i => `${fmt(n.reste[i])} élèves (indice ${dec(ir[i], 0)})` },
+    ],
+  });
+  const ea = (n.agglo.at(-1) / n.agglo[0] - 1) * 100, er = (n.reste.at(-1) / n.reste[0] - 1) * 100;
+  const sg = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '') + dec(Math.abs(v), 0) + ' %';
+  document.querySelector('.ev-texte').innerHTML = `${n.label}, rentrées ${n.annees[0]} à ${n.annees.at(-1)} : l'agglo passe de <b>${fmt(n.agglo[0])}</b> à <b>${fmt(n.agglo.at(-1))}</b> élèves (<b>${sg(ea)}</b>), le reste de l'Eure de ${fmt(n.reste[0])} à ${fmt(n.reste.at(-1))} (${sg(er)}).`;
+}
+const evSeg = segment(document.querySelector('.ev-niv'), evolution);
+evolution('ecoles');
+
+// 4. Classes et écoles ouvertes
+const CL = JSON.parse(document.getElementById('cl-data').textContent);
+const clBox = document.querySelector('.cl-box'), clTip = clBox.querySelector('.tip'), clSvg = clBox.querySelector('svg'), clLeg = document.querySelector('.cl-leg');
+function classes(mode) {
+  if (mode === 'classe') {
+    courbes(clSvg, clTip, { annees: CL.annees, fmtV: v => dec(v, 1), series: [
+      { label: 'Agglo', couleur: '#1757ac', v: CL.classe, bulle: i => dec(CL.classe[i], 1) + ' élèves par classe' },
+      { label: 'Reste de l\'Eure', court: 'Reste Eure', couleur: '#8b96a3', v: CL.classeEure, bulle: i => dec(CL.classeEure[i], 1) + ' élèves par classe' },
+    ] });
+    clLeg.innerHTML = '<li><i style="background:#1757ac"></i>Agglo Seine-Eure</li><li><i style="background:#8b96a3"></i>Reste de l\'Eure</li>';
+  } else {
+    courbes(clSvg, clTip, { annees: CL.annees, barres: true, fmtV: v => fmt(v), series: [{ label: 'Écoles ouvertes', couleur: '#2f6fbd', v: CL.ouvertes, bulle: i => fmt(CL.ouvertes[i]) + (CL.ouvertes[i] === 1 ? ' école' : ' écoles') }] });
+    clLeg.innerHTML = '<li><i style="background:#2f6fbd"></i>Écoles ouvertes à la rentrée, dans les communes de l\'agglo</li>';
+  }
+}
+const clSeg = segment(document.querySelector('.cl-mode'), classes);
+classes('classe');
+let largeur = innerWidth < 700;
+addEventListener('resize', () => { if ((innerWidth < 700) !== largeur) { largeur = innerWidth < 700; evolution(evSeg.value); classes(clSeg.value); } });
+
+// 2. Communes : tri
+segment(document.querySelector('.co-tri'), v => {
+  for (const r of document.querySelectorAll('.co-ligne[data-ordres]')) r.style.order = JSON.parse(r.dataset.ordres)[v];
+});
+
+// 3. Carte
+const D = JSON.parse(document.getElementById('ca-data').textContent);
+const carte = document.querySelector('.ca'), svg = carte.querySelector('svg');
+const paths = [...svg.querySelectorAll('path.cm')];
+const titre = document.querySelector('.bil-titre'), texte = document.querySelector('.bil-texte'), sous = document.querySelector('.bil-sous'), loin = document.querySelector('.bil-loin');
+const base = document.querySelector('.co-ligne a.n').getAttribute('href').replace(/[0-9]+\/$/, '');
+const COUL_ETAB = ['#d5d8dc', '#dbe8f7'];
+zoomable(carte, svg, +carte.dataset.w, +carte.dataset.h);
+survol(svg, 'path.cm');
+function vue(id) {
+  const m = D.carte[id];
+  carte.classList.remove('m-etab', 'm-college', 'm-lycee'); carte.classList.add('m-' + id);
+  for (const p of paths) {
+    const k = m.classes[p.dataset.code];
+    p.style.fill = id === 'etab' ? COUL_ETAB[k] : D.classes[k];
+    p.dataset.tip = m.tips[p.dataset.code];
+  }
+  document.querySelector('.leg-etab').hidden = id !== 'etab';
+  document.querySelector('.leg-acces').hidden = id === 'etab';
+  titre.textContent = m.titre; texte.innerHTML = m.texte; sous.textContent = m.liste;
+  loin.innerHTML = m.items.map(([code, nom, v]) => `<li><a href="${base}${code}/">${nom}</a><b>${v}</b></li>`).join('');
+}
+const seg = segment(document.querySelector('.ca-mode'), vue);
+vue(seg.value);
+
+infobulles();
+</script>

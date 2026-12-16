@@ -18,6 +18,7 @@ const ICONES = {
   inondation: 'M3 9.5c2.2-2 4.3-2 6 0s3.8 2 6 0 3.8-2 6 0M3 14.5c2.2-2 4.3-2 6 0s3.8 2 6 0 3.8-2 6 0M3 19.5c2.2-2 4.3-2 6 0s3.8 2 6 0 3.8-2 6 0M12 3.5v3',
   air: 'M3 9h10a2.5 2.5 0 1 0-2.5-2.5M3 13.5h15a2.5 2.5 0 1 1-2.5 2.5M3 18h7',
   entreprises: 'M4 8.5h16v11H4zM9 8.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2.5M4 13.5h16M10.5 13.5v2h3v-2',
+  ecoles: 'M3 9.5 12 5l9 4.5-9 4.5ZM7 11.8v4.2c0 1.2 2.2 2.5 5 2.5s5-1.3 5-2.5v-4.2M21 9.5v5.5',
   equipements: 'M4 20.5h16M6 20.5V10l6-5 6 5v10.5M12 10.5v4.5M9.75 12.75h4.5M10 20.5v-2.5h4v2.5',
   eau: 'M12 3.5c3.2 4 6 7.6 6 10.9a6 6 0 0 1-12 0c0-3.3 2.8-6.9 6-10.9ZM9.2 14.6a2.9 2.9 0 0 0 2.6 2.6',
   adresse: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11ZM12 12.2a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z',
@@ -27,7 +28,7 @@ const ICONES = {
 };
 const ACCUEIL = ['/', 'Vue d\'ensemble', 'accueil'];
 const GROUPES = [
-  ['Habitants', [['/population/', 'Population', 'population'], ['/equipements/', 'Équipements', 'equipements'], ['/elections/', 'Élections', 'elections']]],
+  ['Habitants', [['/population/', 'Population', 'population'], ['/equipements/', 'Équipements', 'equipements'], ['/ecoles/', 'Écoles', 'ecoles'], ['/elections/', 'Élections', 'elections']]],
   ['Logement et mobilité', [['/immobilier/', 'Immobilier', 'immobilier'], ['/urbanisme/', 'Urbanisme', 'urbanisme'], ['/transports/', 'Transports', 'transports']]],
   ['Économie et finances', [['/entreprises/', 'Entreprises', 'entreprises'], ['/budget/', 'Budget', 'budget']]],
   ['Environnement', [['/climat/', 'Plan climat', 'climat'], ['/temperatures/', 'Températures', 'temperatures'], ['/pluviometrie/', 'Pluviométrie', 'pluviometrie'], ['/air/', 'Qualité de l\'air', 'air'], ['/eau/', 'Eau', 'eau'], ['/dechets/', 'Déchets', 'dechets'], ['/inondation/', 'Risque inondation', 'inondation']]],
@@ -36,7 +37,7 @@ const GROUPES = [
 const OUTILS = [['/adresse/', 'Recherche par adresse', 'adresse'], ['/communes/', 'Les communes', 'communes'], ['/sources/', 'Sources des données', 'sources']];
 const toutes = [ACCUEIL, ...GROUPES.flatMap(g => g[1]), ...OUTILS];
 const courante = toutes.find(([u]) => actif(u))?.[1] ?? 'Menu';
-const MAJ_CLES = { '/': ['data'], population: ['data'], immobilier: ['data'], transports: ['data'], communes: ['data'], elections: ['elections', 'bureaux'], budget: ['budget'], temperatures: ['temperatures'], pluviometrie: ['pluviometrie'], inondation: ['inondation', 'inondation_zones'], equipements: ['equipements'], entreprises: ['entreprises'], urbanisme: ['urbanisme_zones'] };
+const MAJ_CLES = { '/': ['data'], population: ['data'], immobilier: ['data'], transports: ['data'], communes: ['data'], elections: ['elections', 'bureaux'], budget: ['budget'], temperatures: ['temperatures'], pluviometrie: ['pluviometrie'], inondation: ['inondation', 'inondation_zones'], equipements: ['equipements'], ecoles: ['ecoles'], entreprises: ['entreprises'], urbanisme: ['urbanisme_zones'] };
 const statut = Object.values(import.meta.glob('../data/maj-statut.json', { eager: true }))[0]?.default ?? {};
 const datesMaj = (MAJ_CLES[chemin === '/' ? '/' : chemin.split('/').filter(Boolean)[0]] ?? []).map(k => statut[k]?.ok_le).filter(Boolean).sort();
 const majPage = datesMaj[0] ?? '';

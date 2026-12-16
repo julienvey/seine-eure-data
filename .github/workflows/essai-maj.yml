@@ -6,8 +6,6 @@ on:
       seulement:
         description: 'Nom de la source à essayer (vide = toutes)'
         default: ''
-permissions:
-  contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
@@ -32,10 +30,4 @@ jobs:
         if: ${{ inputs.seulement == '' || inputs.seulement == matrix.nom }}
       - name: Ce qui a changé
         if: always()
-        run: git status --short; git diff --stat | tail -20; ls -la src/data/ecoles.json; head -c 1500 src/data/ecoles.json; git diff -U0 scripts/bpe/comptes.txt | cut -c1-600; git diff --stat
-      - name: Enregistrer les écoles sur la branche (essai uniquement)
-        if: matrix.nom == 'ecoles' && github.ref != 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/ecoles.json && git commit -m "Données écoles (essai)" && git pull --rebase && git push
+        run: git status --short; git diff --stat | tail -20; git diff -U0 scripts/bpe/comptes.txt | cut -c1-600; git diff --stat
