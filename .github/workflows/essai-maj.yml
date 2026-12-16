@@ -12,6 +12,7 @@ jobs:
         include:
           - { nom: entreprises, cmd: 'pip install -q pyarrow requests duckdb pyproj && python scripts/fetch-sirene.py && python scripts/build-entreprises.py' }
           - { nom: inondation, cmd: 'python scripts/fetch-inondation.py' }
+          - { nom: ecoles, cmd: 'pip install -q requests && python scripts/fetch-ecoles.py' }
           - { nom: equipements, cmd: 'pip install -q requests && python scripts/fetch-equipements.py' }
     steps:
       - uses: actions/checkout@v4
@@ -22,4 +23,4 @@ jobs:
       - run: ${{ matrix.cmd }}
       - name: Ce qui a changé
         if: always()
-        run: git status --short; git diff --stat | tail -20; git diff -U0 scripts/bpe/comptes.txt | cut -c1-600; git diff --stat
+        run: git status --short; git diff --stat | tail -20; ls -la src/data/ecoles.json; head -c 1500 src/data/ecoles.json; git diff -U0 scripts/bpe/comptes.txt | cut -c1-600; git diff --stat
