@@ -53,6 +53,12 @@
   "essai_le": "2026-12-15",
   "statut": "ok"
  },
+ "sante": {
+  "nom": "Santé (évolution 2020-2025, INSEE)",
+  "ok_le": null,
+  "essai_le": null,
+  "statut": "ok"
+ },
  "entreprises": {
   "nom": "Entreprises (Sirene, INSEE)",
   "ok_le": "2026-12-15",
