@@ -8,29 +8,33 @@ import Essaim from '../components/Essaim.astro';
 import CarteCarreaux from '../components/CarteCarreaux.astro';
 import CarteIris from '../components/CarteIris.astro';
 import Source from '../components/Source.astro';
+import PopulationHistoire from '../components/PopulationHistoire.astro';
+import { AN as ANH, MAJ as MAJH, agglo as aggloH, sansVdR as sansVdRH, evo as evoH, pcSigne, I as IH } from '../lib/histoire.js';
 import { href, communes, total, total0, km2, byPop, fmt, dec, pct, A0, A1, data, cent, METRIQUES_POP, carreaux, quartiers } from '../lib/data.js';
 const deux = cent.grands.slice(0, 2);
 const ev = [...communes].sort((a, b) => b.evo - a.evo);
 const gagne = ev[0], perd = ev.at(-1);
 const evo = (total / total0 - 1) * 100;
 const up = communes.filter(c => c.evo > 0).length;
+const evoRecente = aggloH.p.at(-1) / aggloH.p[IH[2017]] - 1;
 const kpis = [
-  [fmt(total), `habitants en ${A1}`, 'hl'],
-  [pct(evo), `depuis ${A0}`],
+  [fmt(total), `habitants en ${A1}, contre ${fmt(aggloH.p[0])} en ${ANH[0]}`, 'hl'],
+  [pcSigne(evoH(aggloH, ANH[0]), 0), `depuis ${ANH[0]} ; ${pcSigne(evoH(sansVdRH, ANH[0]), 0)} sans Val-de-Reuil, ville nouvelle sortie de terre à partir de 1970`],
+  [pcSigne(evoRecente, 1), 'depuis 2017 : la population ne grandit plus'],
   [fmt(total / km2), 'hab. par km²'],
-  [`${up} sur ${communes.length}`, 'communes en hausse'],
 ];
 ---
 <Base title="Population · Seine-Eure en données" description="Population des 60 communes de l'Agglomération Seine-Eure : carte, évolution, densité, classement.">
   <div class="w intro">
     <div>
       <p class="sm mut" style="margin:0 0 6px">Thème</p>
-      <h1>{fmt(total)} habitants, {evo >= 0 ? '+' : ''}{dec(evo)} % depuis {A0}</h1>
-      <p class="mut">Où vit-on dans l'agglo, et où la population progresse-t-elle ? Populations de référence INSEE (population municipale), {A0} à {A1}.<Source ids={['pop', 'geo']} /></p>
+      <h1>{pcSigne(evoH(aggloH, ANH[0]), 0)} d'habitants depuis {ANH[0]}{Math.abs(evoRecente) < 0.005 ? ', mais plus de croissance depuis 2017' : ''}</h1>
+      <p class="mut">Où vit-on dans l'agglo, comment la population a-t-elle évolué depuis {ANH[0]}, et qui vit où ? Populations de référence INSEE (population municipale) à neuf recensements, de {ANH[0]} à {ANH.at(-1)}.<Source ids={['pop', 'histpop', 'geo']} /></p>
     </div>
     <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
   </div>
-  <div class="w grande" id="carte">
+  <section id="carte"><div class="w grande">
+    <h2>Où vivent les habitants<Source ids={['pop', 'geo']} /></h2>
     <div class="decoup">
       <nav class="choix" role="radiogroup" aria-label="Découpage géographique">
         <p class="sm mut">Découpage</p>
@@ -44,7 +48,7 @@ const kpis = [
         {carreaux.ok && <div data-pane="carreaux" hidden><p class="mut" style="margin-top:0">Chaque carré de 200 m sur 200 m montre les habitants, le niveau de vie, l'âge et la pauvreté. Zoomez pour distinguer les quartiers.</p><CarteCarreaux /></div>}
       </div>
     </div>
-  </div>
+  </div></section>
   <script>
     const btns = document.querySelectorAll('.choix [data-vue]');
     btns.forEach(b => b.addEventListener('click', () => {
@@ -54,13 +58,14 @@ const kpis = [
     }));
   </script>
 
-  <section><div class="w">
+  <section id="cent"><div class="w">
     <h2>Si l'agglo comptait 100 habitants, {deux[0].n} vivraient à {deux[0].c.nom} et {deux[1].n} à {deux[1].c.nom}<Source ids={['pop']} /></h2>
     <p class="mut">Un personnage représente 1 % des {fmt(total)} habitants. Les {cent.grands.length} plus grandes communes regroupent {100 - cent.autres.n} % de la population, les {cent.autres.nb} autres se partagent les {cent.autres.n} % restants.</p>
     <Cent />
   </div></section>
+  <PopulationHistoire />
   <section id="evolution"><div class="w">
-    <h2>{gagne.nom} gagne le plus d'habitants ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
+    <h2>{gagne.nom} gagne le plus d'habitants depuis {A0} ({pct(gagne.evo)}), {perd.nom} en perd le plus ({pct(perd.evo)})<Source ids={['pop']} /></h2>
     <p class="mut">Depuis {A0}, {up} communes ont gagné des habitants et {communes.filter(c => c.evo < 0).length} en ont perdu. Survolez ou touchez une bulle pour voir le détail.</p>
     <Essaim />
   <Voir>Les communes ont des objectifs de construction très inégaux pour les prochaines années : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a> et <a href={href('/urbanisme/#urbaniser')}>les terres à urbaniser</a>.</Voir>
@@ -68,6 +73,19 @@ const kpis = [
   <section id="classement"><div class="w">
     <h2>Classement des {communes.length} communes<Source ids={['pop', 'geo']} /></h2>
     <Classement only={METRIQUES_POP} />
+  </div></section>
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <p class="mut">Tous les chiffres viennent des recensements de l'INSEE, repris par commune dans la base « Séries historiques » (populations municipales, naissances et décès entre deux recensements) et dans la base « Évolution et structure de la population » (âges). Ils sont récupérés automatiquement chaque mois par le site (dernière mise à jour des données : {new Date(MAJH + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}).</p>
+    <ul class="sm mut notes">
+      <li>Le territoire est celui d'aujourd'hui, 60 communes : les chiffres de 1968 sont reconstitués par l'INSEE sur ces limites, y compris pour les communes qui ont fusionné depuis (par exemple Porte-de-Seine).</li>
+      <li>Les recensements sont espacés de 7 à 9 ans jusqu'en 2007, puis de 5 à 6 ans. Les soldes sont donc donnés par an, pour comparer des périodes de durées différentes.</li>
+      <li>Le solde migratoire n'est pas mesuré : c'est la variation de population moins le solde naturel, il absorbe donc aussi les écarts statistiques entre deux recensements. Il dit que plus de gens arrivent ou partent, pas qui.</li>
+      <li>Depuis 2004, le recensement n'interroge plus tout le monde la même année : les communes de moins de 10 000 habitants sont recensées par cinquième chaque année, et les chiffres d'une année cumulent cinq ans de collecte. Les populations de {ANH.slice(-4).join(', ')} ne se comparent bien qu'entre dates espacées de 5 ans.</li>
+      <li>Les âges viennent aussi du recensement. Pour une petite commune, la part des 65 ans et plus peut varier de plusieurs points d'un millésime à l'autre sans que rien ne change vraiment : on regarde surtout l'ordre de grandeur et la tendance sur les communes de plus de 500 habitants.</li>
+      <li>Quelques communes (Amfreville-sous-les-Monts, Les Trois Lacs, Le Vaudreuil) ont à certaines périodes un nombre de décès très élevé pour leur taille, ce qui évoque un établissement de santé ou d'hébergement pour personnes âgées. Ce n'est pas vérifié ici : leur solde naturel est à lire avec prudence.</li>
+    </ul>
+    <Voir>La population s'arrête de croître mais les logements continuent : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a>. Pour les revenus et les âges au carreau de 200 m : la carte par carreaux, en haut de cette page.</Voir>
   </div></section>
 </Base>
 <style>
