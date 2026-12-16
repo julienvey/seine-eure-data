@@ -1,0 +1,365 @@
+---
+import Base from '../layouts/Base.astro';
+import Source from '../components/Source.astro';
+import Voir from '../components/Voir.astro';
+import { fmt, dec, communes, data, path, W, H, href } from '../lib/data.js';
+import { sw } from '../lib/tip.js';
+import {
+  parHab, pro, lignes, sansMed, sansPha, popSansMed, pop10Med, pop10Pha, totalMed, totalPha, concentration,
+  CLASSES_DENS, classeDens, CLASSES_TPS, classeTps, cabinets, EVO, PETITS, evoMed, evoPha, dens0, dens1, pha0, pha1,
+  AN0, AN1, releve, popTotale, popTotale0, annees, seniorsPart,
+} from '../lib/sante.js';
+
+const pc = (a, b) => dec((a / b) * 100, 0) + ' %';
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + dec(Math.abs(v), 0) + ' %';
+const dMed = pro('generaliste'), dPha = pro('pharmacie');
+const kpis = [
+  [fmt(totalMed), `médecins généralistes, soit ${dec(dMed.agglo, 1)} pour 10 000 habitants contre ${dec(dMed.reste, 1)} dans le reste de l'Eure`, 'hl'],
+  [`${sansMed.length} communes`, `sur ${communes.length} n'ont aucun généraliste (${fmt(popSansMed)} habitants) ; ${fmt(pop10Med)} habitants sont à plus de 10 minutes en voiture du plus proche`],
+  [fmt(totalPha), `pharmacies, soit ${dec(dPha.agglo, 1)} pour 10 000 habitants ; ${sansPha.length} communes n'en ont pas`],
+  [sgn(evoMed.vAgglo), `de médecins généralistes entre ${AN0} et ${AN1} dans l'agglo, quand le reste de l'Eure en perd ${dec(Math.abs(evoMed.vReste), 0)} %`],
+];
+
+// ---------- 1. Carte ----------
+const fond = data.voisins.map(g => path(g));
+const cm = communes.map(c => ({ code: c.code, nom: c.nom, d: path(c.geo) }));
+const carteData = {
+  densites: CLASSES_DENS.map(c => c.couleur),
+  temps: CLASSES_TPS.map(c => c.couleur),
+  communes: Object.fromEntries(lignes.map(l => [l.code, {
+    nom: l.nom, pop: l.pop, med: l.med, pha: l.pha, med10k: l.med10k, pha10k: l.pha10k,
+    tMed: l.tMed, tPha: l.tPha, ouMed: l.ouMed, ouPha: l.ouPha, seniors: l.seniors,
+  }])),
+};
+const rayon = n => 3 + Math.sqrt(n) * 2.6;
+const cabs = cabinets.filter(c => c.xy[0] > -20 && c.xy[0] < W + 20 && c.xy[1] > -20 && c.xy[1] < H + 20).sort((a, b) => b.n - a.n);
+const METRIQUES = [
+  ['med10k', 'Médecins pour 10 000 habitants'], ['tMed', 'Temps jusqu’au médecin'], ['pha10k', 'Pharmacies pour 10 000 habitants'], ['tPha', 'Temps jusqu’à la pharmacie'],
+];
+
+// ---------- 2. Concentration ----------
+const totPop = concentration.reduce((s, g) => s + g.pop, 0), totMed = concentration.reduce((s, g) => s + g.med, 0);
+
+// ---------- 3. Par habitant ----------
+const ecarts = parHab.map(d => ({ ...d, e: (d.agglo / d.reste - 1) * 100 }));
+const ecMax = Math.max(40, Math.ceil(Math.max(...ecarts.map(d => Math.abs(d.e))) / 10) * 10);
+const ecTip = d => `<b>${d.label}</b><br>${sw('#1757ac')}Agglo : ${dec(d.agglo, 1)} pour 10 000 habitants (${fmt(d.n)})<br>${sw('#8b96a3')}Reste de l'Eure : ${dec(d.reste, 1)} pour 10 000 habitants (${fmt(d.nReste)})`;
+
+// ---------- 4. Évolution ----------
+const evMin = -30, evMax = 40;
+const px = v => ((Math.min(Math.max(v, evMin), evMax) - evMin) / (evMax - evMin)) * 100;
+const SERIES = [['vAgglo', 'Agglo Seine-Eure', '#1757ac'], ['vReste', 'Reste de l\'Eure', '#f0a500'], ['vFrance', 'France métropolitaine', '#8b96a3']];
+const evTip = e => `<b>${e.label}</b><br>${sw('#1757ac')}Agglo : ${e.a0} → ${e.a1} (${sgn(e.vAgglo)})<br>${sw('#f0a500')}Reste de l'Eure : ${fmt(e.r0)} → ${fmt(e.r1)} (${sgn(e.vReste)})<br>${sw('#8b96a3')}France métropolitaine : ${fmt(e.f0)} → ${fmt(e.f1)} (${sgn(e.vFrance)})`;
+
+// ---------- 5. Communes les moins bien servies ----------
+const TRIS = [
+  { id: 'tMed', label: 'Temps jusqu’au médecin' },
+  { id: 'tPha', label: 'Temps jusqu’à la pharmacie' },
+  { id: 'seniors', label: '65 ans et plus concernés' },
+];
+const clef = (l, id) => (id === 'seniors' ? (l.tMed > 0 && l.ps != null ? l.seniors : -1) : l[id]);
+const ordres = Object.fromEntries(TRIS.map(t => [t.id, Object.fromEntries([...lignes].sort((a, b) => clef(b, t.id) - clef(a, t.id) || b.pop - a.pop).map((l, i) => [l.code, i]))]));
+const maxT = 35;
+const nbSeniorsLoin = lignes.filter(l => l.tMed > 0 && l.ps != null).reduce((s, l) => s + l.seniors, 0);
+const mn = v => (v >= 35 ? 'plus de 30 min' : `${Math.max(1, Math.round(v))} min`);
+const ligneTip = l => `<b>${l.nom}</b> · ${fmt(l.pop)} habitants${l.ps != null ? `, dont environ ${fmt(l.seniors)} de 65 ans et plus` : ''}<br>` +
+  `${sw(CLASSES_TPS[classeTps(l.tMed)].couleur)}Généraliste : ` + (l.med ? `${l.med} sur place` : `à ${mn(l.tMed)}, à ${l.ouMed || '?'}`) + '<br>' +
+  `${sw(CLASSES_TPS[classeTps(l.tPha)].couleur)}Pharmacie : ` + (l.pha ? `${l.pha} sur place` : `à ${mn(l.tPha)}, à ${l.ouPha || '?'}`) + '<br>' +
+  `Infirmier : ${l.tInf <= 0 ? 'sur place' : mn(l.tInf)} · Kiné : ${l.tKine <= 0 ? 'sur place' : mn(l.tKine)} · Urgences : ${l.tUrg <= 0 ? 'sur place' : mn(l.tUrg)}`;
+---
+<Base title="Santé · Seine-Eure en données" description="Médecins généralistes et pharmacies par habitant dans les 60 communes de l'agglomération Seine-Eure, évolution depuis 2020, temps de trajet et communes les moins bien servies. Base permanente des équipements de l'INSEE.">
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème</p>
+    <h1>{sansMed.length} communes sur {communes.length} n'ont pas de médecin généraliste, mais l'agglo en compte plus qu'il y a cinq ans</h1>
+    <p class="mut">Où sont les médecins et les pharmacies, combien pour mille habitants, combien en plus ou en moins depuis {AN0}, et quelles communes sont les plus éloignées. Les chiffres comptent des cabinets et des officines au {AN1}, pas des consultations possibles : ils ne disent ni les délais de rendez-vous ni l'âge des praticiens.</p>
+    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
+  </div>
+
+  <section id="carte"><div class="w">
+    <h2>Où sont les médecins et les pharmacies<Source ids={['bpe', 'medecins']} /></h2>
+    <p class="mut">Choisissez une mesure : le nombre pour 10 000 habitants, ou le temps de trajet en voiture, depuis la mairie, jusqu'au plus proche quand la commune n'en a pas. Les ronds noirs sont les lieux d'exercice des généralistes, plus gros quand le cabinet réunit plusieurs médecins.</p>
+    <div class="seg petit sa-mes" role="group" aria-label="Mesure à afficher">{METRIQUES.map(([id, label], i) => <button type="button" data-v={id} aria-pressed={String(i === 0)}>{label}</button>)}</div>
+    <div class="seg petit sa-cab" role="group" aria-label="Lieux d'exercice des médecins"><button type="button" data-v="oui" aria-pressed="true">Cabinets affichés</button><button type="button" data-v="non" aria-pressed="false">Cabinets masqués</button></div>
+    <div class="cartes">
+      <div class="ca box-rel" data-w={W} data-h={H}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Carte des médecins généralistes et des pharmacies par commune">
+          <g class="fond">{fond.map(d => <path d={d} />)}</g>
+          <g class="cm-g">{cm.map(c => <a href={href(`/communes/${c.code}/`)} aria-label={c.nom}><path class="cm" data-code={c.code} data-cible={c.code} d={c.d} /></a>)}</g>
+          <g class="cab-g">{cabs.map(c => <circle class="cab" cx={c.xy[0]} cy={c.xy[1]} r={rayon(c.n)} data-tip={`<b>${c.nom}</b><br>${c.n} médecin${c.n > 1 ? 's' : ''} généraliste${c.n > 1 ? 's' : ''} à ce lieu d'exercice`} />)}</g>
+        </svg>
+        <div class="zoom" role="group" aria-label="Zoom de la carte">
+          <button type="button" class="zoom-in" aria-label="Zoomer" title="Zoomer (+)">+</button>
+          <button type="button" class="zoom-out" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+          <button type="button" class="zoom-reset" aria-label="Recentrer la carte" title="Recentrer (0)">⌂</button>
+        </div>
+        <span class="zoom-hint">Ctrl + molette pour zoomer, glisser pour déplacer</span>
+        <div class="tip" aria-hidden="true"></div>
+      </div>
+      <aside class="bil" aria-live="polite">
+        <h3 class="bil-titre"></h3>
+        <p class="bil-texte"></p>
+        <p class="sm mut" style="margin:14px 0 4px">Les communes les moins bien placées</p>
+        <ol class="bil-loin"></ol>
+      </aside>
+    </div>
+    <ul class="leg sa-leg"></ul>
+    <script type="application/json" id="sa-data" set:html={JSON.stringify(carteData)}></script>
+    <Voir>Pour un trajet précis depuis une adresse, <a href={href('/adresse/')}>la recherche par adresse</a> donne le médecin le plus proche. <a href={href('/equipements/')}>La page Équipements</a> détaille aussi les dentistes, ophtalmologues et urgences.</Voir>
+  </div></section>
+
+  <section id="concentration"><div class="w">
+    <h2>Trois communes concentrent plus de la moitié des généralistes<Source ids={['bpe']} /></h2>
+    <p class="mut">Pour chaque groupe de communes, la part des habitants et la part des médecins généralistes. Quand la seconde barre dépasse la première, le groupe est mieux doté que sa population ne le suggère.</p>
+    <div class="co box-rel">
+      {[['Habitants', 'pop', totPop], ['Médecins généralistes', 'med', totMed]].map(([titre, k, tot]) => (
+        <div class="co-ligne">
+          <span class="n">{titre}</span>
+          <span class="t">{concentration.map(g => <b style={`width:${(g[k] / tot) * 100}%;background:${g.couleur}`} data-tip={`<b>${g.label}</b><br>${g.nb} commune${g.nb > 1 ? 's' : ''}<br>${fmt(g.pop)} habitants (${pc(g.pop, totPop)})<br>${fmt(g.med)} médecin${g.med > 1 ? 's' : ''} (${pc(g.med, totMed)})`}>{(g[k] / tot) > 0.07 ? pc(g[k], tot) : ''}</b>)}</span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{concentration.map(g => <li><i style={`background:${g.couleur}`}></i>{g.label} ({g.nb})</li>)}</ul>
+    <p class="sm mut">Louviers, Val-de-Reuil et Gaillon rassemblent {pc(concentration[0].pop, totPop)} des habitants mais {pc(concentration[0].med, totMed)} des généralistes. Les {concentration[2].nb} communes sans médecin comptent {fmt(concentration[2].pop)} habitants.</p>
+  </div></section>
+
+  <section id="habitant"><div class="w">
+    <h2>Par habitant, l'agglo face au reste de l'Eure<Source ids={['bpe']} /></h2>
+    <p class="mut">Pour chaque profession, nombre de praticiens ou d'officines pour 10 000 habitants dans l'agglo, comparé au reste du département. Une barre à droite veut dire que l'agglo est mieux dotée.</p>
+    <div class="ec box-rel">
+      <div class="ec-axe"><span></span><span class="ax"><span>← moins bien dotée</span><span>comme le reste de l'Eure</span><span>mieux dotée →</span></span><span></span></div>
+      {ecarts.map(d => (
+        <div class="ec-row" data-tip={ecTip(d)}>
+          <span class="n">{d.label}</span>
+          <span class="t"><i class="mid"></i><b class={d.e < 0 ? 'neg' : 'pos'} style={`${d.e < 0 ? 'right' : 'left'}:50%;width:${(Math.abs(d.e) / ecMax) * 50}%`}></b></span>
+          <span class="v">{d.e > 0 ? '+' : d.e < 0 ? '−' : ''}{dec(Math.abs(d.e), 0)} %</span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="sm mut">Lecture : {dMed.label.toLowerCase()}s, {dec(dMed.agglo, 1)} pour 10 000 habitants dans l'agglo, {dec(dMed.reste, 1)} dans le reste de l'Eure. Les médecins du département sont concentrés autour d'Évreux et des villes : le « reste de l'Eure » mêle des villes bien dotées et des cantons ruraux très dépourvus.</p>
+  </div></section>
+
+  <section id="evolution"><div class="w">
+    <h2>Évolution depuis {AN0}<Source ids={['bpeEvol']} /></h2>
+    <p class="mut">Variation du nombre de professionnels et d'officines entre le 1er janvier {AN0} et le 1er janvier {AN1}. Dans l'agglo, le nombre de généralistes passe de {evoMed.a0} à {evoMed.a1}, soit {dec(dens0, 1)} puis {dec(dens1, 1)} pour 10 000 habitants ; les pharmacies de {evoPha.a0} à {evoPha.a1} ({dec(pha0, 1)} puis {dec(pha1, 1)} pour 10 000).</p>
+    <div class="ev box-rel">
+      <div class="ev-axe"><span></span><span class="ax">{[-30, -20, -10, 0, 10, 20, 30, 40].map(v => <i style={`left:${px(v)}%`}>{v > 0 ? '+' : v < 0 ? '−' : ''}{Math.abs(v)} %</i>)}</span></div>
+      {EVO.map(e => (
+        <div class="ev-row" data-tip={evTip(e)}>
+          <span class="n">{e.label}<small>{e.a0} → {e.a1}</small></span>
+          <span class="t">
+            <i class="zero" style={`left:${px(0)}%`}></i>
+            {SERIES.map(([k, nom, couleur]) => <b class={`pt ${k}`} style={`left:${px(e[k])}%;background:${couleur}`} title={`${nom} : ${sgn(e[k])}`}></b>)}
+          </span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{SERIES.map(([, nom, couleur]) => <li><i style={`background:${couleur};border-radius:50%`}></i>{nom}</li>)}</ul>
+    <h3 class="sm-titre">Les petits effectifs, en nombre</h3>
+    <div class="pet">{PETITS.filter(e => e.a0 != null || e.a1 != null).map(e => (
+      <div class="pt-carte">
+        <span class="mut sm">{e.label}</span>
+        <strong>{e.a0 ?? '–'} <span class="fl">→</span> {e.a1 ?? '–'}</strong>
+      </div>
+    ))}</div>
+    <p class="sm mut">Les variations sont celles du nombre d'équipements recensés, pas des effectifs en équivalent temps plein : un médecin qui passe à temps partiel compte toujours pour un. Les maisons de santé regroupent plusieurs professionnels : leur nombre double dans l'agglo comme en France.</p>
+  </div></section>
+
+  <section id="moins"><div class="w">
+    <h2>Les communes les moins bien servies<Source ids={['bpe', 'carreaux']} /></h2>
+    <p class="mut">Temps de trajet en voiture jusqu'au plus proche généraliste ou à la plus proche pharmacie, pour les communes qui n'en ont pas. Parmi leurs habitants, environ {fmt(nbSeniorsLoin)} ont 65 ans et plus ({dec(seniorsPart * 100, 0)} % de la population de l'agglo).</p>
+    <div class="seg petit mo-tri" role="group" aria-label="Classer par">{TRIS.map((t, i) => <button type="button" data-v={t.id} aria-pressed={String(i === 0)}>{t.label}</button>)}</div>
+    <div class="seg petit mo-etendue" role="group" aria-label="Communes affichées"><button type="button" data-v="top" aria-pressed="true">Les 12 premières</button><button type="button" data-v="tous" aria-pressed="false">Les {communes.length} communes</button></div>
+    <div class="mo box-rel">
+      {lignes.map(l => (
+        <div class="mo-row" data-code={l.code} data-cible={l.code} data-tip={ligneTip(l)} data-ordres={JSON.stringify(Object.fromEntries(TRIS.map(t => [t.id, ordres[t.id][l.code]])))} data-vals={JSON.stringify({ tMed: l.tMed, tPha: l.tPha, seniors: clef(l, 'seniors') })} style={`order:${ordres.tMed[l.code]}`}>
+          <a class="n" href={href(`/communes/${l.code}/`)}>{l.nom}</a>
+          <span class="t"><b></b></span>
+          <span class="v"></span>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <ul class="leg">{CLASSES_TPS.map(c => <li><i style={`background:${c.couleur}`}></i>{c.label}</li>)}</ul>
+    <p class="sm mut">Une barre vide veut dire que la commune a le service sur place. « Plus de 30 min » est compté pour 35 dans les classements. Les 65 ans et plus sont estimés à partir de l'âge des habitants de chaque carreau de 200 m (Filosofi 2021) ; ce classement ne porte que sur les communes sans généraliste.</p>
+    <Voir>Les mêmes temps de trajet, croisés avec l'âge des habitants, sont aussi sur <a href={href('/croisements/')}>la page Croisements</a>.</Voir>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces chiffres</h2>
+    <ul class="sm mut notes">
+      <li>Les comptes par commune et les lieux d'exercice viennent de la base permanente des équipements (BPE) de l'INSEE, au 1er janvier {AN1}. Un généraliste compte pour un équipement, même s'il partage un cabinet. Ce sont des lieux d'exercice : un médecin qui exerce dans deux communes peut compter deux fois, un médecin remplaçant peut ne pas apparaître.</li>
+      <li>L'évolution {AN0}-{AN1} vient du jeu « Évolution du nombre d'équipements et services » de l'INSEE, qui n'existe que pour l'agglo, le département et la France, pas par commune. Le « reste de l'Eure » est le département moins l'agglo. {AN0} est le premier millésime comparable : en 2015, la plupart des professions de santé n'étaient pas dans la base. Les radiologues (type D274) sont écartés : leur comptage a changé et passe de 4 à 92 dans l'agglo sans que les cabinets aient changé.</li>
+      <li>Les pour 10 000 habitants utilisent la population municipale la plus récente ({annees.A1}, {fmt(popTotale)} habitants) ; pour {AN0}, celle de {annees.A0} ({fmt(popTotale0)}). Le reste de l'Eure est rapporté à la population du département moins celle de l'agglo.</li>
+      <li>Les temps de trajet sont calculés en voiture, de la mairie jusqu'au plus proche équipement géolocalisé, sur le réseau d'OpenStreetMap (OSRM), circulation fluide. Ils ne tiennent pas compte des délais de rendez-vous, de l'acceptation de nouveaux patients ni des transports en commun.</li>
+      <li>La BPE ne dit rien de l'âge des médecins ni des départs à la retraite à venir, qui sont l'enjeu principal des prochaines années ; les données de l'Assurance maladie ou de l'Ordre des médecins, qui le diraient, ne sont pas publiées par commune.</li>
+    </ul>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.box-rel{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
+.seg{margin:14px 12px 8px 0;display:inline-flex}
+.leg{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px}
+.leg :global(i),.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.n{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.n:hover{text-decoration:underline}
+/* Carte */
+.cartes{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:24px;align-items:start;margin-top:8px}
+@media(max-width:900px){.cartes{grid-template-columns:minmax(0,1fr)}}
+.ca{background:var(--soft);border-radius:14px;padding:8px;height:clamp(420px,70vh,760px)}
+.ca svg{width:100%;height:100%;display:block;cursor:grab}
+@media(max-width:700px){.ca{height:auto}.ca svg{height:auto}}
+.fond path{fill:var(--nb);stroke:var(--bg);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.cm-g .cm{fill:#d5d8dc;stroke:var(--bg);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.cm-g .cm:hover,.cm-g .cm.survol{stroke:#1f6fe5;stroke-width:3px}
+.cab{fill:#1a1a1a;fill-opacity:.82;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.cab-g.cache{display:none}
+.bil{border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.bil-titre{margin:0 0 6px;font-size:22px;font-weight:800}
+.bil-texte{margin:0;font-size:16px}
+.bil-loin{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bil-loin :global(li){display:flex;justify-content:space-between;gap:10px;font-size:15px;border-bottom:1px solid var(--line);padding:3px 0}
+.bil-loin :global(a){color:var(--ink);font-weight:600;text-decoration:none}
+.bil-loin :global(a:hover){text-decoration:underline}
+.bil-loin :global(b){font-variant-numeric:tabular-nums}
+/* Concentration */
+.co{display:grid;gap:12px;max-width:900px;margin-top:14px}
+.co-ligne{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:12px;align-items:center}
+.co .t{display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--soft)}
+.co .t b{display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-variant-numeric:tabular-nums;overflow:hidden;cursor:default}
+.co .t b:nth-child(3){color:#fff}
+@media(max-width:700px){.co-ligne{grid-template-columns:minmax(0,1fr)}}
+/* Écart */
+.ec{display:grid;gap:5px;max-width:900px;margin-top:12px}
+.ec-axe{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.4em;gap:12px;padding:0 6px;font-size:13px;color:var(--mut)}
+.ec-axe .ax{display:flex;justify-content:space-between;gap:8px}
+.ec-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.4em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:default}
+.ec-row:hover{background:var(--soft)}
+.ec-row .n{font-weight:500}
+.ec-row .t{position:relative;height:20px}
+.ec-row .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--mut);opacity:.6}
+.ec-row .t b{position:absolute;top:2px;bottom:2px;border-radius:4px}
+.ec-row .t b.pos{background:#1757ac;border-radius:0 4px 4px 0}
+.ec-row .t b.neg{background:#c8503c;border-radius:4px 0 0 4px}
+.ec-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+/* Évolution */
+.ev{display:grid;gap:4px;max-width:900px;margin-top:12px}
+.ev-axe,.ev-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;padding:0 6px}
+.ev-axe .ax{position:relative;height:18px;font-size:12px;color:var(--mut)}
+.ev-axe .ax i{position:absolute;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.ev-row{align-items:center;border-radius:8px;cursor:default;padding-top:3px;padding-bottom:3px}
+.ev-row:hover{background:var(--soft)}
+.ev-row .n{font-weight:500;display:flex;flex-direction:column}
+.ev-row .n small{font-weight:400;color:var(--mut);font-size:12px}
+.ev-row .t{position:relative;height:22px;border-bottom:1px solid var(--line)}
+.ev-row .zero{position:absolute;top:-4px;bottom:0;width:2px;background:var(--mut);opacity:.6}
+.ev-row .pt{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid var(--bg);box-sizing:border-box}
+.sm-titre{margin:26px 0 8px;font-size:16px}
+.pet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:900px}
+.pt-carte{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.pt-carte strong{font-size:22px;font-variant-numeric:tabular-nums}
+.pt-carte .fl{color:var(--mut);font-weight:400}
+/* Moins bien servies */
+.mo{display:flex;flex-direction:column;max-width:900px;margin-top:8px}
+.mo-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 7em;gap:12px;align-items:center;padding:2px 6px;border-radius:8px;cursor:default}
+.mo-row[hidden]{display:none}
+.mo-row:hover{background:var(--soft)}
+.mo-row .t{display:block;height:20px;border-radius:5px;background:var(--soft);overflow:hidden}
+.mo-row .t b{display:block;height:100%;transition:width .3s}
+.mo-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
+.notes{padding-left:20px;display:grid;gap:6px}
+@media(max-width:700px){.ec-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4em}.ec-axe{display:none}.mo-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}.ev-axe,.ev-row{grid-template-columns:minmax(0,7em) minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.cm-g .cm,.mo-row .t b{transition:none}}
+</style>
+
+<script>
+import { infobulles } from '../lib/infobulle.js';
+import { segment } from '../lib/segments.js';
+import { zoomable } from '../lib/zoom.js';
+import { survol } from '../lib/survol.js';
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const dec = (n, d = 1) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const mn = v => (v >= 35 ? 'plus de 30 min' : Math.max(1, Math.round(v)) + ' min');
+const classeDens = v => (v <= 0 ? 0 : v < 5 ? 1 : v < 10 ? 2 : v < 20 ? 3 : 4);
+const classeTps = m => (m <= 0 ? 0 : m <= 5 ? 1 : m <= 10 ? 2 : m <= 15 ? 3 : 4);
+const LEG_DENS = ['Aucun', 'Moins de 5 pour 10 000 hab.', 'De 5 à 10', 'De 10 à 20', 'Plus de 20'];
+const LEG_TPS = ['Sur place', 'Moins de 5 min', 'De 5 à 10 min', 'De 10 à 15 min', 'Plus de 15 min'];
+
+infobulles();
+
+// 1. Carte
+const D = JSON.parse(document.getElementById('sa-data').textContent);
+const carte = document.querySelector('.ca');
+const svg = carte.querySelector('svg');
+const paths = [...svg.querySelectorAll('path.cm')];
+zoomable(carte, svg, +carte.dataset.w, +carte.dataset.h);
+survol(svg, 'path.cm');
+const titre = document.querySelector('.bil-titre'), texte = document.querySelector('.bil-texte'), loin = document.querySelector('.bil-loin');
+const leg = document.querySelector('.sa-leg');
+const base = document.querySelector('.mo-row a.n').getAttribute('href').replace(/[0-9]+\/$/, '');
+const MES = {
+  med10k: { titre: 'Médecins généralistes pour 10 000 habitants', dens: true, n: 'med', k: 'med10k', cl: LEG_DENS },
+  pha10k: { titre: 'Pharmacies pour 10 000 habitants', dens: true, n: 'pha', k: 'pha10k', cl: LEG_DENS },
+  tMed: { titre: 'Temps de trajet jusqu’au médecin généraliste', dens: false, n: 'med', k: 'tMed', ou: 'ouMed', cl: LEG_TPS },
+  tPha: { titre: 'Temps de trajet jusqu’à la pharmacie', dens: false, n: 'pha', k: 'tPha', ou: 'ouPha', cl: LEG_TPS },
+};
+function afficher(id) {
+  const m = MES[id], cols = m.dens ? D.densites : D.temps;
+  const mot = m.n === 'med' ? 'médecin' : 'pharmacie';
+  let sans = 0, popSans = 0, pop10 = 0, tot = 0;
+  const rows = [];
+  for (const p of paths) {
+    const c = D.communes[p.dataset.code];
+    const v = c[m.k], k = m.dens ? classeDens(v) : classeTps(v);
+    p.style.fill = cols[k];
+    p.dataset.tip = `<b>${c.nom}</b> · ${fmt(c.pop)} habitants<br>` + (m.dens
+      ? `${c[m.n]} ${mot}${c[m.n] > 1 ? 's' : ''} sur place` + (c[m.n] ? `, soit ${dec(v, 1)} pour 10 000 habitants` : '')
+      : (c[m.n] ? `${c[m.n]} ${mot}${c[m.n] > 1 ? 's' : ''} sur place` : `Plus proche : à ${mn(v)} en voiture${c[m.ou] ? ', à ' + c[m.ou] : ''}`));
+    tot += c[m.n];
+    if (c[m.n] === 0) { sans++; popSans += c.pop; const t = c[m.n === 'med' ? 'tMed' : 'tPha']; if (t > 10) pop10 += c.pop; rows.push({ code: p.dataset.code, nom: c.nom, t, pop: c.pop }); }
+  }
+  titre.textContent = m.titre;
+  texte.innerHTML = `<b>${fmt(tot)}</b> ${mot}${tot > 1 ? 's' : ''} dans l'agglo. ` + (sans
+    ? `<b>${sans}</b> commune${sans > 1 ? 's' : ''} n'en ${sans > 1 ? 'ont' : 'a'} pas (${fmt(popSans)} habitants) ; ${pop10 ? `<b>${fmt(pop10)}</b> habitants sont à plus de 10 minutes en voiture du plus proche.` : 'tous sont à moins de 10 minutes en voiture du plus proche.'}`
+    : 'Toutes les communes en ont.');
+  rows.sort((a, b) => b.t - a.t || b.pop - a.pop);
+  loin.innerHTML = rows.slice(0, 5).map(r => `<li><a href="${base}${r.code}/">${r.nom}</a><b>${mn(r.t)}</b></li>`).join('') || '<li class="mut">Aucune</li>';
+  leg.innerHTML = m.cl.map((l, i) => `<li><i style="background:${cols[i]}"></i>${l}</li>`).join('');
+}
+const mes = segment(document.querySelector('.sa-mes'), afficher);
+afficher(mes.value);
+const cabG = svg.querySelector('.cab-g');
+segment(document.querySelector('.sa-cab'), v => cabG.classList.toggle('cache', v === 'non'));
+
+// 5. Communes les moins bien servies
+const COUL = ['#1757ac', '#6aabf1', '#ffd966', '#f0a500', '#c8503c'];
+const mo = { tri: 'tMed', etendue: 'top' };
+const maxSeniors = Math.max(...[...document.querySelectorAll('.mo-row')].map(r => JSON.parse(r.dataset.vals).seniors));
+function pose() {
+  for (const r of document.querySelectorAll('.mo-row')) {
+    const v = JSON.parse(r.dataset.vals), o = JSON.parse(r.dataset.ordres)[mo.tri];
+    const b = r.querySelector('.t b'), val = r.querySelector('.v');
+    if (mo.tri === 'seniors') {
+      b.style.width = v.seniors > 0 ? (v.seniors / maxSeniors) * 100 + '%' : '0';
+      b.style.background = '#8e5fb5';
+      val.textContent = v.seniors > 0 ? fmt(v.seniors) + ' pers.' : 'sur place';
+    } else {
+      const t = v[mo.tri];
+      b.style.width = t > 0 ? Math.min(t, 35) / 35 * 100 + '%' : '0';
+      b.style.background = COUL[classeTps(t)];
+      val.textContent = t > 0 ? mn(t) : 'sur place';
+    }
+    r.style.order = o;
+    r.hidden = mo.etendue === 'top' && o >= 12;
+  }
+}
+segment(document.querySelector('.mo-tri'), v => { mo.tri = v; pose(); });
+segment(document.querySelector('.mo-etendue'), v => { mo.etendue = v; pose(); });
+pose();
+</script>
