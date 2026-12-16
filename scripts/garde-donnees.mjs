@@ -20,6 +20,7 @@ export const SOURCES = [
   { id: 'inondation_zones', nom: 'Zones des plans de prévention des inondations', fichiers: ['inondation-zones.json'] },
   { id: 'inondation', nom: 'Risque inondation (Géorisques, Hub’Eau)', fichiers: ['inondation.json'] },
   { id: 'equipements', nom: 'Équipements (BPE, INSEE)', fichiers: ['equipements.json'] },
+  { id: 'sante', nom: 'Santé (évolution 2020-2025, INSEE)', fichiers: ['sante-evolution.json'] },
   { id: 'entreprises', nom: 'Entreprises (Sirene, INSEE)', fichiers: ['entreprises.json'] },
   { id: 'urbanisme_zones', nom: 'Zonages d’urbanisme (GPU)', fichiers: ['urbanisme-zones.json'] },
 ];

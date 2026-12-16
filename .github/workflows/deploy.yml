@@ -89,6 +89,11 @@ jobs:
         if: steps.rythme.outputs.mensuel == 'true'
         continue-on-error: true
         run: python scripts/fetch-equipements.py
+      - name: Récupérer l'évolution des professionnels de santé (BPE évolution, INSEE)
+        id: sante
+        if: steps.rythme.outputs.mensuel == 'true'
+        continue-on-error: true
+        run: python scripts/fetch-sante.py
       - name: Récupérer les médecins généralistes (BPE géolocalisée, recherche par adresse)
         if: steps.rythme.outputs.mensuel == 'true'
         continue-on-error: true
@@ -112,6 +117,7 @@ jobs:
           STEP_URBANISME_ZONES: ${{ steps.urbanisme_zones.outcome }}
           STEP_INONDATION: ${{ steps.inondation.outcome }}
           STEP_EQUIPEMENTS: ${{ steps.equipements.outcome }}
+          STEP_SANTE: ${{ steps.sante.outcome }}
           STEP_ENTREPRISES: ${{ steps.entreprises.outcome }}
       - name: Enregistrer les données mises à jour dans le dépôt
         run: |
