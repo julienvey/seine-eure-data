@@ -6,4 +6,6 @@ export default defineConfig({
   site: process.env.SITE || 'http://localhost:4321',
   base: process.env.BASE || '/',
   trailingSlash: 'always',
+  // Ancienne page « Population depuis 1968 », fusionnée dans la page Population.
+  redirects: { '/population-1968': (process.env.BASE || '/').replace(/\/$/, '') + '/population/#courbe' },
 });

@@ -1,8 +1,6 @@
 ---
-import Base from '../layouts/Base.astro';
-import Voir from '../components/Voir.astro';
-import Source from '../components/Source.astro';
-import ChercheCommune from '../components/ChercheCommune.astro';
+import Source from './Source.astro';
+import ChercheCommune from './ChercheCommune.astro';
 import { fmt, dec, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
 import { AN, AGES, I, MAJ, communes, parCode, agglo, sansVdR, eure, france, VDR, evo, soldesDe, part, fmtSigne, pcSigne, pc } from '../lib/histoire.js';
@@ -20,12 +18,6 @@ const hausse12 = communes.filter(c => c.p.at(-1) > c.p[I[2012]]).length;
 const baisse12 = communes.length - hausse12;
 const p65_12 = part(agglo, 2012, 2), p65_23 = part(agglo, 2023, 2);
 const evoRecente = agglo.p.at(-1) / agglo.p[I[2017]] - 1;
-const kpis = [
-  [fmt(P1), `habitants en ${A1}, contre ${fmt(P0)} en ${A0}`, 'hl'],
-  [pcSigne(evo(agglo, A0), 0), `depuis ${A0} ; ${pcSigne(evo(sansVdR, A0), 0)} sans Val-de-Reuil, ville nouvelle sortie de terre à partir de 1970`],
-  [pcSigne(evoRecente, 1), `depuis 2017 : la croissance s'est arrêtée (${baisse12} communes sur ${communes.length} ont perdu des habitants depuis 2012)`],
-  [`${pc(p65_12)} → ${pc(p65_23)}`, 'de la population a 65 ans ou plus, de 2012 à 2023'],
-];
 
 // ---------- 1. Courbe empilée ----------
 const tops = [...communes].sort((a, b) => b.p.at(-1) - a.p.at(-1)).slice(0, 4);
@@ -118,14 +110,6 @@ const plusAgee = halteres[0].l[0], plusJeune = halteres[0].l.at(-1);
 const vieillit = communes.filter(c => part(c, 2023, 2) > part(c, 2012, 2)).length;
 const nbAnsAges = AGES.at(-1) - AGES[0];
 ---
-<Base title="Population depuis 1968 · Seine-Eure en données" description={`Comment la population de l'Agglomération Seine-Eure a évolué depuis ${A0} : ${fmt(P0)} habitants en ${A0}, ${fmt(P1)} en ${A1}, commune par commune, naissances, arrivées et départs, vieillissement.`}>
-  <div class="w intro">
-    <p class="sm mut" style="margin:0 0 6px">Thème</p>
-    <h1>De {fmt(P0)} à {fmt(P1)} habitants en {ANS} ans</h1>
-    <p class="mut">Neuf recensements, de {A0} à {A1}, sur le territoire actuel de l'agglo. La population a presque doublé, surtout avant 1990 : une ville nouvelle, Val-de-Reuil, est sortie de terre et toutes les communes ont accueilli des habitants. {Math.abs(evoRecente) < 0.005 ? 'Depuis 2017, elle ne grandit plus' : `Depuis 2017, elle évolue de ${pcSigne(evoRecente, 1)}`} : {derniere.migAn < 0 ? 'il part plus de monde qu\'il n\'en arrive' : 'les arrivées ralentissent'}, et les naissances ne suffisent plus à compenser.<Source ids={['histpop']} /></p>
-    <div class="kpis">{kpis.map(([a, b, k]) => <div class={k}><strong>{a}</strong><span>{b}</span></div>)}</div>
-  </div>
-
   <section id="courbe"><div class="w">
     <h2>Une agglo qui a doublé, puis s'est arrêtée<Source ids={['histpop']} /></h2>
     <p class="mut">Population de l'agglo à chaque recensement, empilée par commune. Val-de-Reuil passe de {fmt(parCode[VDR].p[0])} à {fmt(parCode[VDR].p[I[1990]])} habitants entre {A0} et 1990 ; le reste de l'agglo gagne {pcSigne(evo(sansVdR, A0), 0)} sur la période, soit encore {fmt(sansVdR.p.at(-1) - sansVdR.p[0])} habitants de plus.</p>
@@ -230,23 +214,9 @@ const nbAnsAges = AGES.at(-1) - AGES[0];
     </div>
   </div></section>
 
-  <section id="methode"><div class="w">
-    <h2>D'où viennent ces chiffres</h2>
-    <p class="mut">Tous les chiffres viennent des recensements de l'INSEE, repris par commune dans la base « Séries historiques » (populations municipales, naissances et décès entre deux recensements) et dans la base « Évolution et structure de la population » (âges). Ils sont récupérés automatiquement chaque mois par le site (dernière mise à jour des données : {new Date(MAJ + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}).</p>
-    <ul class="sm mut notes">
-      <li>Le territoire est celui d'aujourd'hui, 60 communes : les chiffres de 1968 sont reconstitués par l'INSEE sur ces limites, y compris pour les communes qui ont fusionné depuis (par exemple Porte-de-Seine).</li>
-      <li>Les recensements sont espacés de 7 à 9 ans jusqu'en 2007, puis de 5 à 6 ans. Les soldes sont donc donnés par an, pour comparer des périodes de durées différentes.</li>
-      <li>Le solde migratoire n'est pas mesuré : c'est la variation de population moins le solde naturel, il absorbe donc aussi les écarts statistiques entre deux recensements. Il dit que plus de gens arrivent ou partent, pas qui.</li>
-      <li>Depuis 2004, le recensement n'interroge plus tout le monde la même année : les communes de moins de 10 000 habitants sont recensées par cinquième chaque année, et les chiffres d'une année cumulent cinq ans de collecte. Les populations de {AN.slice(-4).join(', ')} ne se comparent bien qu'entre dates espacées de 5 ans.</li>
-      <li>Les âges viennent aussi du recensement. Pour une petite commune, la part des 65 ans et plus peut varier de plusieurs points d'un millésime à l'autre sans que rien ne change vraiment : on regarde surtout l'ordre de grandeur et la tendance sur les communes de plus de 500 habitants.</li>
-      <li>Quelques communes (Amfreville-sous-les-Monts, Les Trois Lacs, Le Vaudreuil) ont à certaines périodes un nombre de décès très élevé pour leur taille, ce qui évoque un établissement de santé ou d'hébergement pour personnes âgées. Ce n'est pas vérifié ici : leur solde naturel est à lire avec prudence.</li>
-    </ul>
-    <Voir>La population s'arrête de croître mais les logements continuent : voir <a href={href('/urbanisme/#logements')}>les logements prévus</a>. Pour l'année la plus récente et la carte par quartier : <a href={href('/population/')}>la page Population</a>. Pour les revenus et les âges au carreau de 200 m : <a href={href('/population/#carte')}>la carte par carreaux</a>.</Voir>
-  </div></section>
-</Base>
+
 
 <style>
-.intro{padding-top:36px;padding-bottom:8px}
 .box-rel{position:relative}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.35;opacity:0;max-width:320px;z-index:3}
 .tip :global(small){opacity:.8}
