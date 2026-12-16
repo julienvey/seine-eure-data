@@ -98,6 +98,11 @@ jobs:
         if: steps.rythme.outputs.mensuel == 'true'
         continue-on-error: true
         run: python scripts/fetch-sirene.py && python scripts/build-entreprises.py
+      - name: Récupérer la population depuis 1968 (INSEE, Melodi)
+        id: population_histoire
+        if: steps.rythme.outputs.mensuel == 'true'
+        continue-on-error: true
+        run: python scripts/fetch-population-histoire.py
       - name: Vérifier les données (remet la dernière version valide si besoin)
         id: garde
         run: node scripts/garde-donnees.mjs
@@ -113,6 +118,7 @@ jobs:
           STEP_INONDATION: ${{ steps.inondation.outcome }}
           STEP_EQUIPEMENTS: ${{ steps.equipements.outcome }}
           STEP_ENTREPRISES: ${{ steps.entreprises.outcome }}
+          STEP_POPULATION_HISTOIRE: ${{ steps.population_histoire.outcome }}
       - name: Enregistrer les données mises à jour dans le dépôt
         run: |
           git config user.name "github-actions[bot]"
