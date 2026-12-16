@@ -60,10 +60,10 @@ def fiche(uai):
 rows = export('fr-en-ecoles-effectifs-nb_classes', 'code_departement="27"',
               'rentree_scolaire,commune,numero_ecole,denomination_principale,patronyme,secteur,rep,rep_plus,nombre_total_classes,nombre_total_eleves')
 annees_e = sorted({r['rentree_scolaire'] for r in rows})
-eure_e = {}
+eure_e, eure_cl = {}, {}
 ecoles = {}
 for r in rows:
-    y = r['rentree_scolaire']; eure_e[y] = eure_e.get(y, 0) + int(r['nombre_total_eleves'] or 0)
+    y = r['rentree_scolaire']; eure_e[y] = eure_e.get(y, 0) + int(r['nombre_total_eleves'] or 0); eure_cl[y] = eure_cl.get(y, 0) + int(r['nombre_total_classes'] or 0)
     c = commune_de(r['numero_ecole'], r['commune'])
     if not c: continue
     e = ecoles.setdefault(r['numero_ecole'], {'id': r['numero_ecole'], 'c': c, 'h': {}})
@@ -122,7 +122,7 @@ assert all(len(e['h']) for e in out_e + out_c + out_l)
 out = {
     'releve': annees_e[-1], 'genere': date.today().isoformat(), 'annees_ecoles': annees_e, 'annees_second': annees,
     'ecoles': out_e, 'colleges': out_c, 'lycees': out_l,
-    'eure': {'ecoles': dict(sorted(eure_e.items())), 'colleges': dict(sorted(eure_c.items())),
+    'eure': {'ecoles': dict(sorted(eure_e.items())), 'classes': dict(sorted(eure_cl.items())), 'colleges': dict(sorted(eure_c.items())),
              'lycees': {y: eure_g.get(y, 0) + eure_p.get(y, 0) for y in sorted(set(eure_g) | set(eure_p))}},
 }
 (ROOT / 'src/data').mkdir(exist_ok=True)
