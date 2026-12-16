@@ -12,6 +12,7 @@ import { total as entTotal, CLASSES as entCl } from '../lib/entreprises.js';
 import { haTotal as urbHa, partGroupe as urbPart } from '../lib/urbanisme.js';
 import { nb as inNb, lignes as inLignes } from '../lib/inondation.js';
 import { total as croTotal } from '../lib/croisements.js';
+import { pic as ecPic, total as ecTotal, releve as ecReleve, ouverts as ecOuverts } from '../lib/ecoles.js';
 import { totalMed as sTotalMed, sansMed as sSansMed } from '../lib/sante.js';
 import { totalBpe as eqTotal, sansAlimentaire as eqSans } from '../lib/equipements.js';
 import { groupes as eauGroupes, ANS_PRIX as eauAns } from '../lib/eau.js';
@@ -42,6 +43,7 @@ const themes = [
   { u: '/inondation/', t: 'Risque inondation', n: inNb(l => l.statut === 'ppri') + ' communes en PPRI', d: `Plans de prévention des inondations de la Seine, de l'Eure, de l'Iton et de l'Andelle, ${inNb(l => l.n > 0)} communes reconnues en catastrophe naturelle depuis 1983, crues de l'Eure à Louviers depuis 1971.` },
   { u: '/entreprises/', t: 'Entreprises', n: fmt(entTotal.n) + ' établissements', d: `Secteurs, taille, créations et fermetures depuis 2005, carte et plus gros employeurs d'après la base Sirene : ${dec((entCl[0].n / entTotal.n) * 100, 0)} % n'ont pas de salarié déclaré.` },
   { u: '/equipements/', t: 'Équipements', n: fmt(eqTotal) + ' équipements', d: `Écoles, médecins, commerces, sport : ce que chaque commune a sur place (${eqSans.length} n'ont ni boulangerie ni épicerie) et le temps de trajet jusqu'au plus proche quand elle ne l'a pas.` },
+  { u: '/ecoles/', t: 'Écoles', n: fmt(ecTotal('ecoles', ecReleve)) + ' écoliers', d: `Élèves de chaque école, collège et lycée depuis 2009 : ${fmt(ecPic.eleves - ecTotal('ecoles', ecReleve))} écoliers de moins qu'en ${ecPic.annee}, commune par commune, et le temps de trajet jusqu'au collège et au lycée.` },
   { u: '/sante/', t: 'Santé', n: fmt(sTotalMed) + ' généralistes', d: `${sSansMed.length} communes n'ont aucun médecin généraliste : médecins et pharmacies par habitant, évolution depuis 2020 et communes les moins bien servies.` },
   { u: '/croisements/', t: 'Croisements', n: Math.round(croTotal.ppri) + ' ha à urbaniser inondables', d: `Les terrains ouverts à la construction face aux zones inondables, l'accès aux soins et à l'école selon l'âge des habitants.` },
   { u: '/communes/', t: 'Les communes', n: `${communes.length} fiches`, d: 'Une page par commune avec ses chiffres, sa place dans l\'agglo, ses ventes et ses arrêts.' },
