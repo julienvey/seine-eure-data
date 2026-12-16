@@ -63,11 +63,11 @@ annees_e = sorted({r['rentree_scolaire'] for r in rows})
 eure_e = {}
 ecoles = {}
 for r in rows:
-    y = r['rentree_scolaire']; eure_e[y] = eure_e.get(y, 0) + (r['nombre_total_eleves'] or 0)
+    y = r['rentree_scolaire']; eure_e[y] = eure_e.get(y, 0) + int(r['nombre_total_eleves'] or 0)
     c = commune_de(r['numero_ecole'], r['commune'])
     if not c: continue
     e = ecoles.setdefault(r['numero_ecole'], {'id': r['numero_ecole'], 'c': c, 'h': {}})
-    e['h'][y] = [r['nombre_total_eleves'] or 0, r['nombre_total_classes'] or 0]
+    e['h'][y] = [int(r['nombre_total_eleves'] or 0), int(r['nombre_total_classes'] or 0)]
     e['_d'], e['_p'], e['_s'], e['_r'] = r['denomination_principale'], r['patronyme'], r['secteur'], 2 if r['rep_plus'] in (1, '1') else 1 if r['rep'] in (1, '1') else 0
 def type_ecole(d):
     d = (d or '').upper()
@@ -84,9 +84,10 @@ def second(ds, champ_code, champ_id, champ_n, where):
     rows = export(ds, where)
     eure, par = {}, {}
     for r in rows:
-        y = r['rentree_scolaire']; n = r[champ_n] or 0
+        y = r['rentree_scolaire']; n = int(r[champ_n] or 0)
         eure[y] = eure.get(y, 0) + n
-        c = r[champ_code] if r[champ_code] in NOMS else None   # ici le code commune est bien un code INSEE
+        a = par_id.get(r[champ_id])
+        c = (a['code_commune'] if a else r[champ_code]); c = c if c in NOMS else None   # l'annuaire fait foi (certains fichiers donnent un code postal)
         if not c: continue
         e = par.setdefault(r[champ_id], {'id': r[champ_id], 'c': c, 'd': r['denomination_principale'], 'p': r['patronyme'], 'sec': r['secteur'], 'h': {}})
         e['h'][y] = e['h'].get(y, 0) + n

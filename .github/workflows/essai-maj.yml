@@ -2,6 +2,10 @@
 name: Essai des mises à jour
 on:
   workflow_dispatch:
+    inputs:
+      seulement:
+        description: 'Nom de la source à essayer (vide = toutes)'
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -16,6 +20,7 @@ jobs:
           - { nom: inondation, cmd: 'python scripts/fetch-inondation.py' }
           - { nom: ecoles, cmd: 'pip install -q requests && python scripts/fetch-ecoles.py' }
           - { nom: equipements, cmd: 'pip install -q requests && python scripts/fetch-equipements.py' }
+    if: ${{ inputs.seulement == '' || inputs.seulement == matrix.nom }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
