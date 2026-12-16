@@ -4,7 +4,7 @@ import Voir from '../components/Voir.astro';
 import Source from '../components/Source.astro';
 import { fmt, dec, data, path, W, H, href } from '../lib/data.js';
 import { sw } from '../lib/tip.js';
-import { POLL, COULEURS, classe, libClasse, ANS, AN, AN0, lignes, moyenne, partAuDessus, nbAuDessus, extreme, stations, EMIS, EMIS_ANS, emis, emisEvo, releve, popTotal } from '../lib/air.js';
+import { POLL, COULEURS, classe, libClasse, ANS, AN, AN0, lignes, moyenne, partAuDessus, nbAuDessus, extreme, stations, EMIS, EMIS_ANS, emis, emisEvo, releve, popTotal, JOURS, JPOLL, COUL_J, classeJ, serie, nbJoursAuDessus, nbJoursMesures, maxJour, jourDate, NB_JOURS, MOIS, moyMois } from '../lib/air.js';
 
 const ia = a => ANS.indexOf(a);
 const P = Object.fromEntries(POLL.map(p => [p.id, p]));
@@ -71,6 +71,45 @@ const colsEm = EMIS_ANS.map((a, k) => ({
   tip: `<b>${a}</b> (base 100 en ${EMIS_ANS[0]})<br>` + EMIS.map(e => `${sw(e.couleur)}${e.court} : ${dec(idx(e.id, a), 0)} · ${fmt(emis(e.id, a))} t`).join('<br>'),
 }));
 const emisAn = EMIS_ANS.at(-1);
+
+
+// ---------- 3 bis. Jours de pollution (mesures journalières, 12 derniers mois) ----------
+const JST = [{ id: 'POS', nom: 'Val-de-Reuil', dans: true }, { id: 'EVT', nom: 'Évreux Centre', dans: false }];
+const jf = d => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const CJ = 15, JW = 16, JLEFT = 34, JTOP = 22;
+const nSem = Math.ceil(NB_JOURS / 7);
+const moisRepere = [];
+for (let i = 0; i < NB_JOURS; i++) { const d = jourDate(i); if (d.getUTCDate() <= 7 && i % 7 === 0 || i === 0) moisRepere.push({ x: JLEFT + Math.floor(i / 7) * JW, t: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][d.getUTCMonth()] }); }
+const blocsJ = JPOLL.map(p => {
+  const stations = JST.filter(st => serie(st.id, p.id)).map(st => {
+    const sr = serie(st.id, p.id), n = nbJoursAuDessus(st.id, p.oms ? p.id : p.id, p.oms), mes = nbJoursMesures(st.id, p.id), mx = maxJour(st.id, p.id);
+    const cells = sr.map((v, i) => ({ x: JLEFT + Math.floor(i / 7) * JW, y: JTOP + (i % 7) * JW, fill: v == null ? 'var(--soft)' : COUL_J[classeJ(p, v)], miss: v == null, tip: `<b>${jf(jourDate(i))}</b><br>${v == null ? 'Pas de mesure ce jour-là' : `${sw(COUL_J[classeJ(p, v)])}${fmt(v)} µg/m³ de ${p.court} · station ${st.nom}<br><small>${v > p.oms ? 'Au-dessus' : 'Sous'} le repère de ${p.oms} µg/m³ (moyenne sur 24 h)</small>`}` }));
+    return { st, n, mes, mx, cells };
+  });
+  return { p, stations };
+});
+const JH = JTOP + 7 * JW + 4, JWID = JLEFT + nSem * JW;
+const jrsNom = ['lun.', 'mer.', 'ven.', 'dim.'];
+const pos25 = nbJoursAuDessus('POS', 'PM2.5', 15), evt25 = nbJoursAuDessus('EVT', 'PM2.5', 15);
+const pos10 = nbJoursAuDessus('POS', 'PM10', 45), evt10 = nbJoursAuDessus('EVT', 'PM10', 45), evtNo2 = nbJoursAuDessus('EVT', 'NO2', 25);
+const posO3 = nbJoursAuDessus('POS', 'O3', 100), evtO3 = nbJoursAuDessus('EVT', 'O3', 100);
+
+// ---------- 3 ter. Ozone ----------
+const OW = 520, OH = 280, OL = 40, OR = 14, OT = 16, OB = 30;
+const OANS = [2021, 2022, 2023, 2024, 2025];
+const oy = v => OT + (1 - (v - 30) / (75 - 30)) * (OH - OT - OB);
+const oxA = a => OL + ((a - 2021 + 0.5) / OANS.length) * (OW - OL - OR);
+const COUL_O = { EVT: '#1d6fa5', POS: '#d9822b' };
+const oAn = ['POS', 'EVT'].map(id => ({ id, nom: stations.find(x => x.id === id).nom, pts: OANS.map(a => { const v = stations.find(x => x.id === id).O3?.[a]; return v == null ? null : { a, v, x: oxA(a), y: oy(v) }; }).filter(Boolean) }));
+const omx = m => OL + ((m + 0.5) / 12) * (OW - OL - OR);
+const oyM = v => OT + (1 - v / 100) * (OH - OT - OB);
+const oMois = ['POS', 'EVT'].map(id => { const mm = moyMois(id, 'O3'); return { id, nom: JST.find(x => x.id === id).nom, mm, pts: mm.map((v, m) => v == null ? null : [omx(m), oyM(v)]) }; });
+const oPic = (id) => { const sr = serie(id, 'O3'); const mm = moyMois(id, 'O3'); return mm.indexOf(Math.max(...mm)); };
+const oMin = id => { const mm = moyMois(id, 'O3'); return mm.indexOf(Math.min(...mm.filter(v => v != null))); };
+const oColsM = MOIS.map((nm, m) => ({ m, x: omx(m), tip: `<b>${nm}</b> (moyenne des jours mesurés)<br>` + oMois.map(o => `${sw(COUL_O[o.id])}${o.nom} : ${o.mm[m] == null ? '—' : dec(o.mm[m], 0) + ' µg/m³'}`).join('<br>') }));
+const oColsA = OANS.map(a => ({ a, x: oxA(a), tip: `<b>${a}</b> · moyenne annuelle<br>` + oAn.map(o => { const q = o.pts.find(z => z.a === a); return `${sw(COUL_O[o.id])}${o.nom} : ${q ? q.v + ' µg/m³' : '—'}`; }).join('<br>') }));
+const pic = oPic('POS'), picV = moyMois('POS', 'O3')[pic], minV = moyMois('POS', 'O3')[oMin('POS')];
+const maxO3 = Math.max(maxJour('POS', 'O3').v, maxJour('EVT', 'O3').v);
 
 // ---------- 4. Commune par commune ----------
 const classements = POLL.map(p => {
@@ -173,6 +212,66 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
     <p class="sm mut">Le dioxyde de soufre s'effondre entre 2008 et 2010 ({fmt(emis('so2', 2008))} puis {fmt(emis('so2', 2010))} tonnes). L'ammoniac vient presque entièrement de l'agriculture et ne baisse quasiment pas. Les particules et les oxydes d'azote, qui comptent le plus pour la santé, ont baissé de {dec(-emisEvo('pm10'), 0)} % (PM10) et {dec(-emisEvo('nox'), 0)} % (NOx) depuis {EMIS_ANS[0]}. Les chiffres ouverts ne détaillent pas les émissions par secteur d'activité.</p>
   </div></section>
 
+
+  <section id="jours"><div class="w">
+    <h2>{dec(pos25 + 0, 0)} jours au-dessus du repère de l'OMS pour les particules fines à Val-de-Reuil en 12 mois<Source ids={['atmoJour']} /></h2>
+    <p class="mut">Un carré par jour, du {jf(jourDate(0))} au {jf(jourDate(NB_JOURS - 1))}, pour les deux stations d'Atmo Normandie les plus proches. Chaque colonne est une semaine (du lundi au dimanche en haut vers le bas). Plus le carré est foncé, plus l'air était chargé ; les jours en rouge dépassent le repère de l'OMS pour une moyenne sur 24 h. Survolez un jour pour sa valeur.</p>
+    <div class="seg jo-p" role="group" aria-label="Polluant">{JPOLL.map((p, i) => <button type="button" data-v={p.id} aria-pressed={String(i === 0)}>{p.label}</button>)}</div>
+    <div class="jo box-rel">
+      {blocsJ.map((B, k) => (
+        <div class="jo-bloc" data-m={B.p.id} hidden={k !== 0}>
+          <div class="jo-kpis">
+            {B.stations.map(S => <div class="jo-k"><strong>{S.n}</strong><span>jour{S.n > 1 ? 's' : ''} au-dessus de {B.p.oms} µg/m³ à <b>{S.st.nom}</b> sur {S.mes} jours mesurés{B.p.id === 'O3' ? ' (au moins : voir plus bas)' : ''}. Pic : {S.mx.v} µg/m³ le {jourDate(S.mx.i).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span></div>)}
+          </div>
+          {B.stations.map(S => (
+            <figure class="jo-fig">
+              <figcaption><b>{S.st.nom}</b> <span class="mut">{S.st.dans ? '(dans l\'agglo)' : '(à une trentaine de km, hors agglo)'}</span></figcaption>
+              <svg viewBox={`0 0 ${JWID} ${JH}`} role="img" aria-label={`${B.p.label} à ${S.st.nom} jour par jour : ${S.n} jours au-dessus de ${B.p.oms} µg/m³`}>
+                {moisRepere.map(m => <text class="xl" x={m.x} y="12">{m.t}</text>)}
+                {[0, 2, 4, 6].map((r, i) => <text class="xl" x={JLEFT - 6} y={JTOP + r * JW + 11} text-anchor="end">{jrsNom[i]}</text>)}
+                {S.cells.map(c => <rect class={c.miss ? 'jc jc-na' : 'jc'} x={c.x} y={c.y} width={CJ} height={CJ} rx="3" style={`fill:${c.fill}`} data-tip={c.tip} />)}
+              </svg>
+            </figure>
+          ))}
+          <ul class="leg">{COUL_J.map((c, i) => <li><i style={`background:${c}`}></i>{i === 0 ? `moins de ${B.p.seuils[0]}` : i === B.p.seuils.length ? `plus de ${B.p.seuils.at(-1)}` : `${B.p.seuils[i - 1]} à ${B.p.seuils[i]}`}</li>)}<li><i style="background:var(--soft);border:1px solid var(--line)"></i>pas de mesure</li><li class="mut">µg/m³ sur 24 h</li></ul>
+          <p class="sm mut"><b>{B.p.label}</b> : {B.p.regle}. {B.p.id === 'PM2.5' || B.p.id === 'PM10' ? 'Les pics de particules en hiver viennent surtout du chauffage au bois et de l\'air froid et calme qui piège les polluants.' : B.p.id === 'NO2' ? 'Mesuré seulement à Évreux Centre : la station de Val-de-Reuil n\'a pas de capteur de dioxyde d\'azote.' : 'L\'ozone se forme au soleil, surtout en été, à partir des gaz des moteurs et de l\'industrie.'}</p>
+        </div>
+      ))}
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="mut">En résumé sur ces 12 mois : {pos25} jours de PM2,5 au-dessus du repère de l'OMS à Val-de-Reuil et {evt25} à Évreux ; {pos10} et {evt10} jours pour les PM10 ; {evtNo2} jours pour le dioxyde d'azote à Évreux. L'OMS tolère 3 à 4 jours par an : les particules fines le dépassent donc plus de dix fois. La limite légale européenne des PM10 (50 µg/m³, 35 jours par an au plus) est respectée avec une très large marge. Ces comptes sont sur une seule année : le portail d'Atmo Normandie ne garde pas l'historique des mesures journalières, la page ne peut pas encore dire si c'est mieux ou pire qu'avant.</p>
+  </div></section>
+
+  <section id="ozone"><div class="w">
+    <h2>L'ozone : un polluant d'été, plus élevé à Val-de-Reuil qu'à Évreux<Source ids={['atmo', 'atmoJour']} /></h2>
+    <p class="mut">Contrairement aux autres polluants, l'ozone n'est pas émis directement : il se forme sous le soleil à partir des gaz des moteurs et de l'industrie. Il est donc maximal en été et au milieu de l'après-midi, et plus élevé à la campagne qu'en ville, où d'autres gaz le détruisent. À gauche, sa moyenne annuelle depuis 2021 ; à droite, son rythme sur l'année. Survolez un point pour le détail.</p>
+    <div class="oz box-rel">
+      <div class="oz-grille">
+        <figure class="oz1">
+          <figcaption><b>Moyenne annuelle</b> <span class="mut">µg/m³, mesurée</span></figcaption>
+          <svg viewBox={`0 0 ${OW} ${OH}`} role="img" aria-label="Moyenne annuelle d'ozone aux stations de 2021 à 2025">
+            {[30, 40, 50, 60, 70].map(t => <g><line class="grid" x1={OL} x2={OW - OR} y1={oy(t)} y2={oy(t)} /><text class="xl" x={OL - 6} y={oy(t) + 4} text-anchor="end">{t}</text></g>)}
+            {OANS.map(a => <text class="xl" x={oxA(a)} y={OH - 8} text-anchor="middle">{a}</text>)}
+            {oAn.map(o => <g><polyline class="st" style={`stroke:${COUL_O[o.id]};stroke-opacity:1;stroke-width:2.5`} points={o.pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} />{o.pts.map(q => <circle cx={q.x} cy={q.y} r="5" style={`fill:${COUL_O[o.id]};stroke:var(--bg);stroke-width:1.5`} />)}</g>)}
+            {oColsA.map(c => <rect class="col" x={c.x - (OW - OL - OR) / OANS.length / 2} y={OT} width={(OW - OL - OR) / OANS.length} height={OH - OT - OB} data-tip={c.tip} />)}
+          </svg>
+        </figure>
+        <figure class="oz1">
+          <figcaption><b>Moyenne par mois</b> <span class="mut">µg/m³, sur les 12 derniers mois</span></figcaption>
+          <svg viewBox={`0 0 ${OW} ${OH}`} role="img" aria-label="Ozone moyen par mois aux deux stations">
+            {[0, 25, 50, 75, 100].map(t => <g><line class="grid" x1={OL} x2={OW - OR} y1={oyM(t)} y2={oyM(t)} /><text class="xl" x={OL - 6} y={oyM(t) + 4} text-anchor="end">{t}</text></g>)}
+            {MOIS.map((nm, m) => <text class="xl" x={omx(m)} y={OH - 8} text-anchor="middle">{nm.slice(0, 1).toUpperCase()}</text>)}
+            {oMois.map(o => <g><polyline class="st" style={`stroke:${COUL_O[o.id]};stroke-opacity:1;stroke-width:2.5`} points={o.pts.filter(Boolean).map(q => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ')} />{o.pts.filter(Boolean).map(q => <circle cx={q[0]} cy={q[1]} r="4" style={`fill:${COUL_O[o.id]};stroke:var(--bg);stroke-width:1.5`} />)}</g>)}
+            {oColsM.map(c => <rect class="col" x={c.x - (OW - OL - OR) / 24} y={OT} width={(OW - OL - OR) / 12} height={OH - OT - OB} data-tip={c.tip} />)}
+          </svg>
+        </figure>
+      </div>
+      <ul class="leg"><li><i style={`background:${COUL_O.POS}`}></i>Val-de-Reuil (dans l'agglo)</li><li><i style={`background:${COUL_O.EVT}`}></i>Évreux Centre (hors agglo)</li></ul>
+      <div class="tip" aria-hidden="true"></div>
+    </div>
+    <p class="mut">À Val-de-Reuil, l'ozone moyen passe de {dec(minV, 0)} µg/m³ en {MOIS[oMin('POS')]} à {dec(picV, 0)} en {MOIS[pic]}. Sur 12 mois, {posO3} jours ont une moyenne sur 24 h supérieure à 100 µg/m³ à Val-de-Reuil ({evtO3} à Évreux), avec un maximum de {maxO3} µg/m³ en moyenne journalière. La recommandation de l'OMS (100 µg/m³ sur 8 heures en saison chaude) porte sur le pic de l'après-midi, qui est plus haut que la moyenne du jour : ces comptes sont donc des minimums. Le seuil d'information du public (180 µg/m³ sur une heure) n'est pas vérifiable avec des moyennes journalières.</p>
+  </div></section>
+
   <section id="communes"><div class="w">
     <h2>Commune par commune en {AN}<Source ids={['atmo']} /></h2>
     <p class="mut">Chaque barre va de 0 à {dec(P.no2.l2030 * 1.25, 0)} µg/m³ pour le dioxyde d'azote et les PM10, {dec(P.pm25.l2030 * 1.25, 1)} pour les PM2,5. Le trait vert marque la recommandation de l'OMS, le trait rouge la limite européenne de 2030. Les communes sont classées de la plus chargée à la moins chargée ; cliquez sur une commune pour sa fiche.</p>
@@ -200,9 +299,9 @@ const evt = stations.find(s => s.id === 'EVT'), pos = stations.find(s => s.id ==
       <li>Concentration d'une commune : moyenne des valeurs de la carte régionale lues en {fmt(818)} points répartis dans les {nbCommunes} communes, chaque point pesant autant que les habitants des carreaux de 600 m qu'il représente (population carroyée INSEE, Filosofi 2021). Les quartiers proches des routes sont donc plus visibles que les champs.</li>
       <li>Les cartes de {AN0} à {AN} suivent une méthode comparable. Celles de 2016 et 2017 affichent des niveaux nettement plus élevés (jusqu'à 20 µg/m³ de dioxyde d'azote dans l'agglo, contre 12 à 14 en {AN0}), probablement un changement de méthode : elles sont écartées. Pour 2022 et 2023, la carte est arrondie au microgramme près, ce qui explique les paliers.</li>
       <li>La carte régionale est assez lisse : elle repère bien les villes et les axes, mais ne distingue pas finement un côté de rue de l'autre. Les particules varient peu d'une commune à l'autre (1 à 2 µg/m³) : ces écarts sont à lire avec prudence.</li>
-      <li>Seule la station de Val-de-Reuil se trouve dans l'agglo ; elle mesure les particules et l'ozone. Celle d'Évreux Centre, à une trentaine de kilomètres, mesure aussi le dioxyde d'azote. L'ozone, polluant de l'été, a une moyenne annuelle d'environ {evt.O3[AN]} µg/m³ à Évreux et {pos.O3[AN]} à Val-de-Reuil, mais ses seuils portent sur les jours chauds, pas sur la moyenne : il n'est pas comparé ici.</li>
+      <li>Seule la station de Val-de-Reuil se trouve dans l'agglo ; elle mesure les particules et l'ozone. Celle d'Évreux Centre, à une trentaine de kilomètres, mesure aussi le dioxyde d'azote. L'ozone, polluant de l'été, a une moyenne annuelle d'environ {evt.O3[AN]} µg/m³ à Évreux et {pos.O3[AN]} à Val-de-Reuil ; ses seuils portent sur les pics de l'après-midi, voir la section Ozone.</li>
       <li>Repères : recommandations de l'OMS de 2021 ; limites annuelles de la directive européenne 2008/50/CE ; limites de 2030 de la directive (UE) 2024/2881, que la France doit transposer.</li>
-      <li>L'indice ATMO quotidien (bon, moyen, dégradé) n'est publié que pour la veille, le jour et le lendemain : le flux ouvert ne garde pas l'historique, la page ne compte donc pas de jours de pollution. Les émissions viennent de l'inventaire d'Atmo Normandie (version 4.2.1), le même que celui de la page Plan climat.</li>
+      <li>L'indice ATMO quotidien (bon, moyen, dégradé) n'est publié que pour la veille, le jour et le lendemain. Les jours de pollution sont donc comptés à partir des moyennes journalières mesurées aux stations (portail d'Atmo Normandie, 365 derniers jours seulement, dernières valeurs provisoires ; un jour sans mesure n'est pas compté), et non d'après l'indice ATMO. Les émissions viennent de l'inventaire d'Atmo Normandie (version 4.2.1), le même que celui de la page Plan climat.</li>
     </ul>
   </div></section>
 </Base>
@@ -266,6 +365,16 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .co-row .t i.o{border-color:#2f7a42}
 .co-row .t i.o30{border-color:var(--red)}
 .co-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.jo-kpis{display:flex;flex-wrap:wrap;gap:12px 28px;margin:6px 0 14px}
+.jo-k{display:flex;gap:12px;align-items:baseline;max-width:34em}
+.jo-k strong{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.jo-k span{font-size:15px;color:var(--mut)}
+.jo-bloc[hidden]{display:none}
+.jo-fig{margin:12px 0 0;max-width:960px}
+.jc{stroke:var(--bg);stroke-width:1px}
+.jc:hover{stroke:var(--ink);stroke-width:2px}
+.oz-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px 28px;margin-top:14px}
+.oz1{margin:0}
 .notes{padding-left:20px;display:grid;gap:6px}
 @media(max-width:700px){.co-row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.4em}}
 @media(prefers-reduced-motion:reduce){.cm-g .cm{transition:none}}
@@ -296,6 +405,11 @@ const dessine = () => {
 };
 segment(document.querySelector('.ca-p'), v => { sel.p = v; dessine(); });
 segment(document.querySelector('.ca-a'), v => { sel.a = +v; dessine(); });
+
+// Jours de pollution : polluant.
+segment(document.querySelector('.jo-p'), v => {
+  document.querySelectorAll('.jo-bloc').forEach(l => { l.hidden = l.dataset.m !== v; });
+});
 
 // Classement par commune.
 segment(document.querySelector('.co-p'), v => {
