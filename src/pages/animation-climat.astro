@@ -1,0 +1,94 @@
+---
+import Base from '../layouts/Base.astro';
+import Voir from '../components/Voir.astro';
+import Source from '../components/Source.astro';
+import { href } from '../lib/data.js';
+import sim from '../data/sim2.json';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const a0 = sim.annees[0], a1 = sim.annees.at(-1);
+const nb = sim.annees.length;
+---
+<Base title="60 ans de pluie et de chaleur · Seine-Eure en données" description={`Jour après jour depuis ${a0} : l'animation de la température et de la pluie sur l'Agglomération Seine-Eure, d'après la réanalyse SIM de Météo-France.`}>
+  <div class="w intro">
+    <p class="sm mut" style="margin:0 0 6px">Thème · Environnement</p>
+    <h1>{nb} ans de pluie et de chaleur, jour après jour</h1>
+    <p class="mut">Chaque image est une journée, de {a0} à {a1}. La carte montre l'écart de température à la normale ou la pluie tombée, la frise du bas se remplit année après année. Touchez la frise pour sauter à une année, ou lancez la lecture.</p>
+  </div>
+
+  <section id="anim"><div class="w">
+    <div class="an" id="an" data-base={base}>
+      <div class="an-top">
+        <div class="seg" id="mode" role="group" aria-label="Grandeur affichée"><button type="button" data-v="t" aria-pressed="true">Chaleur</button><button type="button" data-v="p" aria-pressed="false">Pluie</button></div>
+        <div class="seg" id="vitesse" role="group" aria-label="Vitesse"><button type="button" data-v="30" aria-pressed="false">Lent</button><button type="button" data-v="120" aria-pressed="true">Normal</button><button type="button" data-v="365" aria-pressed="false">Rapide</button></div>
+      </div>
+      <div class="an-scene">
+        <canvas id="carte" width="470" height="430" role="img" aria-label="Carte de l'agglomération colorée selon la journée affichée"></canvas>
+        <div class="an-info">
+          <div class="an-date" id="date" aria-live="off">–</div>
+          <div class="an-val" id="val">–</div>
+          <div class="an-sub" id="sub"></div>
+          <ul class="an-leg" id="leg"></ul>
+        </div>
+        <div class="an-load" id="chargement">Chargement des données…</div>
+      </div>
+      <div class="an-bar">
+        <button type="button" id="play" class="play" aria-label="Lecture">▶</button>
+        <div class="frise box-rel" id="frise"><svg id="fr" viewBox="0 0 900 150" preserveAspectRatio="none" role="img" aria-label="Moyenne de chaque année"></svg><div class="tip" aria-hidden="true"></div></div>
+      </div>
+      <p class="an-leg-f sm" id="legf"></p>
+      <div class="marq" id="marq"></div>
+    </div>
+    <p class="sm mut">Source : réanalyse SIM2 de Météo-France, mailles de 8 km<Source ids={['sim2']} />. Les couleurs sont lissées entre les centres de mailles : elles montrent les grandes nuances du territoire, pas la température d'une rue.</p>
+  </div></section>
+
+  <section id="methode"><div class="w">
+    <h2>D'où viennent ces images</h2>
+    <p class="mut">SIM2 est une reconstitution : Météo-France fait tourner chaque jour, depuis 1958, un modèle qui combine les mesures de toutes ses stations et les observations pour estimer la météo sur une grille de mailles de 8 km couvrant la France. Autour de l'agglomération, cela donne {49} mailles, dont une petite dizaine recouvrent le territoire.</p>
+    <ul class="sm mut notes">
+      <li>Chaleur : chaque maille est comparée à la normale de ce jour du calendrier sur 1961-1990, lissée sur quinze jours (la période de référence d'avant le réchauffement récent). Bleu : plus frais que la normale, rouge : plus chaud. La température du jour est la moyenne des 24 heures. La barre d'une année est son écart moyen.</li>
+      <li>Pluie : pluie et neige fondue du jour, en millimètres (un millimètre, c'est un litre par mètre carré). Le grand chiffre est le cumul depuis le 1er janvier, comparé à l'année normale sur 1991-2020. Une barre est le total de l'année.</li>
+      <li>Les chiffres de l'agglomération sont la moyenne des mailles, pondérée par la surface qu'elles occupent sur le territoire. La carte est interpolée entre les centres de mailles ; elle ne tient pas compte du relief ni de la vallée de la Seine, qui compte pourtant pour les brouillards, les gelées et les orages. Les mesures des stations de <a href={href('/temperatures/')}>Louviers, Les Andelys et Évreux</a> restent plus précises en un point.</li>
+      <li>Les années {a0} à {a1} sont complètes ; l'année en cours est exclue. Les valeurs sont des estimations d'un modèle, pas des relevés : un jour précis peut s'écarter de ce qu'un thermomètre ou un pluviomètre local aurait donné.</li>
+    </ul>
+    <Voir>Les mesures des stations : <a href={href('/temperatures/')}>les températures</a> et <a href={href('/pluviometrie/')}>la pluviométrie</a> ; ce qu'elles changent : <a href={href('/inondation/')}>le risque d'inondation</a>.</Voir>
+  </div></section>
+</Base>
+
+<style>
+.intro{padding-top:36px;padding-bottom:8px}
+.an{background:#0c1118;color:#e8edf2;border-radius:16px;padding:14px 14px 12px;--ac:#e8edf2}
+.an-top{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:10px}
+.an :global(.seg){margin:0}
+.an :global(.seg button){background:#1a222c;color:#cfd8e1;border-color:#2c3744}
+.an :global(.seg button[aria-pressed="true"]){background:#ffd84a;color:#101418;border-color:#ffd84a}
+.an-scene{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:center}
+canvas{width:100%;height:auto;display:block;border-radius:10px;background:#0c1118}
+.an-date{font-size:clamp(1.5rem,4.4vw,2.7rem);font-weight:800;line-height:1.05;letter-spacing:-.01em}
+.an-val{font-size:clamp(2.4rem,7.5vw,4.6rem);font-weight:800;line-height:1.05;margin-top:10px;font-variant-numeric:tabular-nums}
+.an-sub{margin-top:6px;color:#aab6c2;font-size:1.02rem;min-height:2.6em}
+.an-leg{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:#aab6c2}
+.an-leg :global(i){display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.an-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0c1118e6;border-radius:10px;font-weight:700}
+.an-load[hidden]{display:none}
+.an-bar{display:flex;gap:12px;align-items:stretch;margin-top:12px}
+.play{flex:none;width:54px;border-radius:12px;border:0;background:#ffd84a;color:#101418;font-size:20px;cursor:pointer}
+.play:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.frise{flex:1;min-width:0;background:#131b24;border-radius:10px;cursor:pointer;touch-action:none}
+.frise svg{display:block;width:100%;height:120px;overflow:hidden;border-radius:10px}
+.frise{position:relative}
+.frise :global(.tip){position:absolute;pointer-events:none;background:#f2f5f8;color:#101418;padding:6px 9px;border-radius:8px;font-size:13px;line-height:1.35;opacity:0;width:max-content;max-width:200px;z-index:3}
+.an-leg-f{margin:8px 0 0;color:#aab6c2}
+.marq{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.marq :global(button){background:#1a222c;color:#e8edf2;border:1px solid #2c3744;border-radius:999px;padding:6px 12px;font-size:.88rem;cursor:pointer}
+.marq :global(button:hover){border-color:#ffd84a}
+.notes{max-width:80ch}
+@media (max-width:760px){.an-scene{grid-template-columns:1fr}.an-info{order:-1}.an-val{margin-top:4px}}
+</style>
+
+<script>
+import { segment } from '../lib/segments.js';
+import { initAnimation } from '../lib/animation-climat.js';
+
+initAnimation(segment);
+</script>

@@ -172,7 +172,7 @@ const noteLouviers = stations.find(s => s.nom === 'Louviers');
       <li>Louviers a mesuré la température jusqu'en 2006 puis depuis 2023 ; entre-temps la base publique ne contient que la pluie. Pour avoir une série continue au cœur de l'agglo, on utilise Louviers jusqu'en {RACCORD - 1} puis Muids (à 8 km, dans la même vallée de la Seine, à 31 m contre 25 m) à partir de {RACCORD}. Sur 2005 et 2006, les deux années où les deux stations mesurent avant la coupure, l'écart moyen est de {dec(Math.abs(ECART_RACCORD), 2)} °C. Mais depuis 2023, où elles mesurent à nouveau toutes les deux, Louviers est 0,2 à 0,35 °C plus chaude que Muids : le raccord peut donc fausser l'écart de quelques dixièmes de degré. Ce n'est pas un raccord parfait, mais il ne change pas l'ordre de grandeur (+1,4 à +1,6 °C selon les stations).</li>
       <li>Une station peut être déplacée ou rééquipée : les séries brutes n'ont pas été homogénéisées, contrairement aux séries de référence que Météo-France utilise pour ses bilans nationaux. Une partie de l'écart entre deux périodes lointaines peut venir de ces changements, mais le sens et l'ordre de grandeur (autour de +1,4 °C) concordent avec les deux stations et avec le réchauffement mesuré en France.</li>
     </ul>
-    <Voir>Les émissions qui réchauffent le climat et les objectifs de l'agglo pour les réduire : <a href={href('/climat/')}>le plan climat</a>.</Voir>
+    <Voir>Les émissions qui réchauffent le climat et les objectifs de l'agglo pour les réduire : <a href={href('/climat/')}>le plan climat</a> ; les mêmes années, jour après jour : <a href={href('/animation-climat/')}>l'animation de la pluie et de la chaleur</a>.</Voir>
   </div></section>
 </Base>
 
