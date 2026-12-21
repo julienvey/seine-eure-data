@@ -1,50 +1,51 @@
 {
  "data": {
   "nom": "Territoire, population, transports, carreaux, quartiers, immobilier",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "elections": {
   "nom": "Élections (résultats par commune)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "bureaux": {
   "nom": "Élections (bureaux de vote)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "budget": {
   "nom": "Budget (OFGL)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "temperatures": {
   "nom": "Températures (Météo-France)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "pluviometrie": {
   "nom": "Pluviométrie (Météo-France)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "inondation_zones": {
   "nom": "Zones des plans de prévention des inondations",
   "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
-  "statut": "ok"
+  "essai_le": "2026-12-21",
+  "statut": "echec",
+  "message": "étape de récupération en échec (failure)"
  },
  "inondation": {
   "nom": "Risque inondation (Géorisques, Hub’Eau)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "equipements": {
@@ -55,8 +56,8 @@
  },
  "ecoles": {
   "nom": "Écoles, collèges et lycées (Éducation nationale)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  },
  "sante": {
@@ -79,8 +80,8 @@
  },
  "urbanisme_zones": {
   "nom": "Zonages d’urbanisme (GPU)",
-  "ok_le": "2026-12-16",
-  "essai_le": "2026-12-16",
+  "ok_le": "2026-12-21",
+  "essai_le": "2026-12-21",
   "statut": "ok"
  }
 }
